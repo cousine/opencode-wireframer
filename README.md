@@ -97,6 +97,18 @@ The repository's `opencode.json` loads the local plugin. It registers the
 Excalidraw needs a canvas, while the plugin only needs semantic documents and
 annotations.
 
+The plugin imports the workspace packages (`shared`, `annotation-engine`,
+`core`) as TypeScript source. OpenCode watches the plugin directory but caches
+the resolved module graph, so after changing any of those packages run `/reload`
+in the session. If the tools are missing or the log reports a stale named
+export, restart the server once with `opencode service restart`; a fresh process
+resolves the current sources.
+
+```sh
+# sanity-check that the plugin still imports from a fresh process
+bun -e 'import("./packages/plugin/src/index.ts").then(m => console.log(m.default.id))'
+```
+
 ## Board engine
 
 Excalidraw (`@excalidraw/excalidraw`) is the board engine, chosen over Univer
