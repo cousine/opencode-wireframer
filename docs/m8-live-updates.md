@@ -226,6 +226,12 @@ Revision 3 (`rev-003`) follows a second review:
   revision**, which switches to the build agent and starts the build.
 - The lower tab bar is now **Review / Mapping**.
 
+A follow-up note asked the artifact card to show whether the viewed revision is
+current or historical. The card now carries a `current` badge beside the
+revision; historical revisions render the same slot as `historical`. The mock
+shows `rev-NNN` as a placeholder for the live id, so it does not go stale as
+revisions advance.
+
 ## Verification results
 
 | Check | Result |

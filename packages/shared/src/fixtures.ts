@@ -256,15 +256,34 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         padding: 10,
         gap: 6,
         children: [
-          row("artifact-badges", [
-            text("artifact-revision", "rev-002", { width: 56 }),
-            text("artifact-board", "board attached", { width: 100 }),
-            button("artifact-mode", "Edit mode", {
-              width: 84,
-              height: 20,
-              variant: "secondary",
-            }),
-          ]),
+          row(
+            "artifact-badges",
+            [
+              text("artifact-revision", "rev-NNN", {
+                width: 50,
+                height: 16,
+                typography: { fontSize: 12 },
+              }),
+              text("artifact-current", "current", {
+                width: 46,
+                height: 16,
+                muted: true,
+                typography: { fontSize: 12 },
+              }),
+              text("artifact-board", "board attached", {
+                width: 82,
+                height: 16,
+                muted: true,
+                typography: { fontSize: 12 },
+              }),
+              button("artifact-mode", "Edit mode", {
+                width: 74,
+                height: 20,
+                variant: "secondary",
+              }),
+            ],
+            { gap: 6 },
+          ),
           text("artifact-title", "Wireframer review workspace", { height: 20 }),
           text("artifact-id", "plugin-workspace", { muted: true }),
           button("approve-revision", "Approve revision", {
@@ -412,7 +431,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Default Review tab. One top bar holds identity and actions. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, approval, discard and diff. Agent and model can be switched; Build switches to the build agent and builds the approved revision. Hover tooltips: Reload revision — re-render; Save snapshot — persist the board; Restore snapshot — load it.",
+          "Default Review tab. One top bar holds identity and actions. The artifact card marks the viewed revision as current or historical. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, approval, discard and diff. Agent and model can be switched; Build switches to the build agent and builds the approved revision. Hover tooltips: Reload revision — re-render; Save snapshot — persist the board; Restore snapshot — load it.",
         layout: {
           type: "column",
           gap: 0,

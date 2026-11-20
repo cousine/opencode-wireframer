@@ -115,6 +115,7 @@ describe("semantic wireframe schema", () => {
       "artifact-panel",
       "artifact-card",
       "artifact-tabs",
+      "artifact-current",
       "tab-artifact",
       "tab-revisions",
       "approve-revision",
