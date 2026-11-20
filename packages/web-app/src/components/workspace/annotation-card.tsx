@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import type { Annotation } from "@wireframer/annotation-engine";
 
 export interface AnnotationCardProps {
@@ -7,13 +9,19 @@ export interface AnnotationCardProps {
   /** 1-based position in the current list, shown as the board marker number. */
   index: number;
   onToggleStatus: (annotationId: string) => void;
+  onUpdateBody: (annotationId: string, body: string) => void;
+  onDelete: (annotationId: string) => void;
 }
 
 export function AnnotationCard({
   annotation,
   index,
   onToggleStatus,
+  onUpdateBody,
+  onDelete,
 }: AnnotationCardProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(annotation.body);
   const target = annotation.target.wireframeElementId
     ? `on ${annotation.target.wireframeElementId}`
     : "on the screen";
@@ -33,21 +41,79 @@ export function AnnotationCard({
           {annotation.kind}
         </Badge>
       </div>
-      <p className={resolved ? "text-muted-foreground line-through" : ""}>
-        {annotation.body}
-      </p>
+
+      {editing ? (
+        <div className="space-y-1.5">
+          <Textarea
+            aria-label={`Edit note ${annotation.id}`}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <div className="flex gap-1">
+            <Button
+              size="sm"
+              className="h-6 px-2 text-[11px]"
+              disabled={draft.trim().length === 0}
+              onClick={() => {
+                onUpdateBody(annotation.id, draft.trim());
+                setEditing(false);
+              }}
+            >
+              Save
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-[11px]"
+              onClick={() => {
+                setDraft(annotation.body);
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <p className={resolved ? "text-muted-foreground line-through" : ""}>
+          {annotation.body}
+        </p>
+      )}
+
       <p className="text-[10px] text-muted-foreground">
         {annotation.target.screenId} · {target}
         {annotation.author ? ` · ${annotation.author}` : ""}
       </p>
-      <Button
-        size="sm"
-        variant="ghost"
-        className="h-6 px-2 text-[11px]"
-        onClick={() => onToggleStatus(annotation.id)}
-      >
-        {resolved ? "Reopen" : "Resolve"}
-      </Button>
+
+      <div className="flex flex-wrap gap-1">
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-6 px-2 text-[11px]"
+          onClick={() => onToggleStatus(annotation.id)}
+        >
+          {resolved ? "Reopen" : "Resolve"}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-6 px-2 text-[11px]"
+          onClick={() => {
+            setDraft(annotation.body);
+            setEditing(true);
+          }}
+        >
+          Edit
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-6 px-2 text-[11px] text-muted-foreground"
+          onClick={() => onDelete(annotation.id)}
+        >
+          Delete
+        </Button>
+      </div>
     </article>
   );
 }

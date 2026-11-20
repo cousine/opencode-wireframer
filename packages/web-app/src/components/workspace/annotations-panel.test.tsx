@@ -25,6 +25,8 @@ describe("AnnotationsPanel", () => {
         stats={{ total: 2, open: 1, resolved: 1 }}
         prompt={prompt}
         onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
         onCopyPrompt={vi.fn()}
       />,
     );
@@ -41,6 +43,8 @@ describe("AnnotationsPanel", () => {
         stats={{ total: 0, open: 0, resolved: 0 }}
         prompt={prompt}
         onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
         onCopyPrompt={vi.fn()}
       />,
     );
@@ -60,6 +64,8 @@ describe("AnnotationsPanel", () => {
         stats={{ total: 1, open: 1, resolved: 0 }}
         prompt={prompt}
         onToggleStatus={onToggleStatus}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
         onCopyPrompt={onCopyPrompt}
       />,
     );

@@ -336,6 +336,112 @@ describe("wireframe_revise", () => {
   });
 });
 
+describe("wireframe_implement", () => {
+  it("requires approval, an attached board and resolved notes", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("generate").execute({ document });
+    await attach(store, document.id, "rev-001");
+
+    const unapproved = await tool("implement").execute({
+      artifactId: document.id,
+    });
+    expect(unapproved.metadata).toMatchObject({
+      ok: false,
+      reason: "not-approved",
+    });
+    expect(unapproved.content).toContain("wireframe_approve");
+
+    await store.approveCurrentRevision(document.id);
+
+    await store.saveAnnotations(
+      document.id,
+      "rev-001",
+      addAnnotation(
+        createAnnotationDocument({
+          artifactId: document.id,
+          revisionId: "rev-001",
+        }),
+        {
+          id: "ann-001",
+          kind: "pin",
+          target: { screenId: "api-keys" },
+          rect: { x: 112, y: 212, width: 24, height: 24 },
+          body: "Use sentence case.",
+        },
+      ),
+    );
+
+    const open = await tool("implement").execute({
+      artifactId: document.id,
+    });
+    expect(open.metadata).toMatchObject({
+      ok: false,
+      reason: "open-annotations",
+      open: 1,
+    });
+    expect(open.content).toContain("ann-001");
+  });
+
+  it("returns the implementation brief for a clean approved revision", async () => {
+    const document = await seedAttachedArtifact();
+    const revision = await store.readRevision(document.id, "rev-001");
+    const resolved = resolveAnnotation(
+      revision.annotations,
+      "ann-001",
+      { now: () => new Date("2026-11-20T12:00:00.000Z") },
+    );
+    await store.saveAnnotations(document.id, "rev-001", resolved);
+    await store.approveRevision(document.id, "rev-001", "reviewer");
+
+    const result = await tool("implement").execute({
+      artifactId: document.id,
+    });
+
+    expect(result.metadata).toMatchObject({
+      ok: true,
+      artifactId: document.id,
+      revisionId: "rev-001",
+      approvedBy: "reviewer",
+      screens: 2,
+      resolvedAnnotations: 2,
+    });
+    expect(result.content).toContain(
+      "## Implementation brief — settings-api-keys @ rev-001",
+    );
+    expect(result.content).toContain('"API Keys" (`api-keys`) 1280×900 desktop');
+    expect(result.content).toContain(
+      `${store.artifactDir(document.id)}/revisions/rev-001/document.json`,
+    );
+    expect(result.content).toContain("Implement this approved revision.");
+  });
+
+  it("refuses historical revisions and missing artifact ids", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("generate").execute({ document });
+    await attach(store, document.id, "rev-001");
+    await store.approveCurrentRevision(document.id);
+    await tool("revise").execute({
+      document: withButtonLabel(document, "Add key"),
+    });
+
+    const stale = await tool("implement").execute({
+      artifactId: document.id,
+      revisionId: "rev-001",
+    });
+    expect(stale.metadata).toMatchObject({
+      ok: false,
+      reason: "stale-revision",
+      currentRevision: "rev-002",
+    });
+
+    const missing = await tool("implement").execute({});
+    expect(missing.metadata).toEqual({
+      ok: false,
+      reason: "missing-artifact-id",
+    });
+  });
+});
+
 describe("wireframe_approve", () => {
   it("refuses a revision without a rendered board", async () => {
     await tool("generate").execute({ document: createSettingsApiKeysDocument() });

@@ -1,9 +1,16 @@
 import { parseAnnotationDocument } from "@wireframer/annotation-engine";
-import { ArtifactStore } from "@wireframer/core";
-import { parseSemanticObjectMapping } from "@wireframer/shared";
+import { ArtifactStore, type StoredRevision } from "@wireframer/core";
+import {
+  diffWireframeDocuments,
+  formatDocumentDiff,
+  parseSemanticObjectMapping,
+  type ArtifactManifest,
+} from "@wireframer/shared";
 import type {
   ArtifactPayload,
   ArtifactSummary,
+  RevisionDiff,
+  RevisionSummary,
 } from "../src/lib/artifact-types";
 
 /**
@@ -42,18 +49,63 @@ export class ArtifactService {
   async read(artifactId: string): Promise<ArtifactPayload> {
     const manifest = await this.store.readManifest(artifactId);
     const revision = await this.store.readCurrentRevision(artifactId);
-    return {
-      manifest,
-      revision: {
-        id: revision.entry.id,
+    return this.payload(manifest, revision);
+  }
+
+  async readRevision(
+    artifactId: string,
+    revisionId: string,
+  ): Promise<ArtifactPayload> {
+    const manifest = await this.store.readManifest(artifactId);
+    const revision = await this.store.readRevision(artifactId, revisionId);
+    return this.payload(manifest, revision);
+  }
+
+  async listRevisions(artifactId: string): Promise<RevisionSummary[]> {
+    const manifest = await this.store.readManifest(artifactId);
+    const summaries: RevisionSummary[] = [];
+
+    for (const entry of manifest.revisions) {
+      const revision = await this.store.readRevision(artifactId, entry.id);
+      const resolved = revision.annotations.annotations.filter(
+        (annotation) => annotation.status === "resolved",
+      ).length;
+      summaries.push({
+        id: entry.id,
+        createdAt: entry.createdAt,
         boardStatus: revision.boardStatus,
-        ...(revision.entry.basedOn ? { basedOn: revision.entry.basedOn } : {}),
-      },
-      document: revision.document,
-      annotations: revision.annotations,
-      board: revision.board,
-      mapping: revision.mapping,
-    };
+        ...(entry.basedOn ? { basedOn: entry.basedOn } : {}),
+        current: entry.id === manifest.currentRevision,
+        approved: manifest.approvals.some(
+          (approval) => approval.revisionId === entry.id,
+        ),
+        open: revision.annotations.annotations.length - resolved,
+        resolved,
+      });
+    }
+    return summaries;
+  }
+
+  async approve(
+    artifactId: string,
+    revisionId: string,
+    approvedBy?: string,
+  ): Promise<void> {
+    const manifest = await this.store.readManifest(artifactId);
+    if (revisionId !== manifest.currentRevision) {
+      throw new Error(
+        `Only the current revision can be approved (${manifest.currentRevision}).`,
+      );
+    }
+    await this.store.approveRevision(artifactId, revisionId, approvedBy);
+  }
+
+  async diff(
+    artifactId: string,
+    revisionId: string,
+    fromRevisionId?: string,
+  ): Promise<RevisionDiff> {
+    return this.buildDiff(artifactId, revisionId, fromRevisionId);
   }
 
   async saveAnnotations(
@@ -81,5 +133,64 @@ export class ArtifactService {
       board: payload.board,
       mapping: parseSemanticObjectMapping(payload.mapping),
     });
+  }
+
+  private payload(
+    manifest: ArtifactManifest,
+    revision: StoredRevision,
+  ): ArtifactPayload {
+    return {
+      manifest,
+      revision: {
+        id: revision.entry.id,
+        boardStatus: revision.boardStatus,
+        ...(revision.entry.basedOn ? { basedOn: revision.entry.basedOn } : {}),
+      },
+      document: revision.document,
+      annotations: revision.annotations,
+      board: revision.board,
+      mapping: revision.mapping,
+    };
+  }
+
+  private async buildDiff(
+    artifactId: string,
+    revisionId: string,
+    fromRevisionId?: string,
+  ): Promise<RevisionDiff> {
+    const manifest = await this.store.readManifest(artifactId);
+    const index = manifest.revisions.findIndex(
+      (entry) => entry.id === revisionId,
+    );
+    const target = manifest.revisions[index];
+    if (!target) {
+      throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+    }
+
+    const from =
+      fromRevisionId ??
+      target.basedOn ??
+      (index > 0 ? manifest.revisions[index - 1]?.id : undefined);
+    if (!from) {
+      return {
+        from: null,
+        to: revisionId,
+        text: "Initial revision — nothing to compare.",
+        diff: null,
+      };
+    }
+
+    const [before, after] = await Promise.all([
+      this.store.readRevision(artifactId, from),
+      this.store.readRevision(artifactId, revisionId),
+    ]);
+    const diff = diffWireframeDocuments(before.document, after.document);
+
+    return {
+      from,
+      to: revisionId,
+      text: formatDocumentDiff(diff),
+      diff,
+    };
   }
 }

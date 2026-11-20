@@ -2,6 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 
 interface ArtifactPayload {
   revision: { id: string; boardStatus: "pending" | "attached" };
+  manifest: {
+    currentRevision: string;
+    approvals: Array<{ revisionId: string }>;
+  };
   annotations: {
     annotations: Array<{ id: string; status: "open" | "resolved" }>;
   };
@@ -26,7 +30,9 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(page.getByText("source: artifact store")).toBeVisible();
 
   // The pending board is attached by the worker, enabling approval later.
-  await expect(page.getByText("board attached")).toBeVisible({
+  await expect(
+    page.getByText("board attached", { exact: true }),
+  ).toBeVisible({
     timeout: 15_000,
   });
   await expect
@@ -40,15 +46,22 @@ test("renders a pending revision, attaches the board and persists annotations", 
   expect(attached.board).toContain('"annotationId": "ann-001"');
 
   // Annotations and the revision prompt come from the store revision.
-  await expect(page.getByText("2 open · 0 resolved")).toBeVisible();
+  await expect(page.getByTestId("annotation-stats")).toHaveText(
+    "2 open · 0 resolved",
+  );
   await page.getByText("Revision prompt").click();
   await expect(page.getByTestId("annotation-prompt")).toContainText(
     "2 annotations to address.",
   );
 
   // Resolving a note is persisted through the dev bridge.
-  await page.getByRole("button", { name: "Resolve" }).first().click();
-  await expect(page.getByText("1 open · 1 resolved")).toBeVisible();
+  await page
+    .locator('[data-annotation-id="ann-001"]')
+    .getByRole("button", { name: "Resolve" })
+    .click();
+  await expect(page.getByTestId("annotation-stats")).toHaveText(
+    "1 open · 1 resolved",
+  );
   await expect
     .poll(
       async () =>
@@ -74,4 +87,39 @@ test("renders a pending revision, attaches the board and persists annotations", 
     page.getByText(/Review mode: wireframe objects locked/),
   ).toBeVisible();
   await expect(page.getByText("review mode", { exact: true })).toBeVisible();
+
+  // Scene changes (here: the lock flag) are autosaved to the board snapshot.
+  await expect
+    .poll(
+      async () => (await readArtifact(page)).board?.includes('"locked": true'),
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+
+  // Approval is only possible for the current, rendered revision.
+  await expect(
+    page.getByRole("button", { name: "Approve current revision" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Approve current revision" }).click();
+  await expect(
+    page.getByText(/Approved settings-api-keys at rev-001/),
+  ).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await readArtifact(page)).manifest.approvals.some(
+          (approval) => approval.revisionId === "rev-001",
+        ),
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+
+  // The history marks the revision approved and shows the initial diff.
+  await expect(
+    page.getByRole("button", { name: /^rev-001/ }),
+  ).toContainText("approved");
+  await expect(page.getByText("Changes in this revision")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Approve current revision" }),
+  ).toBeDisabled();
 });

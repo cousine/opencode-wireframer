@@ -248,6 +248,68 @@ export function updateAnnotationBody(
   }));
 }
 
+export function removeAnnotation(
+  document: AnnotationDocument,
+  annotationId: string,
+): AnnotationDocument {
+  if (!document.annotations.some((annotation) => annotation.id === annotationId)) {
+    throw new Error(`Unknown annotation "${annotationId}"`);
+  }
+  return AnnotationDocumentSchema.parse({
+    ...document,
+    annotations: document.annotations.filter(
+      (annotation) => annotation.id !== annotationId,
+    ),
+  });
+}
+
+/**
+ * Applies marker/area geometry from the board after a reviewer moved a note.
+ * Unchanged annotations are left untouched, so repeated syncs are no-ops.
+ */
+export function updateAnnotationRects(
+  document: AnnotationDocument,
+  rects: ReadonlyMap<string, AnnotationRect> | Record<string, AnnotationRect>,
+  options?: AnnotationMutationOptions,
+): AnnotationDocument {
+  const rectFor = (
+    value: ReadonlyMap<string, AnnotationRect> | Record<string, AnnotationRect>,
+    id: string,
+  ): AnnotationRect | undefined =>
+    isReadonlyMap(value) ? value.get(id) : value[id];
+
+  let changed = false;
+  const updatedAt = timestamp(options);
+  const annotations = document.annotations.map((annotation) => {
+    const rect = rectFor(rects, annotation.id);
+    if (!rect || sameRect(rect, annotation.rect)) {
+      return annotation;
+    }
+    changed = true;
+    return { ...annotation, rect, updatedAt };
+  });
+
+  if (!changed) {
+    return document;
+  }
+  return AnnotationDocumentSchema.parse({ ...document, annotations });
+}
+
+function isReadonlyMap(
+  value: ReadonlyMap<string, AnnotationRect> | Record<string, AnnotationRect>,
+): value is ReadonlyMap<string, AnnotationRect> {
+  return value instanceof Map;
+}
+
+function sameRect(a: AnnotationRect, b: AnnotationRect): boolean {
+  return (
+    Math.abs(a.x - b.x) < 0.01 &&
+    Math.abs(a.y - b.y) < 0.01 &&
+    Math.abs(a.width - b.width) < 0.01 &&
+    Math.abs(a.height - b.height) < 0.01
+  );
+}
+
 function updateAnnotationEntry(
   document: AnnotationDocument,
   annotationId: string,

@@ -4,37 +4,34 @@ Visual wireframing for coding agents. Agents generate editable wireframes, you
 annotate them on a canvas, and the annotations flow back into the
 implementation plan.
 
-**Status: Milestone 3 — generate, revise and approve.**
+**Status: Milestone 4 — safe editing, revision history and implementation
+handoff.**
 
 ## What works today
 
 - Clean Bun monorepo with the planned package boundaries.
-- Zod schema for a semantic wireframe document: 15 primitives, recursive
-  column/row layout, responsive rules, design tokens and duplicate-id rejection.
-- Deterministic layout engine producing absolute geometry for every screen.
-- Excalidraw renderer for the whole primitive set, with a semantic id mapping
-  for every board object (`customData`), deterministic object ids, grouped
-  tables and frame membership for bound labels.
-- Review annotations as revision-scoped domain objects: pins and areas, stable
-  `ann-NNN` ids, open/resolved lifecycle, validated documents.
-- Annotation overlay on the board with numbered markers, comment bubbles and
-  dashed areas, plus extraction back from a board snapshot.
-- Deterministic annotation → revision prompt formatting.
-- `ArtifactStore` revision workflow: pending revisions generated from documents,
-  board attachment by the workspace, immutable revision content, mutable
-  annotations, atomic writes and per-revision approvals.
-- Semantic document diff by stable id, with no-op revision rejection.
+- Semantic wireframe documents: 15 primitives, recursive layout, responsive
+  rules, design tokens and duplicate-id rejection.
+- Deterministic layout engine and Excalidraw renderer with a semantic id
+  mapping for every board object, grouped tables and frame membership.
+- Review annotations: pins and areas, stable ids, open/resolved lifecycle,
+  inline edit, delete, marker/area geometry persisted after moves.
+- Annotation → revision prompt formatting.
+- Revision workflow: pending agent revisions, workspace board attachment,
+  immutable revision content, mutable review state and per-revision approvals.
+- Semantic diff by stable id; no-op revisions are refused.
+- Cross-process filesystem locking, so the plugin and the workspace bridge can
+  share `.opencode/wireframes` without losing manifest updates.
+- Debounced autosave of board snapshots and annotation geometry.
 - OpenCode V2 plugin tools: `wireframe_status`, `wireframe_review`,
-  `wireframe_generate`, `wireframe_revise`, `wireframe_approve`.
-- Vite review workspace that loads an artifact revision from the store, renders
-  and attaches its board, persists notes, adds pins on the selected element and
-  previews the revision prompt.
+  `wireframe_generate`, `wireframe_revise`, `wireframe_approve`,
+  `wireframe_implement`.
+- Workspace with revision history, revision switching, semantic diff view,
+  approve button, annotation composer and revision-prompt preview.
 - Unit, component, plugin and Playwright coverage over the whole path.
 
-See [docs/m3-approval.md](docs/m3-approval.md) for the current record,
-[docs/m2-annotations.md](docs/m2-annotations.md) for annotations,
-[docs/m1-wireframe.md](docs/m1-wireframe.md) for the renderer and
-[docs/m0-poc.md](docs/m0-poc.md) for the board-engine decision.
+See [docs/m4-workflow.md](docs/m4-workflow.md) for the current record, and
+`docs/m0-poc.md` … `docs/m3-approval.md` for earlier milestones.
 
 ## Repository layout
 
@@ -76,18 +73,21 @@ Then:
 
 1. Open <http://127.0.0.1:4317/?artifact=settings-api-keys>. The workspace
    renders the pending board and attaches it.
-2. Select an element on the canvas, write a note and click **Add note**.
-3. Resolve notes; **Revision prompt** shows exactly what the agent receives.
+2. Select an element, add a note, edit or delete notes, resolve them. Positions
+   and edits are saved automatically.
+3. Review the **Revisions** panel: switch revisions, inspect the semantic diff,
+   then click **Approve current revision**.
 4. In OpenCode, run `/reload` once after cloning, then ask:
    - `Call wireframe_status`
    - `Call wireframe_review for settings-api-keys`
-5. Ask the agent to revise with an updated document:
-   `Call wireframe_revise for settings-api-keys with the new document...`
-6. Reopen the workspace (or **Reload revision**), then:
-   `Call wireframe_approve for settings-api-keys`
+   - `Call wireframe_implement for settings-api-keys`
+5. For another pass, ask the agent to call `wireframe_revise` with an updated
+   document, reopen the workspace and approve the new revision.
 
-Approval fails until the new revision has been rendered, and the next revision
-invalidates the previous approval.
+Approval fails until the revision has been rendered, only the current revision
+can be approved, and each new revision invalidates the previous approval.
+`wireframe_implement` refuses unapproved revisions and revisions with open
+notes.
 
 ## Plugin
 
@@ -104,13 +104,14 @@ Boards Pro (proprietary freemium license) and tldraw (source-available,
 commercial license). Excalidraw is MIT licensed. The adapter boundary keeps the
 engine replaceable: semantic ids never depend on Excalidraw object ids.
 
-## Known limitations (Milestone 3)
+## Known limitations (Milestone 4)
 
 - Review-mode locking is enforced by the workspace layer, not a sandbox inside
   Excalidraw. It protects wireframe objects; annotation objects stay editable.
+- Approval from the workspace is anonymous; the plugin tool can record a
+  reviewer name.
+- Autosave is last-write-wins for the board, suitable for one reviewer.
 - The artifact HTTP bridge is a development tool bound to loopback; a packaged
-  GUI must expose the same operations through the plugin surface.
-- Moved annotation geometry is not persisted back yet, and canvas selection does
-  not focus the matching annotation card.
-- Approval is a tool call, not a workspace button.
-- There is no implementation-step tool or plan handoff yet.
+  GUI must expose the same operations through the plugin surface with auth.
+- `wireframe_implement` returns a brief but does not track implementation state.
+- There is no CI workflow or published package yet.

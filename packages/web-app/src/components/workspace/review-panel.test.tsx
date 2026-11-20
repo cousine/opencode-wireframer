@@ -27,7 +27,17 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     mapping: [],
     snapshot: null,
     selectedRef: null,
+    revisions: [],
+    viewedRevisionId: null,
+    canApprove: false,
+    approving: false,
+    approvalHint: "Load an artifact revision to approve it.",
+    diffText: null,
+    onSelectRevision: () => {},
+    onApproveRevision: () => {},
     onToggleAnnotation: () => {},
+    onUpdateAnnotation: () => {},
+    onDeleteAnnotation: () => {},
     onAddAnnotation: () => {},
     onCopyPrompt: () => {},
     ...overrides,
@@ -110,6 +120,33 @@ describe("ReviewPanel", () => {
     expect(screen.getByText("Use sentence case.")).toBeInTheDocument();
     expect(screen.getByTestId("annotation-prompt")).toHaveTextContent(
       "1 annotation to address.",
+    );
+  });
+
+  it("renders revision history and an approval state", () => {
+    renderPanel({
+      revisions: [
+        {
+          id: "rev-001",
+          createdAt: "2026-11-20T10:00:00.000Z",
+          boardStatus: "attached",
+          current: true,
+          approved: false,
+          open: 2,
+          resolved: 0,
+        },
+      ],
+      viewedRevisionId: "rev-001",
+      canApprove: true,
+      diffText: "Initial revision — nothing to compare.",
+    });
+
+    expect(screen.getAllByText("rev-001").length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("button", { name: "Approve current revision" }),
+    ).toBeEnabled();
+    expect(screen.getByTestId("revision-diff")).toHaveTextContent(
+      "Initial revision",
     );
   });
 

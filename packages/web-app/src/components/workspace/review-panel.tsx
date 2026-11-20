@@ -2,9 +2,11 @@ import type { WorkspaceMappingRow } from "@/hooks/use-workspace";
 import { Badge } from "@/components/ui/badge";
 import type { Annotation } from "@wireframer/annotation-engine";
 import type { SemanticRef } from "@wireframer/board-adapter";
+import type { RevisionSummary } from "@/lib/artifact-types";
 import { AnnotationComposer } from "./annotation-composer";
 import { AnnotationsPanel } from "./annotations-panel";
 import { DocumentSummary, type DocumentSummaryScreen } from "./document-summary";
+import { RevisionHistory } from "./revision-history";
 import { SemanticMappingTable } from "./semantic-mapping-table";
 import { SnapshotPreview } from "./snapshot-preview";
 import { StatusLine } from "./status-line";
@@ -25,7 +27,17 @@ export interface ReviewPanelProps {
   mapping: WorkspaceMappingRow[];
   snapshot: string | null;
   selectedRef: SemanticRef | null;
+  revisions: RevisionSummary[];
+  viewedRevisionId: string | null;
+  canApprove: boolean;
+  approving: boolean;
+  approvalHint: string | null;
+  diffText: string | null;
+  onSelectRevision: (revisionId: string) => void;
+  onApproveRevision: () => void;
   onToggleAnnotation: (annotationId: string) => void;
+  onUpdateAnnotation: (annotationId: string, body: string) => void;
+  onDeleteAnnotation: (annotationId: string) => void;
   onAddAnnotation: (body: string) => void;
   onCopyPrompt: () => void;
 }
@@ -46,7 +58,17 @@ export function ReviewPanel({
   mapping,
   snapshot,
   selectedRef,
+  revisions,
+  viewedRevisionId,
+  canApprove,
+  approving,
+  approvalHint,
+  diffText,
+  onSelectRevision,
+  onApproveRevision,
   onToggleAnnotation,
+  onUpdateAnnotation,
+  onDeleteAnnotation,
   onAddAnnotation,
   onCopyPrompt,
 }: ReviewPanelProps) {
@@ -72,6 +94,22 @@ export function ReviewPanel({
           screens={screens}
         />
         <StatusLine status={status} variant={statusVariant} />
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Revisions
+        </h2>
+        <RevisionHistory
+          revisions={revisions}
+          viewedRevisionId={viewedRevisionId}
+          canApprove={canApprove}
+          approving={approving}
+          approvalHint={approvalHint}
+          diffText={diffText}
+          onSelect={onSelectRevision}
+          onApprove={onApproveRevision}
+        />
       </section>
 
       <section className="space-y-2">
@@ -109,6 +147,8 @@ export function ReviewPanel({
           stats={annotationCounts}
           prompt={promptPreview}
           onToggleStatus={onToggleAnnotation}
+          onUpdateBody={onUpdateAnnotation}
+          onDelete={onDeleteAnnotation}
           onCopyPrompt={onCopyPrompt}
         />
       </section>

@@ -9,6 +9,7 @@ import {
 import { createSettingsApiKeysDocument } from "@wireframer/shared";
 import {
   extractAnnotations,
+  extractAnnotationsWithGeometry,
   getAnnotationRef,
   getSemanticRef,
   indexBySemanticId,
@@ -188,6 +189,35 @@ describe("annotation rendering", () => {
       kind: "pin",
       status: "open",
     } satisfies Partial<Annotation>);
+  });
+
+  it("reads the moved marker and area geometry back from the board", () => {
+    const annotations = annotationDocument([pinInput, areaInput]);
+    const { elements } = renderAnnotations(annotations.annotations);
+
+    const moved = elements.map((element) => {
+      if (element.id === "wf-annotation-ann-001--badge") {
+        return { ...element, x: 500, y: 520 };
+      }
+      if (element.id === "wf-annotation-ann-002--area") {
+        return { ...element, x: 1400, y: 300, width: 200, height: 90 };
+      }
+      return element;
+    });
+
+    const extracted = extractAnnotationsWithGeometry(moved);
+    expect(extracted[0]?.rect).toEqual({
+      x: 500,
+      y: 520,
+      width: 24,
+      height: 24,
+    });
+    expect(extracted[1]?.rect).toEqual({
+      x: 1400,
+      y: 300,
+      width: 200,
+      height: 90,
+    });
   });
 
   it("wraps text on word boundaries and keeps explicit newlines", () => {

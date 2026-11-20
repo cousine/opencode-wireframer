@@ -2,6 +2,7 @@ import type { AnnotationDocument } from "@wireframer/annotation-engine";
 import type {
   ArtifactManifest,
   SemanticObjectMapping,
+  WireframeDiff,
   WireframeDocument,
 } from "@wireframer/shared";
 
@@ -14,6 +15,24 @@ export interface ArtifactSummary {
   open: number;
   resolved: number;
   approved: boolean;
+}
+
+export interface RevisionSummary {
+  id: string;
+  createdAt: string;
+  boardStatus: "pending" | "attached";
+  basedOn?: string;
+  current: boolean;
+  approved: boolean;
+  open: number;
+  resolved: number;
+}
+
+export interface RevisionDiff {
+  from: string | null;
+  to: string;
+  text: string;
+  diff: WireframeDiff | null;
 }
 
 export interface ArtifactPayload {

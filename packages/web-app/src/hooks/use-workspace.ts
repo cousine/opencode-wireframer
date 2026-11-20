@@ -6,16 +6,21 @@ import {
   addAnnotation,
   annotationStats,
   formatAnnotationsForPrompt,
+  removeAnnotation,
   reopenAnnotation,
   resolveAnnotation,
+  updateAnnotationBody,
+  updateAnnotationRects,
   type AnnotationDocument,
 } from "@wireframer/annotation-engine";
 import {
   createSettingsApiKeysDocument,
+  type SemanticObjectMapping,
   type WireframeDocument,
 } from "@wireframer/shared";
 import {
   ANNOTATION_BADGE_SIZE,
+  extractAnnotationsWithGeometry,
   findBySemanticId,
   getSemanticRef,
   indexBySemanticId,
@@ -27,16 +32,21 @@ import {
   type SemanticRef,
 } from "@wireframer/board-adapter";
 import {
+  approveRevision as approveArtifactRevision,
   listArtifacts,
+  listRevisions,
   loadArtifact,
+  loadRevision,
+  loadRevisionDiff,
   saveArtifactAnnotations,
   saveArtifactBoard,
-  type ArtifactPayload,
 } from "@/lib/artifacts-api";
+import type { ArtifactPayload, RevisionSummary } from "@/lib/artifact-types";
 import { createSeededAnnotations } from "./seed-annotations";
 
 export const SNAPSHOT_STORAGE_KEY = "wireframer.workspace.snapshot";
 export const WORKSPACE_REVISION_ID = "rev-001";
+const AUTOSAVE_DELAY_MS = 800;
 
 export interface StatusMessage {
   kind: "idle" | "success" | "error";
@@ -90,10 +100,9 @@ function errorMessage(error: unknown): string {
 /**
  * Board state for the review workspace.
  *
- * The semantic document is the source of truth. When the dev bridge exposes an
- * artifact, the workspace loads its current revision, renders the board and
- * writes it back; otherwise it falls back to the reference fixture so the UI
- * can be used standalone.
+ * When the artifact API is available the workspace loads the requested
+ * revision, renders and attaches its board, and persists review changes. It
+ * falls back to the reference fixture without a bridge.
  */
 export function useWorkspaceBoard() {
   const fixture = useMemo(() => createSettingsApiKeysDocument(), []);
@@ -103,6 +112,9 @@ export function useWorkspaceBoard() {
     useState<OrderedExcalidrawElement[] | null>(null);
   const [annotationDocument, setAnnotationDocument] =
     useState<AnnotationDocument>(() => createSeededAnnotations(fixture.id));
+  const [history, setHistory] = useState<RevisionSummary[]>([]);
+  const [diffText, setDiffText] = useState<string | null>(null);
+  const [approving, setApproving] = useState(false);
 
   const revisionId = remote?.revision.id ?? WORKSPACE_REVISION_ID;
   const rendered = useMemo(
@@ -138,6 +150,25 @@ export function useWorkspaceBoard() {
   const signatureRef = useRef(mappingSignature(toMappingRows(rendered.elements)));
   const mountedRemoteRef = useRef<string | null>(null);
   const attachAttemptRef = useRef<string | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestSceneRef = useRef<readonly OrderedExcalidrawElement[] | null>(null);
+  const latestRef = useRef<{
+    api: ExcalidrawImperativeAPI | null;
+    remote: ArtifactPayload | null;
+    annotations: AnnotationDocument;
+    mapping: SemanticObjectMapping;
+  }>({
+    api: null,
+    remote: null,
+    annotations: annotationDocument,
+    mapping: rendered.mapping,
+  });
+  latestRef.current = {
+    api,
+    remote,
+    annotations: annotationDocument,
+    mapping: rendered.mapping,
+  };
 
   const annotations = useMemo(
     () =>
@@ -155,12 +186,90 @@ export function useWorkspaceBoard() {
     [annotationDocument, document],
   );
 
+  const reviewedRevisionId = remote?.revision.id ?? null;
+  const isCurrentRevision = remote
+    ? remote.revision.id === remote.manifest.currentRevision
+    : false;
+  const approved = remote
+    ? remote.manifest.approvals.some(
+        (approval) => approval.revisionId === remote.revision.id,
+      )
+    : false;
+  const canApprove =
+    !!remote &&
+    isCurrentRevision &&
+    remote.revision.boardStatus === "attached" &&
+    !approved &&
+    !approving;
+
+  const persistAnnotations = useCallback(
+    async (next: AnnotationDocument, target: ArtifactPayload | null) => {
+      if (!target) {
+        return;
+      }
+      try {
+        await saveArtifactAnnotations(
+          target.manifest.artifactId,
+          target.revision.id,
+          next,
+        );
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Saving annotations failed: ${errorMessage(error)}`,
+        });
+      }
+    },
+    [],
+  );
+
+  const applyAnnotations = useCallback(
+    (next: AnnotationDocument, message: string) => {
+      setAnnotationDocument(next);
+      latestRef.current.annotations = next;
+      const currentApi = latestRef.current.api;
+      if (currentApi) {
+        currentApi.updateScene({
+          elements: replaceBoardAnnotations(
+            currentApi.getSceneElements(),
+            next.annotations,
+          ),
+          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+        });
+      }
+      void persistAnnotations(next, latestRef.current.remote);
+      setStatus({ kind: "success", message });
+    },
+    [persistAnnotations],
+  );
+
+  const refreshHistory = useCallback(async (artifactId: string) => {
+    try {
+      setHistory(await listRevisions(artifactId));
+    } catch {
+      setHistory([]);
+    }
+  }, []);
+
+  const refreshDiff = useCallback(
+    async (artifactId: string, revision: string) => {
+      try {
+        const diff = await loadRevisionDiff(artifactId, revision);
+        setDiffText(diff.text);
+      } catch {
+        setDiffText(null);
+      }
+    },
+    [],
+  );
+
   const applyPayload = useCallback((payload: ArtifactPayload) => {
     mountedRemoteRef.current = null;
     attachAttemptRef.current = null;
     setRemote(payload);
     setDocument(payload.document);
     setAnnotationDocument(payload.annotations);
+    setDiffText(null);
 
     if (payload.board) {
       const restored = restoreBoard(payload.board);
@@ -198,15 +307,78 @@ export function useWorkspaceBoard() {
           kind: "success",
           message: `Loaded ${payload.manifest.artifactId} ${payload.revision.id} from the artifact store (board ${payload.revision.boardStatus}).`,
         });
+        void refreshHistory(payload.manifest.artifactId);
+        void refreshDiff(payload.manifest.artifactId, payload.revision.id);
       } catch {
-        // No dev bridge or no artifacts: keep working on the fixture.
+        // No artifact API or no artifacts: keep working on the fixture.
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [applyPayload]);
+  }, [applyPayload, refreshDiff, refreshHistory]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const autosave = useCallback(() => {
+    const current = latestRef.current;
+    const target = current.remote;
+    const currentApi = current.api;
+    if (!target || !currentApi) {
+      return;
+    }
+    if (target.revision.id !== target.manifest.currentRevision) {
+      return;
+    }
+    if (target.revision.boardStatus !== "attached") {
+      return;
+    }
+
+    const elements = latestSceneRef.current;
+    if (!elements) {
+      return;
+    }
+
+    const moved = extractAnnotationsWithGeometry(elements);
+    const rects = new Map(moved.map((annotation) => [annotation.id, annotation.rect]));
+    const nextAnnotations = updateAnnotationRects(current.annotations, rects);
+    if (nextAnnotations !== current.annotations) {
+      setAnnotationDocument(nextAnnotations);
+      latestRef.current.annotations = nextAnnotations;
+      void persistAnnotations(nextAnnotations, target);
+    }
+
+    try {
+      const board = serializeBoard({
+        elements,
+        artifactId: target.manifest.artifactId,
+        revisionId: target.revision.id,
+      });
+      void saveArtifactBoard(
+        target.manifest.artifactId,
+        target.revision.id,
+        board,
+        current.mapping,
+      ).catch((error: unknown) => {
+        setStatus({
+          kind: "error",
+          message: `Autosave failed: ${errorMessage(error)}`,
+        });
+      });
+    } catch (error) {
+      setStatus({
+        kind: "error",
+        message: `Autosave failed: ${errorMessage(error)}`,
+      });
+    }
+  }, [persistAnnotations]);
 
   const connectApi = useCallback((next: ExcalidrawImperativeAPI) => {
     // The scene may still be empty here: Excalidraw applies `initialData`
@@ -217,15 +389,26 @@ export function useWorkspaceBoard() {
 
   const syncSceneMapping = useCallback(
     (elements: readonly OrderedExcalidrawElement[]) => {
+      latestSceneRef.current = elements;
       const rows = toMappingRows(elements);
       const signature = mappingSignature(rows);
-      if (signature === signatureRef.current) {
+      if (signature !== signatureRef.current) {
+        signatureRef.current = signature;
+        setMapping(rows);
+      }
+
+      if (!latestRef.current.remote) {
         return;
       }
-      signatureRef.current = signature;
-      setMapping(rows);
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null;
+        autosave();
+      }, AUTOSAVE_DELAY_MS);
     },
-    [],
+    [autosave],
   );
 
   // Replace the fixture scene once an artifact revision arrives.
@@ -248,9 +431,12 @@ export function useWorkspaceBoard() {
   }, [api, remote, boardElements]);
 
   // A revision generated by the agent has no board until the browser renders
-  // it. Attach once per revision so approval becomes possible.
+  // it. Attach once per current revision so approval becomes possible.
   useEffect(() => {
     if (!api || !remote || remote.revision.boardStatus !== "pending") {
+      return;
+    }
+    if (remote.revision.id !== remote.manifest.currentRevision) {
       return;
     }
     const key = `${remote.manifest.artifactId}:${remote.revision.id}`;
@@ -284,6 +470,7 @@ export function useWorkspaceBoard() {
           kind: "success",
           message: `Rendered and attached the board for ${remote.revision.id}. Approval is now possible.`,
         });
+        void refreshHistory(remote.manifest.artifactId);
       } catch (error) {
         setStatus({
           kind: "error",
@@ -291,28 +478,7 @@ export function useWorkspaceBoard() {
         });
       }
     })();
-  }, [api, remote, boardElements, rendered.mapping]);
-
-  const persistAnnotations = useCallback(
-    async (next: AnnotationDocument) => {
-      if (!remote) {
-        return;
-      }
-      try {
-        await saveArtifactAnnotations(
-          remote.manifest.artifactId,
-          remote.revision.id,
-          next,
-        );
-      } catch (error) {
-        setStatus({
-          kind: "error",
-          message: `Saving annotations failed: ${errorMessage(error)}`,
-        });
-      }
-    },
-    [remote],
-  );
+  }, [api, remote, boardElements, rendered.mapping, refreshHistory]);
 
   const reloadRevision = useCallback(() => {
     if (!api) {
@@ -326,6 +492,8 @@ export function useWorkspaceBoard() {
         try {
           const payload = await loadArtifact(remote.manifest.artifactId);
           applyPayload(payload);
+          void refreshHistory(payload.manifest.artifactId);
+          void refreshDiff(payload.manifest.artifactId, payload.revision.id);
           setStatus({
             kind: "success",
             message: `Reloaded ${payload.manifest.artifactId} ${payload.revision.id} from the artifact store.`,
@@ -360,8 +528,74 @@ export function useWorkspaceBoard() {
     annotationDocument.annotations,
     document.id,
     remote,
+    refreshDiff,
+    refreshHistory,
     rendered.elements,
   ]);
+
+  const selectRevision = useCallback(
+    (targetRevisionId: string) => {
+      if (!remote) {
+        return;
+      }
+      if (targetRevisionId === remote.revision.id) {
+        return;
+      }
+      const artifactId = remote.manifest.artifactId;
+      void (async () => {
+        try {
+          const payload = await loadRevision(artifactId, targetRevisionId);
+          applyPayload(payload);
+          void refreshDiff(artifactId, targetRevisionId);
+          setStatus({
+            kind: "success",
+            message: `Viewing ${targetRevisionId}${
+              payload.revision.id === payload.manifest.currentRevision
+                ? " (current)"
+                : " (historical)"
+            } · board ${payload.revision.boardStatus}.`,
+          });
+        } catch (error) {
+          setStatus({
+            kind: "error",
+            message: `Loading revision failed: ${errorMessage(error)}`,
+          });
+        }
+      })();
+    },
+    [applyPayload, refreshDiff, remote],
+  );
+
+  const approveCurrent = useCallback(() => {
+    const current = latestRef.current.remote;
+    if (!current) {
+      return;
+    }
+    setApproving(true);
+    const artifactId = current.manifest.artifactId;
+    const targetRevisionId = current.revision.id;
+
+    void (async () => {
+      try {
+        await approveArtifactRevision(artifactId, targetRevisionId);
+        const payload = await loadArtifact(artifactId);
+        applyPayload(payload);
+        await refreshHistory(artifactId);
+        void refreshDiff(artifactId, targetRevisionId);
+        setStatus({
+          kind: "success",
+          message: `Approved ${artifactId} at ${targetRevisionId}. The next revision will require a new approval.`,
+        });
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Approval failed: ${errorMessage(error)}`,
+        });
+      } finally {
+        setApproving(false);
+      }
+    })();
+  }, [applyPayload, refreshHistory]);
 
   const saveSnapshot = useCallback(() => {
     if (!api) {
@@ -382,7 +616,7 @@ export function useWorkspaceBoard() {
       if (!remote) {
         setStatus({
           kind: "success",
-          message: `Snapshot saved locally (${elements.length} objects). Start the dev bridge to persist it in the artifact store.`,
+          message: `Snapshot saved locally (${elements.length} objects). Start the artifact API to persist it.`,
         });
         return;
       }
@@ -458,8 +692,7 @@ export function useWorkspaceBoard() {
     const nextLocked = !locked;
     const elements = api.getSceneElements().map((element) => ({
       ...element,
-      // Review mode protects the wireframe, not the reviewer's own notes:
-      // annotations stay editable so they can be repositioned.
+      // Review mode protects the wireframe, not the reviewer's own notes.
       locked: isAnnotationElement(element) ? false : nextLocked,
     }));
     api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
@@ -490,26 +723,30 @@ export function useWorkspaceBoard() {
           ? resolveAnnotation(annotationDocument, annotationId)
           : reopenAnnotation(annotationDocument, annotationId);
 
-      setAnnotationDocument(next);
-      if (api) {
-        api.updateScene({
-          elements: replaceBoardAnnotations(
-            api.getSceneElements(),
-            next.annotations,
-          ),
-          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-        });
-      }
-      void persistAnnotations(next);
-      setStatus({
-        kind: "success",
-        message:
-          annotation.status === "open"
-            ? `Resolved ${annotationId}. It no longer appears in the revision prompt.`
-            : `Reopened ${annotationId}. It is part of the revision prompt again.`,
-      });
+      applyAnnotations(
+        next,
+        annotation.status === "open"
+          ? `Resolved ${annotationId}. It no longer appears in the revision prompt.`
+          : `Reopened ${annotationId}. It is part of the revision prompt again.`,
+      );
     },
-    [annotationDocument, api, persistAnnotations],
+    [annotationDocument, applyAnnotations],
+  );
+
+  const updateAnnotationNote = useCallback(
+    (annotationId: string, body: string) => {
+      const next = updateAnnotationBody(annotationDocument, annotationId, body);
+      applyAnnotations(next, `Updated ${annotationId}.`);
+    },
+    [annotationDocument, applyAnnotations],
+  );
+
+  const deleteAnnotationNote = useCallback(
+    (annotationId: string) => {
+      const next = removeAnnotation(annotationDocument, annotationId);
+      applyAnnotations(next, `Deleted ${annotationId}.`);
+    },
+    [annotationDocument, applyAnnotations],
   );
 
   const addAnnotationNote = useCallback(
@@ -528,7 +765,12 @@ export function useWorkspaceBoard() {
             width: ANNOTATION_BADGE_SIZE,
             height: ANNOTATION_BADGE_SIZE,
           }
-        : { x: 80, y: 80, width: ANNOTATION_BADGE_SIZE, height: ANNOTATION_BADGE_SIZE };
+        : {
+            x: 80,
+            y: 80,
+            width: ANNOTATION_BADGE_SIZE,
+            height: ANNOTATION_BADGE_SIZE,
+          };
 
       const next = addAnnotation(annotationDocument, {
         kind: "pin",
@@ -543,28 +785,14 @@ export function useWorkspaceBoard() {
         author: "reviewer",
       });
 
-      setAnnotationDocument(next);
-      if (api) {
-        api.updateScene({
-          elements: replaceBoardAnnotations(elements, next.annotations),
-          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-        });
-      }
-      void persistAnnotations(next);
-      setStatus({
-        kind: "success",
-        message: `Added ${next.annotations[next.annotations.length - 1]?.id} on ${
+      applyAnnotations(
+        next,
+        `Added ${next.annotations[next.annotations.length - 1]?.id} on ${
           selectedRef.wireframeElementId ?? selectedRef.screenId
         }.`,
-      });
+      );
     },
-    [
-      annotationDocument,
-      api,
-      boardElements,
-      persistAnnotations,
-      selectedRef,
-    ],
+    [annotationDocument, api, applyAnnotations, boardElements, selectedRef],
   );
 
   const copyPrompt = useCallback(() => {
@@ -593,16 +821,27 @@ export function useWorkspaceBoard() {
   return {
     document,
     revisionId,
+    reviewedRevisionId,
+    isCurrentRevision,
+    approved,
+    canApprove,
+    approving,
+    history,
+    diffText,
     source: remote ? ("artifact" as const) : ("fixture" as const),
     boardStatus: remote ? remote.revision.boardStatus : ("local" as const),
     connectApi,
     syncSceneMapping,
     reloadRevision,
+    selectRevision,
+    approveCurrent,
     saveSnapshot,
     restoreSnapshot,
     toggleLock,
     handleSelectionChange,
     toggleAnnotationStatus,
+    updateAnnotationNote,
+    deleteAnnotationNote,
     addAnnotationNote,
     copyPrompt,
     annotations,

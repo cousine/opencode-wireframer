@@ -1,6 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   parseArtifactManifest,
   parseSemanticObjectMapping,
@@ -49,6 +58,10 @@ export interface ArtifactStoreOptions {
   rootDir: string;
   /** Injectable clock so tests can produce stable timestamps. */
   now?: () => Date;
+  /** How long to wait for a cross-process lock before failing. */
+  lockTimeoutMs?: number;
+  /** A lock directory older than this is considered abandoned. */
+  lockStaleMs?: number;
 }
 
 export interface RevisionPayload {
@@ -200,6 +213,52 @@ async function writeFileAtomic(filePath: string, content: string): Promise<void>
   await rename(temporary, filePath);
 }
 
+/**
+ * Cross-process mutual exclusion for one artifact.
+ *
+ * Each process has its own `ArtifactStore` (the plugin server and the workspace
+ * bridge are separate), so an in-memory queue is not enough: two writers could
+ * read the same manifest and allocate the same revision id. `mkdir` is atomic
+ * on every supported filesystem, so the lock is a directory that is created to
+ * acquire and removed to release. Abandoned locks from crashed processes are
+ * reclaimed after `staleMs`.
+ */
+async function acquireFileLock(
+  lockPath: string,
+  options: { timeoutMs: number; staleMs: number },
+): Promise<void> {
+  const deadline = Date.now() + options.timeoutMs;
+  await mkdir(dirname(lockPath), { recursive: true });
+
+  for (;;) {
+    try {
+      await mkdir(lockPath);
+      return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+        throw error;
+      }
+
+      try {
+        const info = await stat(lockPath);
+        if (Date.now() - info.mtimeMs > options.staleMs) {
+          await rm(lockPath, { recursive: true, force: true });
+          continue;
+        }
+      } catch {
+        continue;
+      }
+
+      if (Date.now() > deadline) {
+        throw new Error(
+          `Timed out waiting for artifact lock: ${lockPath}`,
+        );
+      }
+      await delay(25);
+    }
+  }
+}
+
 async function readJson(filePath: string): Promise<unknown> {
   const raw = await readFile(filePath, "utf8");
   try {
@@ -212,17 +271,34 @@ async function readJson(filePath: string): Promise<unknown> {
 export class ArtifactStore {
   readonly rootDir: string;
   private readonly now: () => Date;
+  private readonly lockTimeoutMs: number;
+  private readonly lockStaleMs: number;
   private readonly locks = new Map<string, Promise<unknown>>();
 
   constructor(options: ArtifactStoreOptions) {
     this.rootDir = resolve(options.rootDir);
     this.now = options.now ?? (() => new Date());
+    this.lockTimeoutMs = options.lockTimeoutMs ?? 10_000;
+    this.lockStaleMs = options.lockStaleMs ?? 30_000;
   }
 
-  /** Runs artifact-scoped mutations one at a time. */
+  /** Serializes artifact mutations within this process, then across processes. */
   private withLock<T>(artifactId: string, task: () => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      const lockPath = join(this.rootDir, ".locks", `${artifactId}.lock`);
+      await acquireFileLock(lockPath, {
+        timeoutMs: this.lockTimeoutMs,
+        staleMs: this.lockStaleMs,
+      });
+      try {
+        return await task();
+      } finally {
+        await rm(lockPath, { recursive: true, force: true });
+      }
+    };
+
     const previous = this.locks.get(artifactId) ?? Promise.resolve();
-    const next = previous.then(task, task);
+    const next = previous.then(run, run);
     this.locks.set(
       artifactId,
       next.catch(() => undefined),

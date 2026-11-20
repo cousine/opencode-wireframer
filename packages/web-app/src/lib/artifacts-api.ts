@@ -1,33 +1,11 @@
 import type { AnnotationDocument } from "@wireframer/annotation-engine";
+import type { SemanticObjectMapping } from "@wireframer/shared";
 import type {
-  ArtifactManifest,
-  SemanticObjectMapping,
-  WireframeDocument,
-} from "@wireframer/shared";
-
-export interface ArtifactSummary {
-  artifactId: string;
-  title: string;
-  currentRevision: string;
-  revisions: number;
-  boardStatus: "pending" | "attached";
-  open: number;
-  resolved: number;
-  approved: boolean;
-}
-
-export interface ArtifactPayload {
-  manifest: ArtifactManifest;
-  revision: {
-    id: string;
-    boardStatus: "pending" | "attached";
-    basedOn?: string;
-  };
-  document: WireframeDocument;
-  annotations: AnnotationDocument;
-  board: string | null;
-  mapping: SemanticObjectMapping | null;
-}
+  ArtifactPayload,
+  ArtifactSummary,
+  RevisionDiff,
+  RevisionSummary,
+} from "./artifact-types";
 
 async function request<T>(
   path: string,
@@ -67,6 +45,51 @@ export async function loadArtifact(
 ): Promise<ArtifactPayload> {
   return request<ArtifactPayload>(
     `/api/wireframes/${encodeURIComponent(artifactId)}`,
+  );
+}
+
+export async function listRevisions(
+  artifactId: string,
+): Promise<RevisionSummary[]> {
+  const payload = await request<{ revisions: RevisionSummary[] }>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions`,
+  );
+  return payload.revisions;
+}
+
+export async function loadRevision(
+  artifactId: string,
+  revisionId: string,
+): Promise<ArtifactPayload> {
+  return request<ArtifactPayload>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}`,
+  );
+}
+
+export async function loadRevisionDiff(
+  artifactId: string,
+  revisionId: string,
+  fromRevisionId?: string,
+): Promise<RevisionDiff> {
+  const query = fromRevisionId
+    ? `?from=${encodeURIComponent(fromRevisionId)}`
+    : "";
+  return request<RevisionDiff>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/diff${query}`,
+  );
+}
+
+export async function approveRevision(
+  artifactId: string,
+  revisionId: string,
+  approvedBy?: string,
+): Promise<void> {
+  await request<{ ok: true }>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/approve`,
+    {
+      method: "POST",
+      body: JSON.stringify(approvedBy ? { approvedBy } : {}),
+    },
   );
 }
 

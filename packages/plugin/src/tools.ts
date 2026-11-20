@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import {
   annotationStats,
   formatAnnotationsForPrompt,
@@ -452,6 +453,139 @@ export function createWireframeTools(
             revisionId,
             approvedAt: approval?.approvedAt,
             approvedBy: approval?.approvedBy,
+          },
+        };
+      },
+    },
+    {
+      name: "implement",
+      description:
+        "Return the implementation brief for the approved current revision: document path, screens and annotation state. Refuses unapproved revisions and revisions with open notes.",
+      input: {
+        type: "object",
+        properties: {
+          artifactId: {
+            type: "string",
+            description: "Approved artifact to implement.",
+          },
+          revisionId: {
+            type: "string",
+            description:
+              "Optional revision id. It must be the current revision.",
+          },
+        },
+        required: ["artifactId"],
+        additionalProperties: false,
+      },
+      options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
+      async execute(input) {
+        const artifactId = stringInput(input, "artifactId");
+        if (!artifactId) {
+          return {
+            content: "artifactId is required.",
+            metadata: { ok: false, reason: "missing-artifact-id" },
+          };
+        }
+
+        const manifest = await store.readManifest(artifactId);
+        const revisionId =
+          stringInput(input, "revisionId") ?? manifest.currentRevision;
+        if (revisionId !== manifest.currentRevision) {
+          return {
+            content: `Only the current revision can be implemented: "${revisionId}" is not "${manifest.currentRevision}".`,
+            metadata: {
+              ok: false,
+              reason: "stale-revision",
+              artifactId,
+              revisionId,
+              currentRevision: manifest.currentRevision,
+            },
+          };
+        }
+
+        const revision = await store.readRevision(artifactId, revisionId);
+        if (revision.boardStatus === "pending") {
+          return {
+            content: `${revisionId} has no rendered board yet. Open the wireframe workspace first.`,
+            metadata: {
+              ok: false,
+              reason: "board-pending",
+              artifactId,
+              revisionId,
+            },
+          };
+        }
+
+        const approval = manifest.approvals.find(
+          (item) => item.revisionId === revisionId,
+        );
+        if (!approval) {
+          return {
+            content: `${artifactId} ${revisionId} is not approved. Review the revision and call wireframe_approve before implementing.`,
+            metadata: {
+              ok: false,
+              reason: "not-approved",
+              artifactId,
+              revisionId,
+            },
+          };
+        }
+
+        const stats = annotationStats(revision.annotations);
+        if (stats.open > 0) {
+          const open = revision.annotations.annotations
+            .filter((annotation) => annotation.status === "open")
+            .map((annotation) => `- ${annotation.id}: ${annotation.body}`)
+            .join("\n");
+          return {
+            content: [
+              `${stats.open} annotation${stats.open === 1 ? " is" : "s are"} still open. Resolve or delete them, or create a revision that addresses them, before implementing.`,
+              "",
+              open,
+            ].join("\n"),
+            metadata: {
+              ok: false,
+              reason: "open-annotations",
+              artifactId,
+              revisionId,
+              open: stats.open,
+            },
+          };
+        }
+
+        const directory = store.artifactDir(artifactId);
+        const screens = revision.document.screens
+          .map(
+            (screen) =>
+              `- "${screen.title}" (\`${screen.id}\`) ${screen.viewport.width}×${screen.viewport.height}${screen.viewport.device ? ` ${screen.viewport.device}` : ""}`,
+          )
+          .join("\n");
+
+        return {
+          content: [
+            `## Implementation brief — ${artifactId} @ ${revisionId}`,
+            "",
+            `Approved by ${approval.approvedBy ?? "the reviewer"} at ${approval.approvedAt}.`,
+            "",
+            "Screens:",
+            screens,
+            "",
+            `Semantic document: ${join(directory, revision.entry.semanticFile)}`,
+            `Board snapshot: ${join(directory, revision.entry.boardFile!)}`,
+            `Annotations: ${stats.resolved} resolved, ${stats.open} open`,
+            "",
+            "Implement this approved revision. Read the semantic document for the full structure and do not apply unreviewed visual changes.",
+          ].join("\n"),
+          metadata: {
+            ok: true,
+            artifactId,
+            revisionId,
+            approvedAt: approval.approvedAt,
+            approvedBy: approval.approvedBy,
+            screens: revision.document.screens.length,
+            resolvedAnnotations: stats.resolved,
+            documentFile: `${directory}/${revision.entry.semanticFile}`,
+            boardFile: `${directory}/${revision.entry.boardFile!}`,
           },
         };
       },

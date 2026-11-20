@@ -7,6 +7,17 @@ import { useWorkspaceBoard } from "@/hooks/use-workspace";
 export function App() {
   const workspace = useWorkspaceBoard();
 
+  const approvalHint =
+    workspace.source === "fixture"
+      ? "Load an artifact revision to approve it."
+      : !workspace.isCurrentRevision
+        ? "Historical revision selected. Switch to the current revision to approve."
+        : workspace.boardStatus === "pending"
+          ? "The board must be rendered before this revision can be approved."
+          : workspace.approved
+            ? "This revision is already approved."
+            : null;
+
   return (
     <div className="flex h-full flex-col bg-muted/30">
       <AppHeader />
@@ -50,7 +61,17 @@ export function App() {
           mapping={workspace.mapping}
           snapshot={workspace.snapshotPreview}
           selectedRef={workspace.selectedRef}
+          revisions={workspace.history}
+          viewedRevisionId={workspace.reviewedRevisionId}
+          canApprove={workspace.canApprove}
+          approving={workspace.approving}
+          approvalHint={approvalHint}
+          diffText={workspace.diffText}
+          onSelectRevision={workspace.selectRevision}
+          onApproveRevision={workspace.approveCurrent}
           onToggleAnnotation={workspace.toggleAnnotationStatus}
+          onUpdateAnnotation={workspace.updateAnnotationNote}
+          onDeleteAnnotation={workspace.deleteAnnotationNote}
           onAddAnnotation={workspace.addAnnotationNote}
           onCopyPrompt={workspace.copyPrompt}
         />

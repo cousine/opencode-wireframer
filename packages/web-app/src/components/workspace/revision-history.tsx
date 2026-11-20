@@ -1,0 +1,93 @@
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import type { RevisionSummary } from "@/lib/artifact-types";
+
+export interface RevisionHistoryProps {
+  revisions: RevisionSummary[];
+  viewedRevisionId: string | null;
+  canApprove: boolean;
+  approving: boolean;
+  approvalHint: string | null;
+  diffText: string | null;
+  onSelect: (revisionId: string) => void;
+  onApprove: () => void;
+}
+
+export function RevisionHistory({
+  revisions,
+  viewedRevisionId,
+  canApprove,
+  approving,
+  approvalHint,
+  diffText,
+  onSelect,
+  onApprove,
+}: RevisionHistoryProps) {
+  return (
+    <div className="space-y-2">
+      {revisions.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          No artifact revisions loaded.
+        </p>
+      ) : (
+        <ul className="space-y-1">
+          {revisions.map((revision) => (
+            <li key={revision.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(revision.id)}
+                className={cn(
+                  "w-full rounded-md border px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted/60",
+                  revision.id === viewedRevisionId &&
+                    "border-primary bg-muted/60",
+                )}
+              >
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <code className="font-mono">{revision.id}</code>
+                  {revision.current ? (
+                    <Badge variant="secondary">current</Badge>
+                  ) : null}
+                  {revision.approved ? <Badge>approved</Badge> : null}
+                  {revision.boardStatus === "pending" ? (
+                    <Badge variant="outline">pending</Badge>
+                  ) : null}
+                </span>
+                <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                  {revision.open} open · {revision.resolved} resolved
+                  {revision.basedOn ? ` · from ${revision.basedOn}` : ""}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Button
+        size="sm"
+        className="w-full"
+        onClick={onApprove}
+        disabled={!canApprove}
+      >
+        {approving ? "Approving…" : "Approve current revision"}
+      </Button>
+      {!canApprove && approvalHint ? (
+        <p className="text-[10px] text-muted-foreground">{approvalHint}</p>
+      ) : null}
+
+      {diffText ? (
+        <details className="rounded-md border bg-muted/30 p-2">
+          <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">
+            Changes in this revision
+          </summary>
+          <pre
+            data-testid="revision-diff"
+            className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-[10px] leading-relaxed"
+          >
+            {diffText}
+          </pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}

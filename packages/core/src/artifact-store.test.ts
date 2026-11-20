@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, mkdir, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -440,6 +440,65 @@ describe("artifact store", () => {
         mapping: mappingPayload("settings-api-keys", "rev-002"),
       }),
     ).rejects.toThrow(/Mapping belongs to revision/);
+  });
+
+  it("serializes writes across store instances with a filesystem lock", async () => {
+    const document = createSettingsApiKeysDocument();
+    const first = makeStore();
+    const second = new ArtifactStore({ rootDir });
+    await first.createDocumentArtifact({ document });
+
+    const [a, b] = await Promise.all([
+      first.addDocumentRevision(document.id, {
+        document: { ...document, metadata: { step: 2 } },
+      }),
+      second.addDocumentRevision(document.id, {
+        document: { ...document, metadata: { step: 3 } },
+      }),
+    ]);
+
+    expect([a.revision.id, b.revision.id].sort()).toEqual([
+      "rev-002",
+      "rev-003",
+    ]);
+    const manifest = await first.readManifest(document.id);
+    expect(manifest.revisions.map((entry) => entry.id)).toEqual([
+      "rev-001",
+      "rev-002",
+      "rev-003",
+    ]);
+    expect(manifest.currentRevision).toBe("rev-003");
+  });
+
+  it("reclaims stale locks and times out on a fresh one", async () => {
+    const document = createSettingsApiKeysDocument();
+    const store = makeStore();
+    await store.createDocumentArtifact({ document });
+
+    const lockPath = join(
+      rootDir,
+      ".locks",
+      `${document.id}.lock`,
+    );
+    await mkdir(lockPath, { recursive: true });
+    const old = new Date(Date.now() - 5_000);
+    await utimes(lockPath, old, old);
+
+    const staleAware = new ArtifactStore({ rootDir, lockStaleMs: 100 });
+    const added = await staleAware.addDocumentRevision(document.id, {
+      document,
+    });
+    expect(added.revision.id).toBe("rev-002");
+
+    await mkdir(lockPath, { recursive: true });
+    const impatient = new ArtifactStore({
+      rootDir,
+      lockTimeoutMs: 60,
+      lockStaleMs: 60_000,
+    });
+    await expect(
+      impatient.addDocumentRevision(document.id, { document }),
+    ).rejects.toThrow(/Timed out waiting for artifact lock/);
   });
 
   it("resolves the default workspace layout", () => {

@@ -7,6 +7,8 @@ export interface AnnotationsPanelProps {
   stats: { total: number; open: number; resolved: number };
   prompt: string;
   onToggleStatus: (annotationId: string) => void;
+  onUpdateBody: (annotationId: string, body: string) => void;
+  onDelete: (annotationId: string) => void;
   onCopyPrompt: () => void;
 }
 
@@ -15,12 +17,14 @@ export function AnnotationsPanel({
   stats,
   prompt,
   onToggleStatus,
+  onUpdateBody,
+  onDelete,
   onCopyPrompt,
 }: AnnotationsPanelProps) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-        <span>
+        <span data-testid="annotation-stats">
           {stats.open} open · {stats.resolved} resolved
         </span>
         <Button
@@ -46,6 +50,8 @@ export function AnnotationsPanel({
               annotation={annotation}
               index={index + 1}
               onToggleStatus={onToggleStatus}
+              onUpdateBody={onUpdateBody}
+              onDelete={onDelete}
             />
           ))}
         </div>

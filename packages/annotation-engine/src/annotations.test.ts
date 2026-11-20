@@ -8,9 +8,11 @@ import {
   nextAnnotationId,
   openAnnotations,
   parseAnnotationDocument,
+  removeAnnotation,
   reopenAnnotation,
   resolveAnnotation,
   updateAnnotationBody,
+  updateAnnotationRects,
   type AddAnnotationInput,
 } from "./index";
 
@@ -111,6 +113,41 @@ describe("annotation document", () => {
     expect(() => resolveAnnotation(annotations, "ann-404")).toThrow(
       /Unknown annotation "ann-404"/,
     );
+  });
+
+  it("removes annotations and updates geometry only when it changed", () => {
+    const annotations = withAnnotations(buttonAnnotation, mobileAnnotation);
+
+    const removed = removeAnnotation(annotations, "ann-001");
+    expect(removed.annotations.map((annotation) => annotation.id)).toEqual([
+      "ann-002",
+    ]);
+    expect(() => removeAnnotation(annotations, "ann-404")).toThrow(
+      /Unknown annotation/,
+    );
+
+    const moved = updateAnnotationRects(
+      annotations,
+      {
+        "ann-001": { x: 300, y: 400, width: 24, height: 24 },
+        "ann-002": mobileAnnotation.rect,
+      },
+      { now },
+    );
+    expect(moved.annotations[0]?.rect).toEqual({
+      x: 300,
+      y: 400,
+      width: 24,
+      height: 24,
+    });
+    expect(moved.annotations[0]?.updatedAt).toBe(
+      "2026-11-20T10:00:00.000Z",
+    );
+    expect(moved.annotations[1]?.rect).toEqual(mobileAnnotation.rect);
+
+    expect(updateAnnotationRects(moved, {
+      "ann-001": moved.annotations[0]!.rect,
+    })).toBe(moved);
   });
 
   it("rejects invalid bodies, duplicate ids and revision mismatches", () => {

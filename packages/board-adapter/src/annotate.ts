@@ -117,6 +117,43 @@ export function extractAnnotations(
   return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/**
+ * Reads annotations back with the marker or area geometry currently on the
+ * board, so a note dragged by the reviewer keeps its new position.
+ */
+export function extractAnnotationsWithGeometry(
+  elements: readonly OrderedExcalidrawElement[],
+): Annotation[] {
+  const annotations = new Map<string, Annotation>();
+  const rects = new Map<string, { x: number; y: number; width: number; height: number }>();
+
+  for (const element of elements) {
+    const ref = getAnnotationRef(element);
+    if (!ref) {
+      continue;
+    }
+    annotations.set(ref.annotationId, ref.annotation);
+
+    const isArea = element.id.endsWith("--area");
+    const isBadge = element.id.endsWith("--badge");
+    if (isArea || (isBadge && !rects.has(ref.annotationId))) {
+      rects.set(ref.annotationId, {
+        x: element.x,
+        y: element.y,
+        width: element.width,
+        height: element.height,
+      });
+    }
+  }
+
+  return [...annotations.values()]
+    .map((annotation) => ({
+      ...annotation,
+      rect: rects.get(annotation.id) ?? annotation.rect,
+    }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
 function annotationSkeletons(
   annotation: Annotation,
   number: number,

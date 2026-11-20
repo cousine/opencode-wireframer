@@ -52,6 +52,47 @@ async function handle(
     return;
   }
 
+  if (revisions === "revisions" && req.method === "GET") {
+    if (!revisionId) {
+      sendJson(res, 200, {
+        revisions: await service.listRevisions(artifactId),
+      });
+      return;
+    }
+    if (!resource) {
+      sendJson(res, 200, await service.readRevision(artifactId, revisionId));
+      return;
+    }
+    if (resource === "diff") {
+      sendJson(
+        res,
+        200,
+        await service.diff(
+          artifactId,
+          revisionId,
+          url.searchParams.get("from") ?? undefined,
+        ),
+      );
+      return;
+    }
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "approve" &&
+    req.method === "POST"
+  ) {
+    const body = (await readJsonBody(req)) as { approvedBy?: unknown };
+    const approvedBy =
+      typeof body?.approvedBy === "string" && body.approvedBy.trim()
+        ? body.approvedBy.trim()
+        : undefined;
+    await service.approve(artifactId, revisionId, approvedBy);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
   if (
     revisions === "revisions" &&
     revisionId &&

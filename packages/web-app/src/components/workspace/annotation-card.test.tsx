@@ -23,6 +23,8 @@ describe("AnnotationCard", () => {
         annotation={annotation}
         index={1}
         onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
       />,
     );
 
@@ -41,11 +43,52 @@ describe("AnnotationCard", () => {
         annotation={annotation}
         index={1}
         onToggleStatus={onToggleStatus}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
       />,
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Resolve" }));
     expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
+  });
+
+  it("edits the body inline", async () => {
+    const user = userEvent.setup();
+    const onUpdateBody = vi.fn();
+    render(
+      <AnnotationCard
+        annotation={annotation}
+        index={1}
+        onToggleStatus={vi.fn()}
+        onUpdateBody={onUpdateBody}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    const textarea = screen.getByLabelText("Edit note ann-001");
+    await user.clear(textarea);
+    await user.type(textarea, "Use sentence case.");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onUpdateBody).toHaveBeenCalledWith("ann-001", "Use sentence case.");
+    expect(screen.queryByLabelText("Edit note ann-001")).not.toBeInTheDocument();
+  });
+
+  it("deletes the annotation", async () => {
+    const onDelete = vi.fn();
+    render(
+      <AnnotationCard
+        annotation={annotation}
+        index={1}
+        onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={onDelete}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(onDelete).toHaveBeenCalledWith("ann-001");
   });
 
   it("reads as resolved and offers reopening", async () => {
@@ -59,6 +102,8 @@ describe("AnnotationCard", () => {
         }}
         index={1}
         onToggleStatus={onToggleStatus}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
       />,
     );
 
