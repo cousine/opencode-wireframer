@@ -15,6 +15,8 @@ export interface RevisionEntry {
   boardFile: string;
   /** Path relative to the artifact directory. */
   mappingFile: string;
+  /** Path relative to the artifact directory. Reviews are stored per revision. */
+  annotationsFile: string;
 }
 
 export interface ApprovalRecord {
@@ -40,6 +42,7 @@ export const RevisionEntrySchema: z.ZodType<RevisionEntry> = z.object({
   semanticFile: z.string(),
   boardFile: z.string(),
   mappingFile: z.string(),
+  annotationsFile: z.string(),
 });
 
 export const ApprovalRecordSchema: z.ZodType<ApprovalRecord> = z.object({

@@ -1,0 +1,176 @@
+import {
+  hasChildren,
+  isLayoutNode,
+  type LayoutChild,
+  type WireframeDocument,
+  type WireframeElement,
+} from "@wireframer/shared";
+import {
+  annotationStats,
+  openAnnotations,
+  type Annotation,
+  type AnnotationDocument,
+} from "./annotations";
+
+export interface FormatAnnotationsOptions {
+  /** Resolves element types and screen titles for a readable prompt. */
+  document?: WireframeDocument;
+  /** Include annotations already marked resolved. Defaults to false. */
+  includeResolved?: boolean;
+}
+
+/**
+ * Turns review annotations into the prompt fragment used for the revise step.
+ *
+ * The output is deterministic for a given annotation set: annotations are
+ * ordered by id and grouped by screen, so asking twice produces the same
+ * instructions and does not churn the agent's context.
+ */
+export function formatAnnotationsForPrompt(
+  annotationDocument: AnnotationDocument,
+  options: FormatAnnotationsOptions = {},
+): string {
+  const annotations = (
+    options.includeResolved
+      ? annotationDocument.annotations
+      : openAnnotations(annotationDocument)
+  )
+    .slice()
+    .sort((a, b) => a.id.localeCompare(b.id));
+
+  const stats = annotationStats(annotationDocument);
+  const header = `## Wireframe review — ${annotationDocument.artifactId} @ ${annotationDocument.revisionId}`;
+
+  if (annotations.length === 0) {
+    return [
+      header,
+      "",
+      `No ${options.includeResolved ? "" : "open "}annotations to address.`,
+    ].join("\n");
+  }
+
+  const elementTypes = indexElementTypes(options.document);
+  const screenTitles = indexScreenTitles(options.document);
+  const groups = groupByScreen(annotations, options.document);
+
+  const lines: string[] = [
+    header,
+    "",
+    `${annotations.length} annotation${annotations.length === 1 ? "" : "s"} to address.`,
+  ];
+  if (!options.includeResolved && stats.resolved > 0) {
+    lines.push(
+      `${stats.resolved} resolved annotation${stats.resolved === 1 ? "" : "s"} omitted.`,
+    );
+  }
+  lines.push("");
+
+  for (const [screenId, screenAnnotations] of groups) {
+    const title = screenTitles.get(screenId);
+    lines.push(
+      `### Screen ${title ? `"${title}" ` : ""}(\`${screenId}\`)`,
+      "",
+    );
+    screenAnnotations.forEach((annotation, index) => {
+      lines.push(
+        `${index + 1}. ${describeAnnotation(annotation, elementTypes)}`,
+        ...annotation.body.split("\n").map((line) => `   ${line}`),
+        "",
+      );
+    });
+  }
+
+  return lines.join("\n").trimEnd();
+}
+
+function describeAnnotation(
+  annotation: Annotation,
+  elementTypes: Map<string, WireframeElement["type"]>,
+): string {
+  const parts: string[] = [`\`${annotation.id}\``, annotation.kind];
+
+  if (annotation.kind === "area") {
+    parts.push(
+      `${annotation.rect.width}×${annotation.rect.height} at (${round(annotation.rect.x)}, ${round(annotation.rect.y)})`,
+    );
+  } else {
+    parts.push(`at (${round(annotation.rect.x)}, ${round(annotation.rect.y)})`);
+  }
+
+  const elementId = annotation.target.wireframeElementId;
+  if (elementId) {
+    const type = elementTypes.get(elementId);
+    parts.push(`on element \`${elementId}\`${type ? ` (${type})` : ""}`);
+  } else {
+    parts.push("on the screen");
+  }
+
+  if (annotation.status === "resolved") {
+    parts.push("— resolved");
+  }
+
+  return parts.join(" · ");
+}
+
+function round(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function groupByScreen(
+  annotations: readonly Annotation[],
+  document: WireframeDocument | undefined,
+): Array<[string, Annotation[]]> {
+  const groups = new Map<string, Annotation[]>();
+  for (const annotation of annotations) {
+    const bucket = groups.get(annotation.target.screenId);
+    if (bucket) {
+      bucket.push(annotation);
+    } else {
+      groups.set(annotation.target.screenId, [annotation]);
+    }
+  }
+
+  const order = document?.screens.map((screen) => screen.id) ?? [];
+  return [...groups.entries()].sort(([a], [b]) => {
+    const indexA = order.indexOf(a);
+    const indexB = order.indexOf(b);
+    if (indexA === -1 && indexB === -1) return a.localeCompare(b);
+    if (indexA === -1) return 1;
+    if (indexB === -1) return -1;
+    return indexA - indexB;
+  });
+}
+
+function indexElementTypes(
+  document: WireframeDocument | undefined,
+): Map<string, WireframeElement["type"]> {
+  const types = new Map<string, WireframeElement["type"]>();
+  for (const screen of document?.screens ?? []) {
+    walk(screen.layout.children, (element) => {
+      types.set(element.id, element.type);
+    });
+  }
+  return types;
+}
+
+function indexScreenTitles(
+  document: WireframeDocument | undefined,
+): Map<string, string> {
+  return new Map((document?.screens ?? []).map((screen) => [screen.id, screen.title]));
+}
+
+function walk(
+  children: readonly LayoutChild[],
+  visit: (element: WireframeElement) => void,
+): void {
+  for (const child of children) {
+    if (isLayoutNode(child)) {
+      walk(child.children, visit);
+      continue;
+    }
+    visit(child);
+    if (hasChildren(child)) {
+      walk(child.children, visit);
+    }
+  }
+}

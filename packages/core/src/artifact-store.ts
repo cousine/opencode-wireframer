@@ -13,6 +13,12 @@ import {
   type SemanticObjectMapping,
   type WireframeDocument,
 } from "@wireframer/shared";
+import {
+  createAnnotationDocument,
+  parseAnnotationDocument,
+  serializeAnnotationDocument,
+  type AnnotationDocument,
+} from "@wireframer/annotation-engine";
 
 /**
  * Artifact layout under the workspace root:
@@ -23,6 +29,7 @@ import {
  *   revisions/rev-001/document.json
  *   revisions/rev-001/board.json
  *   revisions/rev-001/mapping.json
+ *   revisions/rev-001/annotations.json
  * ```
  *
  * Revisions are immutable: a new revision always gets a new directory, so an
@@ -55,6 +62,7 @@ export interface StoredRevision {
   document: WireframeDocument;
   board: string;
   mapping: SemanticObjectMapping;
+  annotations: AnnotationDocument;
 }
 
 export interface AddedRevision {
@@ -348,6 +356,45 @@ export class ArtifactStore {
     );
   }
 
+  /**
+   * Saves review annotations for one revision.
+   *
+   * Unlike the semantic document, board snapshot and mapping, annotations are
+   * mutable: reviewers add and resolve notes while a revision is under review.
+   * The revision itself stays immutable, and annotations are always scoped to
+   * exactly one revision.
+   */
+  async saveAnnotations(
+    artifactId: string,
+    revisionId: string,
+    annotations: AnnotationDocument,
+  ): Promise<AnnotationDocument> {
+    const parsed = parseAnnotationDocument(annotations);
+    if (parsed.artifactId !== artifactId) {
+      throw new Error(
+        `Annotation document belongs to artifact "${parsed.artifactId}", not "${artifactId}"`,
+      );
+    }
+    if (parsed.revisionId !== revisionId) {
+      throw new Error(
+        `Annotation document belongs to revision "${parsed.revisionId}", not "${revisionId}"`,
+      );
+    }
+
+    return this.withLock(artifactId, async () => {
+      const manifest = await this.readManifest(artifactId);
+      const entry = manifest.revisions.find((item) => item.id === revisionId);
+      if (!entry) {
+        throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+      }
+      await writeFileAtomic(
+        join(this.artifactDir(artifactId), entry.annotationsFile),
+        `${serializeAnnotationDocument(parsed)}\n`,
+      );
+      return parsed;
+    });
+  }
+
   private async writeRevision(input: {
     artifactId: string;
     revisionId: string;
@@ -379,6 +426,7 @@ export class ArtifactStore {
       semanticFile: relative("document.json"),
       boardFile: relative("board.json"),
       mappingFile: relative("mapping.json"),
+      annotationsFile: relative("annotations.json"),
     };
 
     const directory = this.artifactDir(artifactId);
@@ -390,6 +438,12 @@ export class ArtifactStore {
     await writeFileAtomic(
       join(directory, entry.mappingFile),
       `${serializeSemanticObjectMapping(mapping)}\n`,
+    );
+    await writeFileAtomic(
+      join(directory, entry.annotationsFile),
+      `${serializeAnnotationDocument(
+        createAnnotationDocument({ artifactId, revisionId }),
+      )}\n`,
     );
     return entry;
   }
@@ -405,9 +459,12 @@ export class ArtifactStore {
     const mapping = parseSemanticObjectMapping(
       await readJson(join(directory, entry.mappingFile)),
     );
+    const annotations = parseAnnotationDocument(
+      await readJson(join(directory, entry.annotationsFile)),
+    );
     const board = await readFile(join(directory, entry.boardFile), "utf8");
     assertBoardSnapshot(board, artifactId, entry.id);
-    return { entry, document, board, mapping };
+    return { entry, document, board, mapping, annotations };
   }
 
   private async exists(path: string): Promise<boolean> {

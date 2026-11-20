@@ -19,7 +19,8 @@
     "lucide-react": "^0.470.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "tailwind-merge": "^3.3.0"
+    "tailwind-merge": "^3.3.0",
+    "@wireframer/annotation-engine": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",

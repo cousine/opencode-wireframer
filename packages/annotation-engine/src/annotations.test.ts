@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import { createSettingsApiKeysDocument } from "@wireframer/shared";
+import {
+  addAnnotation,
+  annotationStats,
+  createAnnotationDocument,
+  formatAnnotationsForPrompt,
+  nextAnnotationId,
+  openAnnotations,
+  parseAnnotationDocument,
+  reopenAnnotation,
+  resolveAnnotation,
+  updateAnnotationBody,
+  type AddAnnotationInput,
+} from "./index";
+
+const now = () => new Date("2026-11-20T10:00:00.000Z");
+const document = createSettingsApiKeysDocument();
+
+function withAnnotations(...inputs: AddAnnotationInput[]) {
+  let annotations = createAnnotationDocument({
+    artifactId: document.id,
+    revisionId: "rev-001",
+  });
+  for (const input of inputs) {
+    annotations = addAnnotation(annotations, input, { now });
+  }
+  return annotations;
+}
+
+const buttonAnnotation: AddAnnotationInput = {
+  kind: "pin",
+  target: { screenId: "api-keys", wireframeElementId: "create-key" },
+  rect: { x: 132, y: 296, width: 24, height: 24 },
+  body: 'The button should say "Add key" instead of "Create API Key".',
+};
+
+const mobileAnnotation: AddAnnotationInput = {
+  kind: "area",
+  target: { screenId: "api-keys-mobile" },
+  rect: { x: 1500, y: 400, width: 350, height: 120 },
+  body: "Add an empty state for when there are no keys.",
+};
+
+describe("annotation document", () => {
+  it("assigns stable sequential ids", () => {
+    const document = withAnnotations(buttonAnnotation, mobileAnnotation);
+    expect(document.annotations.map((annotation) => annotation.id)).toEqual([
+      "ann-001",
+      "ann-002",
+    ]);
+    expect(document.annotations[0]?.revisionId).toBe("rev-001");
+    expect(document.annotations[0]?.status).toBe("open");
+    expect(document.annotations[0]?.createdAt).toBe(
+      "2026-11-20T10:00:00.000Z",
+    );
+  });
+
+  it("computes the next id from gaps and high numbers", () => {
+    expect(nextAnnotationId([])).toBe("ann-001");
+
+    const base = withAnnotations(buttonAnnotation).annotations[0]!;
+    expect(
+      nextAnnotationId([
+        { ...base, id: "ann-009" },
+        { ...base, id: "ann-010" },
+      ]),
+    ).toBe("ann-011");
+  });
+
+  it("resolves and reopens annotations with timestamps", () => {
+    const first = withAnnotations(buttonAnnotation, mobileAnnotation);
+    const resolved = resolveAnnotation(first, "ann-001", {
+      now: () => new Date("2026-11-20T11:00:00.000Z"),
+    });
+
+    expect(resolved.annotations[0]?.status).toBe("resolved");
+    expect(resolved.annotations[0]?.resolvedAt).toBe(
+      "2026-11-20T11:00:00.000Z",
+    );
+    expect(openAnnotations(resolved).map((annotation) => annotation.id)).toEqual([
+      "ann-002",
+    ]);
+    expect(annotationStats(resolved)).toEqual({
+      total: 2,
+      open: 1,
+      resolved: 1,
+    });
+
+    const reopened = reopenAnnotation(resolved, "ann-001", {
+      now: () => new Date("2026-11-20T12:00:00.000Z"),
+    });
+    expect(reopened.annotations[0]?.status).toBe("open");
+    expect(reopened.annotations[0]?.resolvedAt).toBeUndefined();
+    expect(openAnnotations(reopened)).toHaveLength(2);
+  });
+
+  it("updates the body and rejects unknown annotation ids", () => {
+    const annotations = withAnnotations(buttonAnnotation);
+    const updated = updateAnnotationBody(
+      annotations,
+      "ann-001",
+      "  Use sentence case.  ",
+      { now },
+    );
+    expect(updated.annotations[0]?.body).toBe("Use sentence case.");
+    expect(updated.annotations[0]?.updatedAt).toBe(
+      "2026-11-20T10:00:00.000Z",
+    );
+
+    expect(() => resolveAnnotation(annotations, "ann-404")).toThrow(
+      /Unknown annotation "ann-404"/,
+    );
+  });
+
+  it("rejects invalid bodies, duplicate ids and revision mismatches", () => {
+    const empty = withAnnotations();
+    expect(() =>
+      addAnnotation(empty, { ...buttonAnnotation, body: "   " }, { now }),
+    ).toThrow();
+
+    const base = withAnnotations(buttonAnnotation);
+    const duplicated = {
+      ...base,
+      annotations: [
+        { ...base.annotations[0]!, id: "ann-001" },
+        { ...base.annotations[0]!, id: "ann-001" },
+      ],
+    };
+    expect(() => parseAnnotationDocument(duplicated)).toThrow(
+      /duplicate annotation id/,
+    );
+
+    expect(() =>
+      parseAnnotationDocument({
+        ...base,
+        revisionId: "rev-002",
+      }),
+    ).toThrow(/belongs to revision/);
+  });
+});
+
+describe("annotation prompt", () => {
+  it("formats open annotations grouped by screen in document order", () => {
+    const annotations = withAnnotations(buttonAnnotation, mobileAnnotation);
+    const prompt = formatAnnotationsForPrompt(annotations, { document });
+
+    expect(prompt).toContain("## Wireframe review — settings-api-keys @ rev-001");
+    expect(prompt).toContain("2 annotations to address.");
+    expect(prompt).toMatch(
+      /### Screen "API Keys" \(`api-keys`\)[\s\S]*### Screen "API Keys \(mobile\)" \(`api-keys-mobile`\)/,
+    );
+    expect(prompt).toContain(
+      '1. `ann-001` · pin · at (132, 296) · on element `create-key` (button)',
+    );
+    expect(prompt).toContain(
+      "   The button should say \"Add key\" instead of \"Create API Key\".",
+    );
+    expect(prompt).toContain(
+      "1. `ann-002` · area · 350×120 at (1500, 400) · on the screen",
+    );
+  });
+
+  it("omits resolved annotations and reports the count", () => {
+    const annotations = resolveAnnotation(
+      withAnnotations(buttonAnnotation, mobileAnnotation),
+      "ann-002",
+      { now },
+    );
+    const prompt = formatAnnotationsForPrompt(annotations, { document });
+
+    expect(prompt).toContain("1 annotation to address.");
+    expect(prompt).toContain("1 resolved annotation omitted.");
+    expect(prompt).not.toContain("ann-002");
+    expect(prompt).not.toContain("API Keys (mobile)");
+
+    const withResolved = formatAnnotationsForPrompt(annotations, {
+      document,
+      includeResolved: true,
+    });
+    expect(withResolved).toContain("2 annotations to address.");
+    expect(withResolved).toContain("`ann-002` · area");
+    expect(withResolved).toContain("— resolved");
+  });
+
+  it("is deterministic and handles empty annotation sets", () => {
+    const annotations = withAnnotations(buttonAnnotation, mobileAnnotation);
+    const first = formatAnnotationsForPrompt(annotations, { document });
+    const second = formatAnnotationsForPrompt(
+      { ...annotations, annotations: [...annotations.annotations].reverse() },
+      { document },
+    );
+    expect(second).toBe(first);
+
+    const empty = formatAnnotationsForPrompt(
+      createAnnotationDocument({ artifactId: "settings-api-keys", revisionId: "rev-001" }),
+    );
+    expect(empty).toContain("No open annotations to address.");
+  });
+
+  it("keeps multi-line bodies readable", () => {
+    const annotations = withAnnotations({
+      ...buttonAnnotation,
+      body: "First line.\nSecond line.",
+    });
+    const prompt = formatAnnotationsForPrompt(annotations, { document });
+
+    expect(prompt).toContain("   First line.\n   Second line.");
+  });
+});

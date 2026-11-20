@@ -4,7 +4,8 @@ Visual wireframing for coding agents. Agents generate editable wireframes, you
 annotate them on a canvas, and the annotations flow back into the
 implementation plan.
 
-**Status: Milestone 1 — semantic wireframes rendered on the board.**
+**Status: Milestone 2 — semantic wireframes, review annotations and the plugin
+shell.**
 
 ## What works today
 
@@ -15,32 +16,40 @@ implementation plan.
 - Excalidraw renderer for the whole primitive set, with a semantic id mapping
   for every board object (`customData`), deterministic object ids, grouped
   tables and frame membership for bound labels.
-- Board snapshot serialization and restoration through Excalidraw's own
-  pipeline.
+- Review annotations as revision-scoped domain objects: pins and areas, stable
+  `ann-NNN` ids, open/resolved lifecycle, validated documents.
+- Annotation overlay on the board with numbered markers, comment bubbles and
+  dashed areas, plus extraction back from a board snapshot.
+- Deterministic annotation → revision prompt formatting.
 - `ArtifactStore` persistence: `.opencode/wireframes/<id>/` with immutable
-  revisions, atomic writes, payload validation and approvals that are
-  invalidated by the next revision.
+  revisions, atomic writes, payload validation, per-revision annotations and
+  approvals invalidated by the next revision.
+- OpenCode V2 plugin (`wireframe_status`, `wireframe_review`) that reads
+  artifacts and returns the revision prompt.
 - Vite review workspace rendering the reference fixture (desktop + mobile) with
-  a live semantic mapping panel and review-mode locking.
-- Unit, component and Playwright coverage over the whole path.
+  a live mapping panel, annotation panel, prompt preview and review-mode
+  locking.
+- Unit, component, plugin and Playwright coverage over the whole path.
 
-See [docs/m1-wireframe.md](docs/m1-wireframe.md) for the verification record and
-API findings, and [docs/m0-poc.md](docs/m0-poc.md) for the board-engine decision.
+See [docs/m2-annotations.md](docs/m2-annotations.md) for the current
+verification record, [docs/m1-wireframe.md](docs/m1-wireframe.md) for the
+semantic renderer and [docs/m0-poc.md](docs/m0-poc.md) for the board-engine
+decision.
 
 ## Repository layout
 
 ```
 packages/
-  shared/            Semantic document schema, manifest, mapping, fixture
-  wireframe-engine/  Layout solver from semantic trees to absolute rectangles
-  board-adapter/     Excalidraw renderer, semantic refs, snapshot pipeline
-  core/              Artifact store: revisions, manifests, approvals
-  web-app/           Vite + React review workspace (Excalidraw canvas, shadcn UI)
-docs/                Verification records
-tests/browser/       Playwright browser tests
+  shared/             Semantic document schema, manifest, mapping, fixture
+  wireframe-engine/   Layout solver from semantic trees to absolute rectangles
+  board-adapter/      Excalidraw renderer, annotation overlay, snapshots
+  annotation-engine/  Annotation model, lifecycle, revision prompt
+  core/               Artifact store: revisions, annotations, approvals
+  plugin/             OpenCode V2 plugin and its tools
+  web-app/            Vite + React review workspace (Excalidraw canvas, shadcn UI)
+docs/                 Verification records
+tests/browser/        Playwright browser tests
 ```
-
-Planned for later milestones: `plugin` and `annotation-engine`.
 
 ## Commands
 
@@ -49,12 +58,32 @@ Bun is required. The installer adds it to `~/.bun/bin`.
 ```sh
 bun install          # install workspace dependencies
 bun run dev          # start the review workspace on http://127.0.0.1:4317
-bun run test         # unit + component tests (Vitest)
+bun run test         # unit + component + plugin tests (Vitest)
 bun run test:browser # Playwright browser tests (starts the dev server)
 bun run typecheck:all
 bun run build
 bun run verify       # typecheck + unit tests + build
 ```
+
+## Plugin
+
+The plugin targets OpenCode V2 (`@opencode/plugin`). Load the workspace package
+by adding it to `opencode.json(c)`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["./packages/plugin"]
+}
+```
+
+It registers the `wireframe` tool namespace:
+
+- `wireframe_status` — artifacts, current revision, annotation counts, approval.
+- `wireframe_review` — the revision prompt built from open annotations.
+
+Boards are rendered in the browser workspace, not in the server: Excalidraw
+needs a canvas, while the plugin only needs semantic documents and annotations.
 
 ## Board engine
 
@@ -63,11 +92,12 @@ Boards Pro (proprietary freemium license) and tldraw (source-available,
 commercial license). Excalidraw is MIT licensed. The adapter boundary keeps the
 engine replaceable: semantic ids never depend on Excalidraw object ids.
 
-## Known limitations (Milestone 1)
+## Known limitations (Milestone 2)
 
 - Review-mode locking is enforced by the workspace layer, not a sandbox inside
-  Excalidraw.
-- The browser workspace still saves snapshots to `localStorage`; the plugin
-  connects it to `ArtifactStore` in a later milestone.
-- The workspace is not connected to OpenCode yet; tools, annotations and the
-  approval workflow arrive in Milestones 2–4.
+  Excalidraw. It protects wireframe objects; annotation objects stay editable.
+- The browser workspace seeds demo annotations and saves board snapshots to
+  `localStorage`; writing annotations and revisions back to `ArtifactStore`
+  arrives with the revision flow in Milestone 3.
+- Generate, revise and approve tools are not built yet, and the workspace is not
+  connected to a live OpenCode session.

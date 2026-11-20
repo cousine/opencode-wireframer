@@ -1,0 +1,73 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { Annotation } from "@wireframer/annotation-engine";
+import { AnnotationsPanel } from "./annotations-panel";
+
+const annotation: Annotation = {
+  id: "ann-001",
+  kind: "pin",
+  revisionId: "rev-001",
+  target: { screenId: "api-keys", wireframeElementId: "create-key" },
+  rect: { x: 112, y: 212, width: 24, height: 24 },
+  body: 'The primary action should read "Add key".',
+  createdAt: "2026-11-20T10:00:00.000Z",
+  status: "open",
+};
+
+const prompt = "## Wireframe review — settings-api-keys @ rev-001";
+
+describe("AnnotationsPanel", () => {
+  it("shows counts, cards and the revision prompt", () => {
+    render(
+      <AnnotationsPanel
+        annotations={[annotation]}
+        stats={{ total: 2, open: 1, resolved: 1 }}
+        prompt={prompt}
+        onToggleStatus={vi.fn()}
+        onCopyPrompt={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("1 open · 1 resolved")).toBeInTheDocument();
+    expect(screen.getByText("ann-001")).toBeInTheDocument();
+    expect(screen.getByTestId("annotation-prompt")).toHaveTextContent(prompt);
+  });
+
+  it("renders an empty state", () => {
+    render(
+      <AnnotationsPanel
+        annotations={[]}
+        stats={{ total: 0, open: 0, resolved: 0 }}
+        prompt={prompt}
+        onToggleStatus={vi.fn()}
+        onCopyPrompt={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText("No annotations for this revision yet."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy prompt" })).toBeDisabled();
+  });
+
+  it("copies the prompt and toggles a note", async () => {
+    const onCopyPrompt = vi.fn();
+    const onToggleStatus = vi.fn();
+    render(
+      <AnnotationsPanel
+        annotations={[annotation]}
+        stats={{ total: 1, open: 1, resolved: 0 }}
+        prompt={prompt}
+        onToggleStatus={onToggleStatus}
+        onCopyPrompt={onCopyPrompt}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Copy prompt" }));
+    expect(onCopyPrompt).toHaveBeenCalledOnce();
+
+    await userEvent.click(screen.getByRole("button", { name: "Resolve" }));
+    expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
+  });
+});

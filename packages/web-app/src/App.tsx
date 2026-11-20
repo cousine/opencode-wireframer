@@ -42,9 +42,14 @@ export function App() {
             height: screen.viewport.height,
             device: screen.viewport.device,
           }))}
+          annotations={workspace.annotations}
+          annotationCounts={workspace.annotationCounts}
+          promptPreview={workspace.promptPreview}
           mapping={workspace.mapping}
           snapshot={workspace.snapshotPreview}
           selectedRef={workspace.selectedRef}
+          onToggleAnnotation={workspace.toggleAnnotationStatus}
+          onCopyPrompt={workspace.copyPrompt}
         />
       </main>
     </div>

@@ -1,10 +1,26 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/shared" },
-    { "path": "packages/wireframe-engine" },
-    { "path": "packages/board-adapter" },
-    { "path": "packages/core" },
-    { "path": "packages/web-app" }
+    {
+      "path": "packages/shared"
+    },
+    {
+      "path": "packages/wireframe-engine"
+    },
+    {
+      "path": "packages/annotation-engine"
+    },
+    {
+      "path": "packages/board-adapter"
+    },
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/web-app"
+    },
+    {
+      "path": "packages/plugin"
+    }
   ]
 }

@@ -1,0 +1,220 @@
+import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
+import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
+import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { Annotation } from "@wireframer/annotation-engine";
+import { getAnnotationRef, withAnnotationRef } from "./annotation-ref";
+import { WIREFRAME_PALETTE as PALETTE } from "./palette";
+
+const FONT_FAMILY = 2;
+const BADGE_SIZE = 24;
+const BODY_WIDTH = 240;
+const BODY_FONT_SIZE = 13;
+const BODY_LINE_HEIGHT = 18;
+const BODY_WRAP = 38;
+const BODY_GAP = 8;
+
+export interface RenderAnnotationsOptions {
+  /** Lock annotation objects so review notes are not moved by accident. */
+  locked?: boolean;
+}
+
+export interface RenderedAnnotations {
+  elements: OrderedExcalidrawElement[];
+}
+
+/**
+ * Renders review annotations over a wireframe board.
+ *
+ * Annotations are read-only review artifacts in this milestone: each one is a
+ * numbered marker, an optional area outline and a wrapped comment. Every
+ * object carries the full annotation in `customData`, so the board can be
+ * exported back to annotations without the sidecar file.
+ */
+export function renderAnnotations(
+  annotations: readonly Annotation[],
+  options: RenderAnnotationsOptions = {},
+): RenderedAnnotations {
+  const skeletons: ExcalidrawElementSkeleton[] = [];
+  const locked = options.locked ?? false;
+
+  annotations.forEach((annotation, index) => {
+    skeletons.push(
+      ...annotationSkeletons(annotation, index + 1, locked),
+    );
+  });
+
+  return {
+    elements: convertToExcalidrawElements(skeletons, {
+      regenerateIds: false,
+    }),
+  };
+}
+
+/**
+ * Replaces every annotation object on a board while keeping wireframe objects.
+ * Used after a note is added, resolved or removed.
+ */
+export function replaceBoardAnnotations(
+  elements: readonly OrderedExcalidrawElement[],
+  annotations: readonly Annotation[],
+  options: RenderAnnotationsOptions = {},
+): OrderedExcalidrawElement[] {
+  const wireframe = elements.filter(
+    (element) => getAnnotationRef(element) === undefined,
+  );
+  return [...wireframe, ...renderAnnotations(annotations, options).elements];
+}
+
+/** Reads annotations back out of a board, ordered by annotation id. */
+export function extractAnnotations(
+  elements: readonly OrderedExcalidrawElement[],
+): Annotation[] {
+  const byId = new Map<string, Annotation>();
+  for (const element of elements) {
+    const ref = getAnnotationRef(element);
+    if (ref) {
+      byId.set(ref.annotationId, ref.annotation);
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+function annotationSkeletons(
+  annotation: Annotation,
+  number: number,
+  locked: boolean,
+): ExcalidrawElementSkeleton[] {
+  const resolved = annotation.status === "resolved";
+  const color = resolved ? PALETTE.annotationMuted : PALETTE.annotation;
+  const fill = resolved ? PALETTE.surfaceMuted : PALETTE.annotationFill;
+  const groupId = `wf-group-annotation-${annotation.id}`;
+  const base = {
+    groupIds: [groupId],
+    customData: withAnnotationRef(annotation),
+    ...(locked ? { locked: true } : {}),
+  };
+
+  const skeletons: ExcalidrawElementSkeleton[] = [];
+
+  if (annotation.kind === "area") {
+    skeletons.push({
+      type: "rectangle",
+      id: `wf-annotation-${annotation.id}--area`,
+      x: annotation.rect.x,
+      y: annotation.rect.y,
+      width: annotation.rect.width,
+      height: annotation.rect.height,
+      strokeColor: color,
+      backgroundColor: PALETTE.transparent,
+      strokeStyle: "dashed",
+      strokeWidth: 1.5,
+      roundness: { type: 3 },
+      ...base,
+    } as ExcalidrawElementSkeleton);
+  }
+
+  skeletons.push({
+    type: "ellipse",
+    id: `wf-annotation-${annotation.id}--badge`,
+    x: annotation.rect.x,
+    y: annotation.rect.y,
+    width: BADGE_SIZE,
+    height: BADGE_SIZE,
+    strokeColor: color,
+    backgroundColor: fill,
+    strokeWidth: 1.5,
+    ...base,
+  } as ExcalidrawElementSkeleton);
+
+  skeletons.push({
+    type: "text",
+    id: `wf-annotation-${annotation.id}--number`,
+    x: annotation.rect.x,
+    y: annotation.rect.y + 3,
+    width: BADGE_SIZE,
+    height: 16,
+    text: String(number),
+    originalText: String(number),
+    fontSize: 13,
+    fontFamily: FONT_FAMILY,
+    textAlign: "center",
+    verticalAlign: "top",
+    strokeColor: PALETTE.ink,
+    ...base,
+  } as ExcalidrawElementSkeleton);
+
+  const wrapped = wrapText(annotation.body, BODY_WRAP);
+  const lines = wrapped.split("\n").length;
+  const bodyTop = annotation.rect.y + BADGE_SIZE + BODY_GAP;
+  const bodyLeft =
+    annotation.kind === "area"
+      ? annotation.rect.x + 4
+      : annotation.rect.x;
+  const bubble = {
+    x: bodyLeft - 6,
+    y: bodyTop - 5,
+    width: BODY_WIDTH + 12,
+    height: lines * BODY_LINE_HEIGHT + 10,
+  };
+
+  skeletons.push({
+    type: "rectangle",
+    id: `wf-annotation-${annotation.id}--body-background`,
+    x: bubble.x,
+    y: bubble.y,
+    width: bubble.width,
+    height: bubble.height,
+    strokeColor: color,
+    backgroundColor: PALETTE.surface,
+    strokeWidth: 1,
+    roundness: { type: 3 },
+    ...base,
+  } as ExcalidrawElementSkeleton);
+
+  skeletons.push({
+    type: "text",
+    id: `wf-annotation-${annotation.id}--body`,
+    x: bodyLeft,
+    y: bodyTop,
+    width: BODY_WIDTH,
+    height: lines * BODY_LINE_HEIGHT,
+    text: wrapped,
+    originalText: wrapped,
+    fontSize: BODY_FONT_SIZE,
+    fontFamily: FONT_FAMILY,
+    textAlign: "left",
+    verticalAlign: "top",
+    strokeColor: resolved ? PALETTE.inkMuted : PALETTE.ink,
+    ...base,
+  } as ExcalidrawElementSkeleton);
+
+  return skeletons;
+}
+
+/** Wraps on word boundaries so board text stays inside a predictable box. */
+export function wrapText(text: string, maxChars: number): string {
+  return text
+    .split("\n")
+    .map((paragraph) => {
+      const words = paragraph.split(/\s+/).filter(Boolean);
+      const lines: string[] = [];
+      let current = "";
+
+      for (const word of words) {
+        if (current.length === 0) {
+          current = word;
+        } else if (`${current} ${word}`.length <= maxChars) {
+          current = `${current} ${word}`;
+        } else {
+          lines.push(current);
+          current = word;
+        }
+      }
+      if (current) {
+        lines.push(current);
+      }
+      return lines.join("\n");
+    })
+    .filter((paragraph) => paragraph.length > 0)
+    .join("\n");
+}

@@ -2,15 +2,26 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import {
+  annotationStats,
+  formatAnnotationsForPrompt,
+  reopenAnnotation,
+  resolveAnnotation,
+  type Annotation,
+  type AnnotationDocument,
+} from "@wireframer/annotation-engine";
 import { createSettingsApiKeysDocument } from "@wireframer/shared";
 import {
   getSemanticRef,
   indexBySemanticId,
+  isAnnotationElement,
   renderWireframeDocument,
+  replaceBoardAnnotations,
   restoreBoard,
   serializeBoard,
   type SemanticRef,
 } from "@wireframer/board-adapter";
+import { createSeededAnnotations } from "./seed-annotations";
 
 export const SNAPSHOT_STORAGE_KEY = "wireframer.workspace.snapshot";
 export const WORKSPACE_REVISION_ID = "rev-001";
@@ -74,6 +85,17 @@ export function useWorkspaceBoard() {
       }),
     [document],
   );
+  const [annotationDocument, setAnnotationDocument] =
+    useState<AnnotationDocument>(() => createSeededAnnotations(document.id));
+
+  const boardElements = useMemo(
+    () =>
+      replaceBoardAnnotations(
+        rendered.elements,
+        annotationDocument.annotations,
+      ),
+    [rendered.elements, annotationDocument.annotations],
+  );
 
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const [status, setStatus] = useState<StatusMessage>({
@@ -91,6 +113,22 @@ export function useWorkspaceBoard() {
     toMappingRows(rendered.elements)
       .map((row) => `${row.semanticId}:${row.objectCount}`)
       .join("|"),
+  );
+
+  const annotations = useMemo(
+    () =>
+      [...annotationDocument.annotations].sort((a, b) =>
+        a.id.localeCompare(b.id),
+      ),
+    [annotationDocument.annotations],
+  );
+  const annotationCounts = useMemo(
+    () => annotationStats(annotationDocument),
+    [annotationDocument],
+  );
+  const promptPreview = useMemo(
+    () => formatAnnotationsForPrompt(annotationDocument, { document }),
+    [annotationDocument, document],
   );
 
   const connectApi = useCallback((next: ExcalidrawImperativeAPI) => {
@@ -119,8 +157,12 @@ export function useWorkspaceBoard() {
     if (!api) {
       return;
     }
+    const elements = replaceBoardAnnotations(
+      rendered.elements,
+      annotationDocument.annotations,
+    );
     api.updateScene({
-      elements: rendered.elements,
+      elements,
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     });
     setLocked(false);
@@ -128,9 +170,9 @@ export function useWorkspaceBoard() {
     setMapping(toMappingRows(rendered.elements));
     setStatus({
       kind: "success",
-      message: `Reloaded ${document.id} ${WORKSPACE_REVISION_ID}: ${rendered.elements.length} board objects.`,
+      message: `Reloaded ${document.id} ${WORKSPACE_REVISION_ID}: ${elements.length} board objects.`,
     });
-  }, [api, document.id, rendered.elements]);
+  }, [api, annotationDocument.annotations, document.id, rendered.elements]);
 
   const saveSnapshot = useCallback(() => {
     if (!api) {
@@ -195,14 +237,16 @@ export function useWorkspaceBoard() {
     const nextLocked = !locked;
     const elements = api.getSceneElements().map((element) => ({
       ...element,
-      locked: nextLocked,
+      // Review mode protects the wireframe, not the reviewer's own notes:
+      // annotations stay editable so they can be repositioned.
+      locked: isAnnotationElement(element) ? false : nextLocked,
     }));
     api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     setLocked(nextLocked);
     setStatus({
       kind: "success",
       message: nextLocked
-        ? "Review mode: wireframe objects locked. Annotations no longer move them."
+        ? "Review mode: wireframe objects locked. Annotations stay editable."
         : "Edit mode: wireframe objects unlocked.",
     });
   }, [api, locked]);
@@ -210,6 +254,58 @@ export function useWorkspaceBoard() {
   const handleSelectionChange = useCallback((ref: SemanticRef | null) => {
     setSelectedRef(ref);
   }, []);
+
+  const toggleAnnotationStatus = useCallback(
+    (annotationId: string) => {
+      const annotation = annotationDocument.annotations.find(
+        (item) => item.id === annotationId,
+      );
+      if (!annotation) {
+        return;
+      }
+
+      const next =
+        annotation.status === "open"
+          ? resolveAnnotation(annotationDocument, annotationId)
+          : reopenAnnotation(annotationDocument, annotationId);
+
+      setAnnotationDocument(next);
+      if (api) {
+        api.updateScene({
+          elements: replaceBoardAnnotations(
+            api.getSceneElements(),
+            next.annotations,
+          ),
+          captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+        });
+      }
+      setStatus({
+        kind: "success",
+        message:
+          annotation.status === "open"
+            ? `Resolved ${annotationId}. It no longer appears in the revision prompt.`
+            : `Reopened ${annotationId}. It is part of the revision prompt again.`,
+      });
+    },
+    [annotationDocument, api],
+  );
+
+  const copyPrompt = useCallback(() => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(promptPreview);
+        setStatus({
+          kind: "success",
+          message: `Copied the revision prompt for ${annotationCounts.open} open annotations.`,
+        });
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Copy failed: ${error instanceof Error ? error.message : String(error)}`,
+        });
+      }
+    })();
+  }, [annotationCounts.open, promptPreview]);
 
   const statusVariant = useMemo(() => {
     if (status.kind === "error") return "destructive" as const;
@@ -227,6 +323,11 @@ export function useWorkspaceBoard() {
     restoreSnapshot,
     toggleLock,
     handleSelectionChange,
+    toggleAnnotationStatus,
+    copyPrompt,
+    annotations,
+    annotationCounts,
+    promptPreview,
     status,
     statusVariant,
     locked,
@@ -234,6 +335,6 @@ export function useWorkspaceBoard() {
     mapping,
     selectedRef,
     canRestore,
-    initialElements: rendered.elements,
+    initialElements: boardElements,
   };
 }

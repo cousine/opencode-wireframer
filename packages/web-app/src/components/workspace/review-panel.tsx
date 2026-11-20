@@ -1,6 +1,8 @@
 import type { WorkspaceMappingRow } from "@/hooks/use-workspace";
 import { Badge } from "@/components/ui/badge";
+import type { Annotation } from "@wireframer/annotation-engine";
 import type { SemanticRef } from "@wireframer/board-adapter";
+import { AnnotationsPanel } from "./annotations-panel";
 import { DocumentSummary, type DocumentSummaryScreen } from "./document-summary";
 import { SemanticMappingTable } from "./semantic-mapping-table";
 import { SnapshotPreview } from "./snapshot-preview";
@@ -14,9 +16,14 @@ export interface ReviewPanelProps {
   revisionId: string;
   locked: boolean;
   screens: DocumentSummaryScreen[];
+  annotations: Annotation[];
+  annotationCounts: { total: number; open: number; resolved: number };
+  promptPreview: string;
   mapping: WorkspaceMappingRow[];
   snapshot: string | null;
   selectedRef: SemanticRef | null;
+  onToggleAnnotation: (annotationId: string) => void;
+  onCopyPrompt: () => void;
 }
 
 export function ReviewPanel({
@@ -27,9 +34,14 @@ export function ReviewPanel({
   revisionId,
   locked,
   screens,
+  annotations,
+  annotationCounts,
+  promptPreview,
   mapping,
   snapshot,
   selectedRef,
+  onToggleAnnotation,
+  onCopyPrompt,
 }: ReviewPanelProps) {
   return (
     <aside className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto bg-background p-4">
@@ -67,6 +79,19 @@ export function ReviewPanel({
             Select an object on the canvas to resolve its semantic id.
           </p>
         )}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Annotations
+        </h2>
+        <AnnotationsPanel
+          annotations={annotations}
+          stats={annotationCounts}
+          prompt={promptPreview}
+          onToggleStatus={onToggleAnnotation}
+          onCopyPrompt={onCopyPrompt}
+        />
       </section>
 
       <section className="space-y-2">

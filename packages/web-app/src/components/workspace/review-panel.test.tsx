@@ -19,9 +19,14 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
         device: "desktop",
       },
     ],
+    annotations: [],
+    annotationCounts: { total: 0, open: 0, resolved: 0 },
+    promptPreview: "No open annotations to address.",
     mapping: [],
     snapshot: null,
     selectedRef: null,
+    onToggleAnnotation: () => {},
+    onCopyPrompt: () => {},
     ...overrides,
   };
   render(<ReviewPanel {...props} />);
@@ -78,6 +83,31 @@ describe("ReviewPanel", () => {
     expect(
       screen.getByText('{"type":"wireframer-board"}'),
     ).toBeInTheDocument();
+  });
+
+  it("renders review annotations and exposes the prompt", () => {
+    renderPanel({
+      annotations: [
+        {
+          id: "ann-001",
+          kind: "pin",
+          revisionId: "rev-001",
+          target: { screenId: "api-keys", wireframeElementId: "create-key" },
+          rect: { x: 112, y: 212, width: 24, height: 24 },
+          body: "Use sentence case.",
+          createdAt: "2026-11-20T10:00:00.000Z",
+          status: "open",
+        },
+      ],
+      annotationCounts: { total: 1, open: 1, resolved: 0 },
+      promptPreview: "1 annotation to address.",
+    });
+
+    expect(screen.getByText("1 open · 0 resolved")).toBeInTheDocument();
+    expect(screen.getByText("Use sentence case.")).toBeInTheDocument();
+    expect(screen.getByTestId("annotation-prompt")).toHaveTextContent(
+      "1 annotation to address.",
+    );
   });
 
   it("marks the workspace as review mode when locked", () => {

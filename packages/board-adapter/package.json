@@ -13,7 +13,8 @@
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
     "@wireframer/shared": "workspace:*",
-    "@wireframer/wireframe-engine": "workspace:*"
+    "@wireframer/wireframe-engine": "workspace:*",
+    "@wireframer/annotation-engine": "workspace:*"
   },
   "devDependencies": {
     "jsdom": "^26.0.0",

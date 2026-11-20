@@ -8,7 +8,7 @@ export function AppHeader() {
       </div>
       <h1 className="text-sm font-semibold tracking-tight">Wireframer</h1>
       <Badge variant="outline" className="text-muted-foreground">
-        Milestone 1 · semantic wireframes on Excalidraw
+        Milestone 2 · semantic wireframes + review annotations
       </Badge>
       <span className="ml-auto hidden truncate text-xs text-muted-foreground lg:block">
         Reference fixture · settings / API keys

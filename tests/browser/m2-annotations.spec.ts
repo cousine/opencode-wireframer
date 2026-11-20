@@ -15,6 +15,21 @@ test("renders a semantic wireframe document and round-trips its board", async ({
     page.getByText("settings-api-keys", { exact: true }),
   ).toBeVisible();
 
+  // Review annotations render on the board and in the panel.
+  await expect(page.getByText("2 open · 0 resolved")).toBeVisible();
+  await expect(page.getByText("ann-001", { exact: true })).toBeVisible();
+  await page.getByText("Revision prompt").click();
+  await expect(page.getByTestId("annotation-prompt")).toContainText(
+    "2 annotations to address.",
+  );
+
+  // Resolving a note removes it from the revision prompt.
+  await page.getByRole("button", { name: "Resolve" }).first().click();
+  await expect(page.getByText("1 open · 1 resolved")).toBeVisible();
+  await expect(page.getByTestId("annotation-prompt")).toContainText(
+    "1 annotation to address.",
+  );
+
   // Saving serializes the board through the adapter.
   await page.getByRole("button", { name: "Save snapshot" }).click();
   await expect(page.getByText(/Snapshot saved/)).toBeVisible();

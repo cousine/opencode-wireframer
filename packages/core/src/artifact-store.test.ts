@@ -3,6 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  createAnnotationDocument,
+  addAnnotation,
+  type AnnotationDocument,
+} from "@wireframer/annotation-engine";
+import {
   createSettingsApiKeysDocument,
   parseArtifactManifest,
   type WireframeDocument,
@@ -86,12 +91,23 @@ describe("artifact store", () => {
     );
 
     const files = await readdir(join(rootDir, "settings-api-keys", "revisions", "rev-001"));
-    expect(files.sort()).toEqual(["board.json", "document.json", "mapping.json"]);
+    expect(files.sort()).toEqual([
+      "annotations.json",
+      "board.json",
+      "document.json",
+      "mapping.json",
+    ]);
 
     const stored = await store.readRevision("settings-api-keys", "rev-001");
     expect(stored.document).toEqual(document);
     expect(stored.mapping.entries[0]?.semanticId).toBe("page-header");
     expect(JSON.parse(stored.board).revisionId).toBe("rev-001");
+    expect(stored.annotations).toEqual(
+      createAnnotationDocument({
+        artifactId: "settings-api-keys",
+        revisionId: "rev-001",
+      }),
+    );
 
     const manifestOnDisk = parseArtifactManifest(
       JSON.parse(
@@ -147,6 +163,76 @@ describe("artifact store", () => {
 
     await store.approveRevision("settings-api-keys", "rev-002", "reviewer");
     expect(await store.isCurrentRevisionApproved("settings-api-keys")).toBe(true);
+  });
+
+  it("saves review annotations per revision and keeps metadata immutable", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createArtifact(payload(document, "rev-001"));
+    await store.addRevision("settings-api-keys", {
+      ...payload(document, "rev-002"),
+      document: { ...document, title: "API Key Management v2" },
+    });
+
+    const annotated: AnnotationDocument = addAnnotation(
+      createAnnotationDocument({
+        artifactId: "settings-api-keys",
+        revisionId: "rev-002",
+      }),
+      {
+        kind: "pin",
+        target: { screenId: "api-keys", wireframeElementId: "create-key" },
+        rect: { x: 132, y: 296, width: 24, height: 24 },
+        body: "Use sentence case for the button label.",
+      },
+      { now: () => new Date("2026-11-20T10:00:00.000Z") },
+    );
+
+    const saved = await store.saveAnnotations(
+      "settings-api-keys",
+      "rev-002",
+      annotated,
+    );
+    expect(saved.annotations[0]?.id).toBe("ann-001");
+
+    const second = await store.readRevision("settings-api-keys", "rev-002");
+    expect(second.annotations).toEqual(saved);
+    expect(second.document.title).toBe("API Key Management v2");
+
+    const first = await store.readRevision("settings-api-keys", "rev-001");
+    expect(first.annotations.annotations).toEqual([]);
+
+    await expect(
+      store.saveAnnotations("settings-api-keys", "rev-001", annotated),
+    ).rejects.toThrow(/belongs to revision/);
+    await expect(
+      store.saveAnnotations(
+        "missing",
+        "rev-002",
+        addAnnotation(
+          createAnnotationDocument({
+            artifactId: "missing",
+            revisionId: "rev-002",
+          }),
+          {
+            kind: "pin",
+            target: { screenId: "api-keys" },
+            rect: { x: 0, y: 0, width: 16, height: 16 },
+            body: "Note for a missing artifact.",
+          },
+        ),
+      ),
+    ).rejects.toThrow(/Unknown artifact/);
+    await expect(
+      store.saveAnnotations(
+        "settings-api-keys",
+        "rev-404",
+        createAnnotationDocument({
+          artifactId: "settings-api-keys",
+          revisionId: "rev-404",
+        }),
+      ),
+    ).rejects.toThrow(/Unknown revision "rev-404"/);
   });
 
   it("rejects payloads generated for a different artifact or revision", async () => {

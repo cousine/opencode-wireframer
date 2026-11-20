@@ -1,0 +1,286 @@
+import { z } from "zod";
+
+/**
+ * Annotations are the user's review notes on a wireframe revision.
+ *
+ * They are domain objects, not board objects: the web workspace renders them
+ * on the canvas, but their text, target and lifecycle live here so they can be
+ * persisted, diffed and turned into an agent prompt without Excalidraw.
+ */
+
+const ANNOTATION_ID = /^ann-\d{3,}$/;
+
+export const AnnotationIdSchema = z.string().regex(ANNOTATION_ID);
+export const AnnotationKindSchema = z.enum(["pin", "area"]);
+export const AnnotationStatusSchema = z.enum(["open", "resolved"]);
+
+const BodySchema = z.string().trim().min(1).max(2000);
+const ScreenIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
+const ElementIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/);
+
+export interface AnnotationRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface AnnotationTarget {
+  /** Screen the annotation belongs to. */
+  screenId: string;
+  /** Optional semantic element the note is about. */
+  wireframeElementId?: string;
+}
+
+export interface Annotation {
+  /** Stable id, independent of revision and of board object ids. */
+  id: string;
+  kind: "pin" | "area";
+  revisionId: string;
+  target: AnnotationTarget;
+  /** Board coordinates of the marker (pin) or the area top-left corner. */
+  rect: AnnotationRect;
+  body: string;
+  author?: string;
+  createdAt: string;
+  updatedAt?: string;
+  status: "open" | "resolved";
+  resolvedAt?: string;
+}
+
+export interface AnnotationDocument {
+  schemaVersion: 1;
+  artifactId: string;
+  revisionId: string;
+  annotations: Annotation[];
+}
+
+export const AnnotationRectSchema: z.ZodType<AnnotationRect> = z.object({
+  x: z.number().finite(),
+  y: z.number().finite(),
+  width: z.number().finite().min(0),
+  height: z.number().finite().min(0),
+});
+
+export const AnnotationTargetSchema: z.ZodType<AnnotationTarget> = z.object({
+  screenId: ScreenIdSchema,
+  wireframeElementId: ElementIdSchema.optional(),
+});
+
+export const AnnotationSchema: z.ZodType<Annotation> = z.object({
+  id: AnnotationIdSchema,
+  kind: AnnotationKindSchema,
+  revisionId: z.string().min(1),
+  target: AnnotationTargetSchema,
+  rect: AnnotationRectSchema,
+  body: BodySchema,
+  author: z.string().trim().min(1).max(120).optional(),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1).optional(),
+  status: AnnotationStatusSchema,
+  resolvedAt: z.string().min(1).optional(),
+});
+
+export const AnnotationDocumentSchema: z.ZodType<AnnotationDocument> = z
+  .object({
+    schemaVersion: z.literal(1),
+    artifactId: ElementIdSchema,
+    revisionId: z.string().min(1),
+    annotations: z.array(AnnotationSchema).max(500),
+  })
+  .superRefine((document, ctx) => {
+    const seen = new Set<string>();
+    document.annotations.forEach((annotation, index) => {
+      if (seen.has(annotation.id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `duplicate annotation id "${annotation.id}" at index ${index}`,
+        });
+      }
+      seen.add(annotation.id);
+
+      if (annotation.revisionId !== document.revisionId) {
+        ctx.addIssue({
+          code: "custom",
+          message: `annotation "${annotation.id}" belongs to revision "${annotation.revisionId}", not "${document.revisionId}"`,
+        });
+      }
+      if (annotation.status === "resolved" && !annotation.resolvedAt) {
+        ctx.addIssue({
+          code: "custom",
+          message: `resolved annotation "${annotation.id}" is missing resolvedAt`,
+        });
+      }
+      if (annotation.status === "open" && annotation.resolvedAt) {
+        ctx.addIssue({
+          code: "custom",
+          message: `open annotation "${annotation.id}" must not have resolvedAt`,
+        });
+      }
+    });
+  });
+
+export function parseAnnotationDocument(input: unknown): AnnotationDocument {
+  return AnnotationDocumentSchema.parse(input);
+}
+
+export function serializeAnnotationDocument(
+  document: AnnotationDocument,
+): string {
+  return JSON.stringify(AnnotationDocumentSchema.parse(document), null, 2);
+}
+
+export function createAnnotationDocument(input: {
+  artifactId: string;
+  revisionId: string;
+  annotations?: Annotation[];
+}): AnnotationDocument {
+  return AnnotationDocumentSchema.parse({
+    schemaVersion: 1,
+    artifactId: input.artifactId,
+    revisionId: input.revisionId,
+    annotations: input.annotations ?? [],
+  });
+}
+
+export function nextAnnotationId(existing: readonly Annotation[]): string {
+  const highest = existing.reduce((max, annotation) => {
+    const match = /^ann-(\d+)$/.exec(annotation.id);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `ann-${String(highest + 1).padStart(3, "0")}`;
+}
+
+export interface AddAnnotationInput {
+  kind: "pin" | "area";
+  target: AnnotationTarget;
+  rect: AnnotationRect;
+  body: string;
+  author?: string;
+  /** Explicit id for deterministic tests and imports. */
+  id?: string;
+}
+
+export interface AnnotationMutationOptions {
+  now?: () => Date;
+}
+
+function timestamp(options: AnnotationMutationOptions | undefined): string {
+  return (options?.now ?? (() => new Date()))().toISOString();
+}
+
+/** Adds an annotation, assigning the next stable id. */
+export function addAnnotation(
+  document: AnnotationDocument,
+  input: AddAnnotationInput,
+  options?: AnnotationMutationOptions,
+): AnnotationDocument {
+  const createdAt = timestamp(options);
+  const annotation: Annotation = {
+    id: input.id ?? nextAnnotationId(document.annotations),
+    kind: input.kind,
+    revisionId: document.revisionId,
+    target: input.target,
+    rect: input.rect,
+    body: input.body.trim(),
+    createdAt,
+    status: "open",
+    ...(input.author ? { author: input.author } : {}),
+  };
+
+  return AnnotationDocumentSchema.parse({
+    ...document,
+    annotations: [...document.annotations, annotation],
+  });
+}
+
+export function resolveAnnotation(
+  document: AnnotationDocument,
+  annotationId: string,
+  options?: AnnotationMutationOptions,
+): AnnotationDocument {
+  const resolvedAt = timestamp(options);
+  return updateAnnotationEntry(document, annotationId, (annotation) => ({
+    ...annotation,
+    status: "resolved",
+    resolvedAt,
+    updatedAt: resolvedAt,
+  }));
+}
+
+export function reopenAnnotation(
+  document: AnnotationDocument,
+  annotationId: string,
+  options?: AnnotationMutationOptions,
+): AnnotationDocument {
+  const updatedAt = timestamp(options);
+  return updateAnnotationEntry(document, annotationId, (annotation) => {
+    const { resolvedAt: _resolvedAt, ...rest } = annotation;
+    return {
+      ...rest,
+      status: "open",
+      updatedAt,
+    };
+  });
+}
+
+export function updateAnnotationBody(
+  document: AnnotationDocument,
+  annotationId: string,
+  body: string,
+  options?: AnnotationMutationOptions,
+): AnnotationDocument {
+  const updatedAt = timestamp(options);
+  return updateAnnotationEntry(document, annotationId, (annotation) => ({
+    ...annotation,
+    body: body.trim(),
+    updatedAt,
+  }));
+}
+
+function updateAnnotationEntry(
+  document: AnnotationDocument,
+  annotationId: string,
+  update: (annotation: Annotation) => Annotation,
+): AnnotationDocument {
+  if (!document.annotations.some((annotation) => annotation.id === annotationId)) {
+    throw new Error(`Unknown annotation "${annotationId}"`);
+  }
+  return AnnotationDocumentSchema.parse({
+    ...document,
+    annotations: document.annotations.map((annotation) =>
+      annotation.id === annotationId ? update(annotation) : annotation,
+    ),
+  });
+}
+
+export function openAnnotations(
+  document: AnnotationDocument,
+): Annotation[] {
+  return document.annotations.filter((annotation) => annotation.status === "open");
+}
+
+export function annotationStats(document: AnnotationDocument): {
+  total: number;
+  open: number;
+  resolved: number;
+} {
+  const resolved = document.annotations.filter(
+    (annotation) => annotation.status === "resolved",
+  ).length;
+  return {
+    total: document.annotations.length,
+    open: document.annotations.length - resolved,
+    resolved,
+  };
+}

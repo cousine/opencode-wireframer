@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@wireframer/shared": "workspace:*"
+    "@wireframer/shared": "workspace:*",
+    "@wireframer/annotation-engine": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24",

@@ -13,4 +13,8 @@ export const WIREFRAME_PALETTE = {
   surfaceMuted: "#f3f4f6",
   fill: "#e5e7eb",
   transparent: "transparent",
+  /** Review annotations are the one place colour is allowed. */
+  annotation: "#b45309",
+  annotationFill: "#fef3c7",
+  annotationMuted: "#9ca3af",
 } as const;

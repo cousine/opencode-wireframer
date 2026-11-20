@@ -5,16 +5,32 @@
     "rootDir": "src",
     "outDir": "dist",
     "tsBuildInfoFile": "dist/.tsbuildinfo",
-    "types": ["vite/client", "@testing-library/jest-dom"],
+    "types": [
+      "vite/client",
+      "@testing-library/jest-dom"
+    ],
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": [
+        "./src/*"
+      ]
     }
   },
-  "include": ["src"],
+  "include": [
+    "src"
+  ],
   "references": [
-    { "path": "../board-adapter" },
-    { "path": "../shared" },
-    { "path": "../wireframe-engine" }
+    {
+      "path": "../board-adapter"
+    },
+    {
+      "path": "../shared"
+    },
+    {
+      "path": "../wireframe-engine"
+    },
+    {
+      "path": "../annotation-engine"
+    }
   ]
 }
