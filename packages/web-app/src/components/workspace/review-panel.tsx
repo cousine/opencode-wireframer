@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Archive,
   Boxes,
@@ -58,7 +59,7 @@ export interface ReviewPanelProps {
   onToggleAnnotation: (annotationId: string) => void;
   onUpdateAnnotation: (annotationId: string, body: string) => void;
   onDeleteAnnotation: (annotationId: string) => void;
-  onAddAnnotation: (body: string) => void;
+  onAddAnnotation: (body: string, kind: "pin" | "area") => void;
   onCopyPrompt: () => void;
 }
 
@@ -102,6 +103,7 @@ export function ReviewPanel({
   onAddAnnotation,
   onCopyPrompt,
 }: ReviewPanelProps) {
+  const [tab, setTab] = useState("review");
   const selectedTarget =
     selectedRefs.length === 0
       ? null
@@ -130,7 +132,8 @@ export function ReviewPanel({
       </header>
 
       <Tabs
-        defaultValue="review"
+        value={tab}
+        onValueChange={setTab}
         className="flex min-h-0 flex-1 flex-col p-3"
       >
         <TabsList className="grid w-full grid-cols-3">
@@ -247,7 +250,10 @@ export function ReviewPanel({
               rows={mapping}
               highlightedSemanticId={highlightedSemanticId}
               onHighlight={onHighlightMapping}
-              onSelect={onSelectMapping}
+              onSelect={(semanticId) => {
+                onSelectMapping(semanticId);
+                setTab("review");
+              }}
             />
           </section>
 

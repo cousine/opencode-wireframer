@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ReviewPanel, type ReviewPanelProps } from "./review-panel";
 
 function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
@@ -86,6 +86,35 @@ describe("ReviewPanel", () => {
     expect(
       screen.getByText("screen api-keys · rev-001 · wireframe"),
     ).toBeInTheDocument();
+  });
+
+  it("switches to Review after selecting a mapping", async () => {
+    const onSelectMapping = vi.fn();
+    renderPanel({
+      mapping: [
+        {
+          semanticId: "create-key",
+          screenId: "api-keys",
+          primitive: "button",
+          objectCount: 2,
+          types: ["rectangle", "text"],
+        },
+      ],
+      onSelectMapping,
+    });
+
+    await userEvent.click(screen.getByRole("tab", { name: "Mapping" }));
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Highlight create-key on the canvas",
+      }),
+    );
+
+    expect(onSelectMapping).toHaveBeenCalledWith("create-key");
+    expect(screen.getByRole("tab", { name: "Review" })).toHaveAttribute(
+      "data-state",
+      "active",
+    );
   });
 
   it("keeps the artifact header visible and shows mapping under its tab", async () => {

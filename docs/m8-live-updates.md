@@ -89,14 +89,32 @@ Semantic ids in the mapping tab are linked to the board:
   header height.
 - The frame is recomputed on scene changes and on `onScrollChange`, so it stays
   aligned while scrolling or zooming.
-- **Click** the semantic id (crosshair icon) to select the objects on the canvas
-  and scroll them into view. Selection is not recorded in the undo stack and the
-  status line confirms the target.
+- **Click** the semantic id (crosshair icon) to select the objects on the canvas,
+  scroll them into view and make them the composer target; the sidebar switches
+  to **Review** so the note can be written immediately. Selection is not
+  recorded in the undo stack and the status line confirms the target.
 - Rows highlight on focus as well, so keyboard navigation previews the target.
 
 The scene-to-viewport conversion uses Excalidraw's
 `sceneCoordsToViewportCoords`; the union math and viewport mapping are unit
 tested, and the hover/click flow is covered by Playwright.
+
+## Note kinds: pin vs area
+
+The annotation composer has a **Pin / Area** switch:
+
+| Kind | Board rendering | Use |
+|---|---|---|
+| Pin | numbered marker at the selection's top-left, comment bubble below | point at a control or a group |
+| Area | dashed rectangle around the whole selection, plus badge and comment | group several controls or mark a region of the layout |
+
+- Both kinds target all selected elements (`wireframeElementIds`), so the
+  revision prompt lists every target.
+- Area rectangles are the union of the selected elements' bounds with 8 px of
+  padding; there is no freehand rectangle drawing yet.
+- The kind is stored on the annotation and shown as the card badge; resolving,
+  editing, moving and autosave behave the same for both.
+- Pressing **Add note** with no selection is disabled.
 
 ## Verification results
 

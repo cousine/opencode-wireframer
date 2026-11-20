@@ -122,12 +122,11 @@ export function toContainerFrame(
   };
 }
 
-/** Marker position for a group of semantic elements: top-left of their union. */
-export function selectionBounds(
+/** Full union of the selected semantic elements' board bounds. */
+export function selectionUnion(
   elements: readonly OrderedExcalidrawElement[],
   semanticIds: readonly string[],
-  size = ANNOTATION_BADGE_SIZE,
-): SelectionBounds {
+): SelectionBounds | null {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
@@ -143,8 +142,44 @@ export function selectionBounds(
   }
 
   if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
-    return { x: 80, y: 80, width: size, height: size };
+    return null;
   }
 
-  return { x: minX, y: minY, width: size, height: size };
+  return {
+    x: minX,
+    y: minY,
+    width: Math.max(1, maxX - minX),
+    height: Math.max(1, maxY - minY),
+  };
+}
+
+/** Marker position for a group of semantic elements: top-left of their union. */
+export function selectionBounds(
+  elements: readonly OrderedExcalidrawElement[],
+  semanticIds: readonly string[],
+  size = ANNOTATION_BADGE_SIZE,
+): SelectionBounds {
+  const union = selectionUnion(elements, semanticIds);
+  if (!union) {
+    return { x: 80, y: 80, width: size, height: size };
+  }
+  return { x: union.x, y: union.y, width: size, height: size };
+}
+
+/** Area annotation rect around the selection, with breathing room. */
+export function selectionArea(
+  elements: readonly OrderedExcalidrawElement[],
+  semanticIds: readonly string[],
+  padding = 8,
+): SelectionBounds {
+  const union = selectionUnion(elements, semanticIds);
+  if (!union) {
+    return { x: 80, y: 80, width: 240, height: 120 };
+  }
+  return {
+    x: union.x - padding,
+    y: union.y - padding,
+    width: union.width + padding * 2,
+    height: union.height + padding * 2,
+  };
 }

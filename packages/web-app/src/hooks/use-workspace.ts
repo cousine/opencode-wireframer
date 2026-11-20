@@ -30,7 +30,7 @@ import {
   serializeBoard,
   type SemanticRef,
 } from "@wireframer/board-adapter";
-import { selectionBounds } from "@/lib/selection";
+import { selectionArea, selectionBounds } from "@/lib/selection";
 import {
   approveRevision as approveArtifactRevision,
   discardRevision as discardArtifactRevision,
@@ -897,7 +897,26 @@ export function useWorkspaceBoard() {
       animate: true,
       duration: 300,
     });
-    setHighlightedSemanticId(semanticId);
+
+    const refs: SemanticRef[] = [];
+    const seen = new Set<string>();
+    for (const object of objects) {
+      const ref = getSemanticRef(object);
+      if (!ref) {
+        continue;
+      }
+      const key = `${ref.screenId}:${ref.wireframeElementId}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      refs.push(ref);
+    }
+    if (refs.length > 0) {
+      setSelectedRefs(refs);
+    }
+
+    setHighlightedSemanticId(null);
     setStatus({
       kind: "success",
       message: `Selected ${semanticId} on the canvas.`,
@@ -945,7 +964,7 @@ export function useWorkspaceBoard() {
   );
 
   const addAnnotationNote = useCallback(
-    (body: string) => {
+    (body: string, kind: "pin" | "area" = "pin") => {
       if (selectedRefs.length === 0) {
         return;
       }
@@ -975,9 +994,12 @@ export function useWorkspaceBoard() {
           continue;
         }
         next = addAnnotation(next, {
-          kind: "pin",
+          kind,
           target: { screenId, wireframeElementIds: elementIds },
-          rect: selectionBounds(elements, elementIds),
+          rect:
+            kind === "area"
+              ? selectionArea(elements, elementIds)
+              : selectionBounds(elements, elementIds),
           body,
           author: "reviewer",
         });
@@ -993,9 +1015,9 @@ export function useWorkspaceBoard() {
 
       applyAnnotations(
         next,
-        `Added ${added.join(", ")} on ${selectedRefs.length} element${
-          selectedRefs.length === 1 ? "" : "s"
-        }.`,
+        `Added ${kind === "area" ? "an area" : "a pin"} note ${added.join(", ")} on ${
+          selectedRefs.length
+        } element${selectedRefs.length === 1 ? "" : "s"}.`,
       );
     },
     [

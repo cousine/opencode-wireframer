@@ -3,6 +3,7 @@ import { createSettingsApiKeysDocument } from "@wireframer/shared";
 import { renderWireframeDocument } from "@wireframer/board-adapter";
 import {
   selectedSemanticRefs,
+  selectionArea,
   selectionBounds,
   semanticHighlightFrame,
   toContainerFrame,
@@ -61,6 +62,12 @@ describe("selection helpers", () => {
     expect(bounds.y).toBe(Math.min(button.y, input.y));
     expect(bounds.width).toBe(24);
     expect(bounds.height).toBe(24);
+
+    const area = selectionArea(board.elements, ["create-key", "search-keys"]);
+    expect(area.x).toBe(bounds.x - 8);
+    expect(area.y).toBe(bounds.y - 8);
+    expect(area.width).toBeGreaterThan(24);
+    expect(area.height).toBeGreaterThan(24);
   });
 
   it("maps an element to viewport coordinates for highlighting", () => {

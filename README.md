@@ -41,6 +41,8 @@ implementation plan.
   light-gray canvas.
 - Mapping-to-canvas highlighting: hover a semantic id to outline its board
   objects; click to select and centre them.
+- Pin or area notes: annotate selected elements with a numbered pin or a dashed
+  area around the whole selection.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make
   "wireframe it before implementing" the default for visual work.
 - The workspace opens in the browser when `wireframe_workspace` runs (local

@@ -12,7 +12,12 @@ interface ArtifactPayload {
     approvals: Array<{ revisionId: string }>;
   };
   annotations: {
-    annotations: Array<{ id: string; status: "open" | "resolved" }>;
+    annotations: Array<{
+      id: string;
+      status: "open" | "resolved";
+      kind: "pin" | "area";
+      body: string;
+    }>;
   };
   board: string | null;
 }
@@ -20,6 +25,17 @@ interface ArtifactPayload {
 async function readArtifact(page: Page): Promise<ArtifactPayload> {
   const response = await page.request.get(
     "/api/wireframes/settings-api-keys",
+  );
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()) as ArtifactPayload;
+}
+
+async function readRevision(
+  page: Page,
+  revisionId: string,
+): Promise<ArtifactPayload> {
+  const response = await page.request.get(
+    `/api/wireframes/settings-api-keys/revisions/${revisionId}`,
   );
   expect(response.ok()).toBeTruthy();
   return (await response.json()) as ArtifactPayload;
@@ -174,4 +190,30 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(
     page.getByText("Selected create-key on the canvas."),
   ).toBeVisible();
+
+  // Clicking a mapping selects it for annotation and opens the Review tab.
+  await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute(
+    "data-state",
+    "active",
+  );
+  await expect(
+    page.getByText("Target: create-key · button"),
+  ).toBeVisible();
+
+  // Area notes wrap the selected elements instead of pinning them.
+  await page.getByRole("button", { name: "Area" }).click();
+  await page.getByLabel("Annotation note").fill("Group these controls.");
+  await page.getByRole("button", { name: "Add note" }).click();
+  await expect(page.getByTestId("annotation-stats")).toHaveText(
+    "2 open · 1 resolved",
+  );
+  await expect(page.locator("[data-annotation-id]").last()).toContainText(
+    "Group these controls.",
+  );
+  await expect
+    .poll(async () => {
+      const payload = await readRevision(page, "rev-001");
+      return payload.annotations.annotations.at(-1)?.kind;
+    })
+    .toBe("area");
 });
