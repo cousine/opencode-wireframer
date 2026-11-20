@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const ORIGIN = "http://127.0.0.1:4319";
+const ORIGIN = "http://127.0.0.1:4399";
 
 interface ArtifactPayload {
   manifest: { approvals: Array<{ approvedBy?: string }> };

@@ -15,7 +15,7 @@ export function ReviewSubmission({
   onSubmit,
 }: ReviewSubmissionProps) {
   return (
-    <div className="space-y-1.5 rounded-lg border bg-card p-2 shadow-xs">
+    <div className="space-y-1.5 border-t pt-2">
       <Button
         size="sm"
         className="w-full"

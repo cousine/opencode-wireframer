@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { AgentState } from "./api-types";
 import type { ArtifactService } from "./artifact-service";
 
 const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
@@ -20,6 +21,12 @@ export interface ArtifactHttpHandlerOptions {
   onReviewSubmitted?: (
     request: ReviewSubmissionRequest,
   ) => Promise<boolean>;
+  /** Reads live agent state for a session; null/undefined means no session. */
+  onSessionState?: (
+    sessionID: string | null,
+  ) => Promise<AgentState | null>;
+  /** Interrupts the running agent turn; true when a run was interrupted. */
+  onSessionInterrupt?: (sessionID: string | null) => Promise<boolean>;
 }
 
 /**
@@ -32,7 +39,12 @@ export interface ArtifactHttpHandlerOptions {
 export function createArtifactHttpHandler(
   options: ArtifactHttpHandlerOptions,
 ): (req: IncomingMessage, res: ServerResponse) => Promise<boolean> {
-  const { service, onReviewSubmitted } = options;
+  const {
+    service,
+    onReviewSubmitted,
+    onSessionState,
+    onSessionInterrupt,
+  } = options;
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
 
   return async (req, res) => {
@@ -51,6 +63,8 @@ export function createArtifactHttpHandler(
         service,
         maxBodyBytes,
         onReviewSubmitted,
+        onSessionState,
+        onSessionInterrupt,
       );
     } catch (error) {
       sendJson(res, 500, {
@@ -69,8 +83,10 @@ async function route(
   service: ArtifactService,
   maxBodyBytes: number,
   onReviewSubmitted?: ArtifactHttpHandlerOptions["onReviewSubmitted"],
+  onSessionState?: ArtifactHttpHandlerOptions["onSessionState"],
+  onSessionInterrupt?: ArtifactHttpHandlerOptions["onSessionInterrupt"],
 ): Promise<void> {
-  const [, , artifactId, revisions, revisionId, resource] = segments;
+  const [, , artifactId, revisions, revisionId, resource, action] = segments;
 
   if (!artifactId) {
     if (req.method !== "GET") {
@@ -129,6 +145,49 @@ async function route(
         : undefined;
     await service.approve(artifactId, revisionId, approvedBy);
     sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "agent" &&
+    !action &&
+    req.method === "GET"
+  ) {
+    const sessionID = await service.sessionForRevision(
+      artifactId,
+      revisionId,
+    );
+    const state = (await onSessionState?.(sessionID)) ?? {
+      connected: false,
+      sessionId: sessionID,
+      agent: null,
+      model: null,
+      status: "unknown" as const,
+    };
+    sendJson(res, 200, state);
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "agent" &&
+    action === "interrupt" &&
+    req.method === "POST"
+  ) {
+    const sessionID = await service.sessionForRevision(
+      artifactId,
+      revisionId,
+    );
+    let interrupted = false;
+    try {
+      interrupted = (await onSessionInterrupt?.(sessionID)) ?? false;
+    } catch {
+      interrupted = false;
+    }
+    sendJson(res, 200, { ok: true, interrupted });
     return;
   }
 

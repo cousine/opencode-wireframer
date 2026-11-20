@@ -155,12 +155,42 @@ delivery: each revision remembers its creator session. `wireframe_workspace`
 also accepts an `artifactId`; without one it opens the most recently updated
 artifact, so a session does not land on another session's old board.
 
+## Agent card
+
+The sidebar header now hosts an agent card above the tabs:
+
+- **Selected agent** and model for the revision's creator session (falling back
+  to the last session that used a wireframe tool).
+- **Status**: `Working` with a spinner when the session's `time.busy` is newer
+  than `time.idle`, `Ready` otherwise, or `No live session`.
+- **Interrupt** calls `ctx.session.interrupt` for that session; it is disabled
+  unless the agent is working.
+- **Submit review to agent** moved into this card, so session state and the
+  handoff live together. The hint still explains when there is nothing to
+  submit.
+- State polls every 2 seconds while the tab is visible via
+  `GET …/revisions/:rev/agent`; interrupt uses
+  `POST …/revisions/:rev/agent/interrupt`.
+
+## Stable workspace ports
+
+The hosted server previously took the first free port from 4319, so after a
+restart a different location could claim the old port and browser tabs would
+show another session's board. The default base port is now derived from the
+location directory (`4319 + hash % 100`), with the next nine ports as fallback.
+An explicit `workspacePort` option or `WIREFRAMER_WORKSPACE_PORT` still wins.
+Always use the URL returned by `wireframe_workspace`; it is location-correct.
+
+The packaged Playwright suite uses an isolated port (4399) and never reuses a
+live plugin server, so tests cannot accidentally assert against another
+location.
+
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 159 tests across 25 files |
+| `bun run test` | 168 tests across 26 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 2 Playwright tests pass, including auto-reload |
 | Visual check | panel headings, badges, buttons and the live indicator with icons |

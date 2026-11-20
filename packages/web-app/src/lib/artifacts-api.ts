@@ -1,6 +1,7 @@
 import type { AnnotationDocument } from "@wireframer/annotation-engine";
 import type { SemanticObjectMapping } from "@wireframer/shared";
 import type {
+  AgentState,
   ArtifactPayload,
   ArtifactState,
   ArtifactSummary,
@@ -91,6 +92,25 @@ export async function loadRevisionDiff(
 export interface ReviewSubmissionResult {
   delivered: boolean;
   submittedAt: string;
+}
+
+export async function loadAgentState(
+  artifactId: string,
+  revisionId: string,
+): Promise<AgentState> {
+  return request<AgentState>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/agent`,
+  );
+}
+
+export async function interruptAgentSession(
+  artifactId: string,
+  revisionId: string,
+): Promise<{ interrupted: boolean }> {
+  return request<{ interrupted: boolean }>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/agent/interrupt`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
 }
 
 export async function submitReviewForRevision(

@@ -122,6 +122,18 @@ export class ArtifactService {
     return summaries;
   }
 
+  async sessionForRevision(
+    artifactId: string,
+    revisionId: string,
+  ): Promise<string | null> {
+    const manifest = await this.store.readManifest(artifactId);
+    const entry = manifest.revisions.find((item) => item.id === revisionId);
+    if (!entry) {
+      throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+    }
+    return entry.createdBySession ?? null;
+  }
+
   async approve(
     artifactId: string,
     revisionId: string,
@@ -223,6 +235,9 @@ export class ArtifactService {
         kind: revision.revisionKind,
         discarded: revision.entry.discarded === true,
         ...(revision.entry.basedOn ? { basedOn: revision.entry.basedOn } : {}),
+        ...(revision.entry.createdBySession
+          ? { createdBySession: revision.entry.createdBySession }
+          : {}),
       },
       document: revision.document,
       annotations: revision.annotations,

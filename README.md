@@ -44,6 +44,8 @@ implementation plan.
   and centre them.
 - Pin or area notes: annotate selected elements with a numbered pin or a dashed
   area around the whole selection.
+- Agent card: shows the selected agent/model, ready or working state, lets you
+  interrupt the run, and hosts the review submission.
 - Submit review: send the open notes to the session that created the revision
   (falling back to the last tool session), or save them for `wireframe_review`
   when no live session is known.
@@ -185,6 +187,12 @@ The hosted workspace server is replaced on plugin setup; after changing its API
 routes, restart the service once (`opencode service restart`) so the listening
 server picks them up.
 
+By default each location gets a stable port derived from its directory
+(`4319–4418`), so a restart does not swap another project's board into an old
+tab. Override with the `workspacePort` plugin option or
+`WIREFRAMER_WORKSPACE_PORT`, and always use the URL returned by
+`wireframe_workspace`.
+
 If the tools are missing or the log reports a stale named export, restart once
 with `opencode service restart`. A fresh-process sanity check:
 
@@ -224,7 +232,7 @@ engine replaceable: semantic ids never depend on Excalidraw object ids.
 - Autosave is last-write-wins for the board, suitable for one reviewer.
 - `wireframe_implement` returns a brief but does not track implementation state.
 - The workspace is shared by sessions in the same project; boards and artifacts
-  are project-scoped. Review delivery is session-aware via the revision's
+  are project-scoped. Review delivery and the agent card use the revision's
   creator session, with a last-tool-session fallback and no manual picker.
 - Discarded revisions are kept for audit and cannot be restored or compacted
   from the workspace.

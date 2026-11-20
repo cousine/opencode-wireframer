@@ -107,6 +107,9 @@ export function App() {
           submittingReview={workspace.submittingReview}
           reviewSubmitHint={reviewSubmitHint}
           onSubmitReview={workspace.submitReview}
+          agentState={workspace.agentState}
+          interruptingAgent={workspace.interruptingAgent}
+          onInterruptAgent={workspace.interruptAgent}
           reviewer={workspace.reviewer}
           onReviewerChange={workspace.setReviewer}
           onSelectRevision={workspace.selectRevision}

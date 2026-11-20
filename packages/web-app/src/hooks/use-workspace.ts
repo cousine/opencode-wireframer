@@ -34,7 +34,9 @@ import { selectionArea, selectionBounds } from "@/lib/selection";
 import {
   approveRevision as approveArtifactRevision,
   discardRevision as discardArtifactRevision,
+  interruptAgentSession,
   listArtifacts,
+  loadAgentState,
   listRevisions,
   loadArtifact,
   loadArtifactState,
@@ -44,7 +46,11 @@ import {
   saveArtifactBoard,
   submitReviewForRevision,
 } from "@/lib/artifacts-api";
-import type { ArtifactPayload, RevisionSummary } from "@wireframer/core";
+import type {
+  AgentState,
+  ArtifactPayload,
+  RevisionSummary,
+} from "@wireframer/core";
 import { createSeededAnnotations } from "./seed-annotations";
 import {
   buildMappingTree,
@@ -124,6 +130,8 @@ export function useWorkspaceBoard() {
   const [approving, setApproving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [agentState, setAgentState] = useState<AgentState | null>(null);
+  const [interruptingAgent, setInterruptingAgent] = useState(false);
   const [reviewer, setReviewerState] = useState(() => {
     try {
       return localStorage.getItem(REVIEWER_STORAGE_KEY) ?? "";
@@ -459,6 +467,45 @@ export function useWorkspaceBoard() {
     return () => clearInterval(timer);
   }, [pollForUpdates]);
 
+  useEffect(() => {
+    if (!remote) {
+      setAgentState(null);
+      return;
+    }
+    let cancelled = false;
+    const artifactId = remote.manifest.artifactId;
+    const revisionId = remote.revision.id;
+
+    const refresh = () => {
+      void loadAgentState(artifactId, revisionId)
+        .then((state) => {
+          if (!cancelled) {
+            setAgentState(state);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setAgentState(null);
+          }
+        });
+    };
+
+    refresh();
+    const timer = setInterval(() => {
+      if (
+        typeof globalThis.document !== "undefined" &&
+        globalThis.document.visibilityState !== "hidden"
+      ) {
+        refresh();
+      }
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [remote]);
+
   const autosave = useCallback(() => {
     const current = latestRef.current;
     const target = current.remote;
@@ -769,6 +816,36 @@ export function useWorkspaceBoard() {
       }
     })();
   }, [applyPayload, refreshDiff, refreshHistory]);
+
+  const interruptAgent = useCallback(() => {
+    const current = latestRef.current.remote;
+    if (!current) {
+      return;
+    }
+    const artifactId = current.manifest.artifactId;
+    const revisionId = current.revision.id;
+    setInterruptingAgent(true);
+
+    void (async () => {
+      try {
+        const result = await interruptAgentSession(artifactId, revisionId);
+        setStatus({
+          kind: "success",
+          message: result.interrupted
+            ? "Interrupted the agent's current run."
+            : "There is no active agent run to interrupt.",
+        });
+        setAgentState(await loadAgentState(artifactId, revisionId));
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Interrupt failed: ${errorMessage(error)}`,
+        });
+      } finally {
+        setInterruptingAgent(false);
+      }
+    })();
+  }, []);
 
   const submitReview = useCallback(() => {
     const current = latestRef.current.remote;
@@ -1116,6 +1193,9 @@ export function useWorkspaceBoard() {
     discarding,
     submittingReview,
     canSubmitReview,
+    agentState,
+    interruptingAgent,
+    interruptAgent,
     canDiscard,
     viewedDiscarded,
     viewedKind: remote?.revision.kind ?? null,

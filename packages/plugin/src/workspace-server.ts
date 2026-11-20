@@ -5,6 +5,7 @@ import {
   ArtifactService,
   ArtifactStore,
   createArtifactHttpHandler,
+  type AgentState,
   type ReviewSubmissionRequest,
 } from "@wireframer/core";
 
@@ -19,6 +20,8 @@ export interface WorkspaceServerOptions {
   onReviewSubmitted?: (
     request: ReviewSubmissionRequest,
   ) => Promise<boolean>;
+  onSessionState?: (sessionID: string | null) => Promise<AgentState | null>;
+  onSessionInterrupt?: (sessionID: string | null) => Promise<boolean>;
 }
 
 export interface WorkspaceServer {
@@ -101,6 +104,12 @@ export async function startWorkspaceServer(
     service,
     ...(options.onReviewSubmitted
       ? { onReviewSubmitted: options.onReviewSubmitted }
+      : {}),
+    ...(options.onSessionState
+      ? { onSessionState: options.onSessionState }
+      : {}),
+    ...(options.onSessionInterrupt
+      ? { onSessionInterrupt: options.onSessionInterrupt }
       : {}),
   });
 

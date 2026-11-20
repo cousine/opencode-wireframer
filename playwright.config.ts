@@ -20,9 +20,9 @@ export default defineConfig({
     },
     {
       command:
-        "bun run build && bun scripts/serve-workspace.ts --port 4319",
-      url: "http://127.0.0.1:4319",
-      reuseExistingServer: !process.env.CI,
+        "bun run build && bun scripts/serve-workspace.ts --port 4399",
+      url: "http://127.0.0.1:4399",
+      reuseExistingServer: false,
       timeout: 180_000,
       stdout: "pipe",
       stderr: "pipe",

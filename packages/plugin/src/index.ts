@@ -5,6 +5,7 @@ import { Plugin, Skill } from "@opencode/plugin";
 import {
   ArtifactStore,
   defaultWireframesRoot,
+  type AgentState,
   type ReviewSubmissionRequest,
 } from "@wireframer/core";
 import { openWorkspaceUrl } from "./open-workspace";
@@ -16,6 +17,17 @@ import {
 
 export const PLUGIN_ID = "wireframer";
 export const DEFAULT_WORKSPACE_PORT = 4319;
+
+/** Stable port range per location so restarts do not swap project boards. */
+const WORKSPACE_PORT_RANGE = 100;
+
+function workspaceBasePort(directory: string): number {
+  let hash = 0;
+  for (let index = 0; index < directory.length; index += 1) {
+    hash = (hash * 31 + directory.charCodeAt(index)) >>> 0;
+  }
+  return DEFAULT_WORKSPACE_PORT + (hash % WORKSPACE_PORT_RANGE);
+}
 
 type SetupContext = Parameters<NonNullable<Plugin.Plugin["setup"]>>[0];
 type ToolEditor = Parameters<
@@ -181,10 +193,104 @@ async function registerCommand(ctx: SetupContext): Promise<void> {
   }
 }
 
+interface WorkspaceHooks {
+  onReviewSubmitted?: (request: ReviewSubmissionRequest) => Promise<boolean>;
+  onSessionState?: (sessionID: string | null) => Promise<AgentState | null>;
+  onSessionInterrupt?: (sessionID: string | null) => Promise<boolean>;
+}
+
+function timeValue(value: unknown): number | null {
+  if (value == null) {
+    return null;
+  }
+  if (typeof value === "number") {
+    return value;
+  }
+  if (value instanceof Date) {
+    return value.getTime();
+  }
+  if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  const candidate = value as {
+    epochMilliseconds?: number;
+    toISOString?: () => string;
+  };
+  if (typeof candidate.epochMilliseconds === "number") {
+    return candidate.epochMilliseconds;
+  }
+  if (typeof candidate.toISOString === "function") {
+    const parsed = Date.parse(candidate.toISOString());
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+  return null;
+}
+
+function agentHooks(
+  ctx: SetupContext,
+  lastSession: () => string | null,
+): Pick<WorkspaceHooks, "onSessionState" | "onSessionInterrupt"> {
+  const resolve = (sessionID: string | null) => sessionID ?? lastSession();
+
+  return {
+    onSessionState: async (sessionID) => {
+      const id = resolve(sessionID);
+      if (!id) {
+        return null;
+      }
+      try {
+        const info = await ctx.session.get({ sessionID: id });
+        const busy = info.time?.busy;
+        const idle = info.time?.idle;
+        const busyAt = timeValue(busy);
+        const idleAt = timeValue(idle);
+        const working =
+          busyAt !== null && (idleAt === null || busyAt > idleAt);
+        return {
+          connected: true,
+          sessionId: id,
+          agent: info.agent ? String(info.agent) : null,
+          model: info.model
+            ? `${String(info.model.providerID)}/${String(info.model.id)}`
+            : null,
+          status: working ? "working" : "ready",
+          ...(busyAt !== null
+            ? { busySince: new Date(busyAt).toISOString() }
+            : {}),
+        };
+      } catch {
+        return {
+          connected: false,
+          sessionId: id,
+          agent: null,
+          model: null,
+          status: "unknown",
+        };
+      }
+    },
+    onSessionInterrupt: async (sessionID) => {
+      const id = resolve(sessionID);
+      if (!id) {
+        return false;
+      }
+      try {
+        const result = await ctx.session.interrupt({
+          sessionID: id,
+          resume: false,
+        });
+        return result.interrupted;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
 async function startWorkspace(
   store: ArtifactStore,
   options: WireframerWorkspaceOptions,
-  onReviewSubmitted?: (request: ReviewSubmissionRequest) => Promise<boolean>,
+  hooks: WorkspaceHooks = {},
 ): Promise<WorkspaceServer | null> {
   const assetsDir = resolveWorkspaceAssets(options.assetsDir);
   if (!assetsDir) {
@@ -200,7 +306,15 @@ async function startWorkspace(
       assetsDir,
       ...(options.port !== undefined ? { port: options.port } : {}),
       ...(options.host ? { host: options.host } : {}),
-      ...(onReviewSubmitted ? { onReviewSubmitted } : {}),
+      ...(hooks.onReviewSubmitted
+        ? { onReviewSubmitted: hooks.onReviewSubmitted }
+        : {}),
+      ...(hooks.onSessionState
+        ? { onSessionState: hooks.onSessionState }
+        : {}),
+      ...(hooks.onSessionInterrupt
+        ? { onSessionInterrupt: hooks.onSessionInterrupt }
+        : {}),
     });
     console.log(`[wireframer] workspace available at ${server.url}`);
     return server;
@@ -235,10 +349,8 @@ export function createWireframerPlugin(
     id: PLUGIN_ID,
     async setup(ctx) {
       if (options.workspace) {
-        server = await startWorkspace(
-          store,
-          options.workspace,
-          async (request) => {
+        server = await startWorkspace(store, options.workspace, {
+          onReviewSubmitted: async (request) => {
             const sessionID = request.createdBySession ?? lastSessionID;
             if (!sessionID) {
               return false;
@@ -257,7 +369,8 @@ export function createWireframerPlugin(
               return false;
             }
           },
-        );
+          ...agentHooks(ctx, () => lastSessionID),
+        });
       }
 
       await ctx.tool.transform((editor) =>
@@ -289,11 +402,12 @@ export default Plugin.define({
       rootDir: defaultWireframesRoot(ctx.location.directory),
     });
 
-    const configuredPort = Number(
-      ctx.options.workspacePort ??
-        process.env.WIREFRAMER_WORKSPACE_PORT ??
-        DEFAULT_WORKSPACE_PORT,
-    );
+    const explicitPort =
+      ctx.options.workspacePort ?? process.env.WIREFRAMER_WORKSPACE_PORT;
+    const configuredPort =
+      explicitPort !== undefined
+        ? Number(explicitPort)
+        : workspaceBasePort(ctx.location.directory);
 
     let lastSessionID: string | null = null;
     let server = await startWorkspace(
@@ -303,24 +417,27 @@ export default Plugin.define({
           ? configuredPort
           : DEFAULT_WORKSPACE_PORT,
       },
-      async (request) => {
-        const sessionID = request.createdBySession ?? lastSessionID;
-        if (!sessionID) {
-          return false;
-        }
-        try {
-          await ctx.session.prompt({
-            sessionID,
-            delivery: "queue",
-            text: reviewDeliveryText(request),
-          });
-          return true;
-        } catch (error) {
-          console.error(
-            `[wireframer] could not deliver the review: ${error instanceof Error ? error.message : String(error)}`,
-          );
-          return false;
-        }
+      {
+        onReviewSubmitted: async (request) => {
+          const sessionID = request.createdBySession ?? lastSessionID;
+          if (!sessionID) {
+            return false;
+          }
+          try {
+            await ctx.session.prompt({
+              sessionID,
+              delivery: "queue",
+              text: reviewDeliveryText(request),
+            });
+            return true;
+          } catch (error) {
+            console.error(
+              `[wireframer] could not deliver the review: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            return false;
+          }
+        },
+        ...agentHooks(ctx, () => lastSessionID),
       },
     );
 

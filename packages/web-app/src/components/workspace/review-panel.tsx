@@ -12,11 +12,11 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Annotation } from "@wireframer/annotation-engine";
 import type { SemanticRef } from "@wireframer/board-adapter";
-import type { RevisionSummary } from "@wireframer/core";
+import type { AgentState, RevisionSummary } from "@wireframer/core";
 import { AnnotationComposer } from "./annotation-composer";
 import { AnnotationsPanel } from "./annotations-panel";
 import { DocumentSummary, type DocumentSummaryScreen } from "./document-summary";
-import { ReviewSubmission } from "./review-submission";
+import { AgentCard } from "./agent-card";
 import { RevisionHistory } from "./revision-history";
 import { SectionHeading } from "./section-heading";
 import { SemanticMappingTable } from "./semantic-mapping-table";
@@ -56,6 +56,9 @@ export interface ReviewPanelProps {
   submittingReview: boolean;
   reviewSubmitHint: string | null;
   onSubmitReview: () => void;
+  agentState: AgentState | null;
+  interruptingAgent: boolean;
+  onInterruptAgent: () => void;
   reviewer: string;
   onReviewerChange: (value: string) => void;
   onSelectRevision: (revisionId: string) => void;
@@ -101,6 +104,9 @@ export function ReviewPanel({
   submittingReview,
   reviewSubmitHint,
   onSubmitReview,
+  agentState,
+  interruptingAgent,
+  onInterruptAgent,
   reviewer,
   onReviewerChange,
   onSelectRevision,
@@ -138,6 +144,15 @@ export function ReviewPanel({
           screens={screens}
         />
         <StatusLine status={status} variant={statusVariant} />
+        <AgentCard
+          state={agentState}
+          interrupting={interruptingAgent}
+          onInterrupt={onInterruptAgent}
+          canSubmitReview={canSubmitReview}
+          submittingReview={submittingReview}
+          reviewSubmitHint={reviewSubmitHint}
+          onSubmitReview={onSubmitReview}
+        />
       </header>
 
       <Tabs
@@ -222,12 +237,6 @@ export function ReviewPanel({
               onUpdateBody={onUpdateAnnotation}
               onDelete={onDeleteAnnotation}
               onCopyPrompt={onCopyPrompt}
-            />
-            <ReviewSubmission
-              canSubmit={canSubmitReview}
-              submitting={submittingReview}
-              hint={reviewSubmitHint}
-              onSubmit={onSubmitReview}
             />
           </section>
         </TabsContent>

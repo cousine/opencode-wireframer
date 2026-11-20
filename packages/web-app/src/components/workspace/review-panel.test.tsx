@@ -45,6 +45,9 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     submittingReview: false,
     reviewSubmitHint: "Add or reopen a note before submitting.",
     onSubmitReview: () => {},
+    agentState: null,
+    interruptingAgent: false,
+    onInterruptAgent: () => {},
     reviewer: "",
     onReviewerChange: () => {},
     onSelectRevision: () => {},
@@ -178,7 +181,7 @@ describe("ReviewPanel", () => {
     );
   });
 
-  it("submits the review from the Review tab", async () => {
+  it("hosts the review submission in the agent card", async () => {
     const onSubmitReview = vi.fn();
     renderPanel({
       canSubmitReview: true,

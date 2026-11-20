@@ -33,6 +33,16 @@ export interface RevisionSummary {
   discarded: boolean;
 }
 
+/** Live agent/session state for the revision creator. */
+export interface AgentState {
+  connected: boolean;
+  sessionId: string | null;
+  agent: string | null;
+  model: string | null;
+  status: "ready" | "working" | "unknown";
+  busySince?: string;
+}
+
 /** Cheap snapshot used by the workspace to detect agent updates. */
 export interface ArtifactState {
   artifactId: string;
@@ -61,6 +71,7 @@ export interface ArtifactPayload {
     kind: "baseline" | "proposal";
     discarded: boolean;
     basedOn?: string;
+    createdBySession?: string;
   };
   document: WireframeDocument;
   annotations: AnnotationDocument;

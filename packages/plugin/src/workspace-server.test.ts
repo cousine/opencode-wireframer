@@ -127,6 +127,18 @@ describe("workspace server", () => {
       approvedRevisionId: null,
       updatedAt: expect.any(String),
     });
+
+    const agent = (await fetch(
+      `${server.url}/api/wireframes/settings-api-keys/revisions/rev-001/agent`,
+    ).then((response) => response.json())) as {
+      connected: boolean;
+      sessionId: string | null;
+    };
+    expect(agent).toMatchObject({
+      connected: false,
+      sessionId: "ses_creator",
+      status: "unknown",
+    });
   });
 
   it("persists annotations, boards and approvals", async () => {
@@ -251,6 +263,48 @@ describe("workspace server", () => {
       expect(response.status).toBe(200);
     } finally {
       await fallback.close();
+    }
+  });
+
+  it("exposes session state and interrupt for the revision creator", async () => {
+    let receivedSession: string | null = null;
+    const agentServer = await startWorkspaceServer({
+      store,
+      assetsDir,
+      port: 0,
+      onSessionState: async (sessionID) => {
+        receivedSession = sessionID;
+        return {
+          connected: true,
+          sessionId: sessionID,
+          agent: "build",
+          model: "anthropic/claude-sonnet",
+          status: "working",
+        };
+      },
+      onSessionInterrupt: async () => true,
+    });
+    try {
+      const state = (await fetch(
+        `${agentServer.url}/api/wireframes/settings-api-keys/revisions/rev-001/agent`,
+      ).then((response) => response.json())) as {
+        agent: string;
+        status: string;
+      };
+      expect(state).toMatchObject({ agent: "build", status: "working" });
+      expect(receivedSession).toBe("ses_creator");
+
+      const interrupted = (await fetch(
+        `${agentServer.url}/api/wireframes/settings-api-keys/revisions/rev-001/agent/interrupt`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        },
+      ).then((response) => response.json())) as { interrupted: boolean };
+      expect(interrupted.interrupted).toBe(true);
+    } finally {
+      await agentServer.close();
     }
   });
 
