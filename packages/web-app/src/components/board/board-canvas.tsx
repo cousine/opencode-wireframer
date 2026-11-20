@@ -25,7 +25,7 @@ export function BoardCanvas({
   const initialData = useMemo(
     () => ({
       elements: initialElements,
-      appState: { theme: THEME.LIGHT },
+      appState: { theme: THEME.LIGHT, viewBackgroundColor: "#f7f8fa" },
     }),
     [initialElements, revisionId],
   );

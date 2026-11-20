@@ -59,7 +59,7 @@ export function AnnotationsPanel({
         </div>
       )}
 
-      <details className="rounded-md border bg-muted/30 p-2">
+      <details className="rounded-md border bg-card p-2 shadow-xs">
         <summary className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-muted-foreground">
           <FileText className="size-3" aria-hidden />
           Revision prompt

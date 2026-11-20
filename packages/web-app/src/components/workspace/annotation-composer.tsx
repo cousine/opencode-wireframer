@@ -22,7 +22,7 @@ export function AnnotationComposer({ target, onSubmit }: AnnotationComposerProps
   };
 
   return (
-    <div className="space-y-1.5 rounded-md border p-2">
+    <div className="space-y-1.5 rounded-md border bg-card p-2 shadow-xs">
       <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
         <MousePointer2 className="size-3" aria-hidden />
         {target ? `Target: ${target}` : "Select an element to add a note."}

@@ -14,7 +14,7 @@ export function SemanticMappingTable({ rows }: SemanticMappingTableProps) {
   }
 
   return (
-    <div className="overflow-hidden rounded-md border">
+    <div className="overflow-hidden rounded-md border bg-card shadow-xs">
       <table className="w-full text-left text-xs">
         <thead className="bg-muted/60 text-muted-foreground">
           <tr>

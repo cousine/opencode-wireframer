@@ -17,7 +17,7 @@ export function SnapshotPreview({ snapshot }: SnapshotPreviewProps) {
   const shown = truncated ? `${snapshot.slice(0, PREVIEW_LIMIT)}\n…` : snapshot;
 
   return (
-    <pre className="max-h-56 overflow-auto rounded-md border bg-muted/40 p-2 text-[10px] leading-relaxed">
+    <pre className="max-h-56 overflow-auto rounded-md border bg-card p-2 text-[10px] leading-relaxed shadow-xs">
       {shown}
     </pre>
   );

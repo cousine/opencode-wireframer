@@ -93,6 +93,8 @@ test("renders a pending revision, attaches the board and persists annotations", 
   ).toBeVisible();
   await expect(page.getByText("review mode", { exact: true })).toBeVisible();
 
+  await page.getByRole("tab", { name: "Revisions" }).click();
+
   // Scene changes (here: the lock flag) are autosaved to the board snapshot.
   await expect
     .poll(
@@ -138,7 +140,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
       title: "API Key Management v2",
     },
   });
-  await expect(page.getByText("rev-002", { exact: true }).first()).toBeVisible({
+  await expect(page.getByTestId("viewed-revision")).toHaveText("rev-002", {
     timeout: 20_000,
   });
   await expect(page.getByText("Auto-reload on")).toBeVisible();

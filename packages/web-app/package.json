@@ -11,7 +11,10 @@
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
     "@radix-ui/react-slot": "^1.2.0",
+    "@radix-ui/react-tabs": "^1.2.1",
+    "@wireframer/annotation-engine": "workspace:*",
     "@wireframer/board-adapter": "workspace:*",
+    "@wireframer/core": "workspace:*",
     "@wireframer/shared": "workspace:*",
     "@wireframer/wireframe-engine": "workspace:*",
     "class-variance-authority": "^0.7.1",
@@ -19,9 +22,7 @@
     "lucide-react": "^0.470.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "tailwind-merge": "^3.3.0",
-    "@wireframer/annotation-engine": "workspace:*",
-    "@wireframer/core": "workspace:*"
+    "tailwind-merge": "^3.3.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",

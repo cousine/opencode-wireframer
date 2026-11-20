@@ -51,6 +51,30 @@ Coverage:
   continue to use the text labels.
 - Component test for `SectionHeading`; existing interaction tests still pass.
 
+## Sidebar tabs and contrast
+
+The right sidebar was reorganized around a persistent artifact header and three
+tabs (shadcn/Radix `Tabs`):
+
+| Tab | Contents |
+|---|---|
+| Review | Selected target, annotation composer, annotation list, revision prompt |
+| Revisions | Reviewer, revision history, approval, discard, diff |
+| Mapping | Semantic id mapping and persisted snapshot |
+
+- The artifact card and status stay visible above the tabs, so revision and
+  board state are always in view.
+- Only the active tab's section is mounted; each content area scrolls
+  independently while the tab bar stays fixed.
+- The sidebar uses a tinted `bg-muted/80` surface with white card panels,
+  shadows and darker section headings; the Excalidraw canvas background is
+  `#f7f8fa`, so wireframe surfaces and sidebar cards read as distinct layers.
+- Icons annotate the active tab and section headings.
+
+Tests were updated to switch tabs: ReviewPanel tests assert that mapping and
+revision controls are absent until their tab is selected, and the Playwright
+flows select **Revisions** before approving.
+
 ## Verification results
 
 | Check | Result |

@@ -17,7 +17,7 @@ export function SectionHeading({
   return (
     <h2
       className={cn(
-        "flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground",
+        "flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-foreground/60",
         className,
       )}
     >

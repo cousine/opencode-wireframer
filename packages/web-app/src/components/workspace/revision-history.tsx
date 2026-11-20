@@ -59,7 +59,7 @@ export function RevisionHistory({
   }, [viewedRevisionId]);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 rounded-lg border bg-card p-3 shadow-xs">
       <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
         <Radio className="size-3 text-emerald-600" aria-hidden />
         Auto-reload on

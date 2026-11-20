@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ReviewPanel, type ReviewPanelProps } from "./review-panel";
 
@@ -59,7 +60,7 @@ describe("ReviewPanel", () => {
 
     expect(
       screen.getByText(
-        "Select an object on the canvas to resolve its semantic id.",
+        "Select one or more objects on the canvas to resolve their semantic ids.",
       ),
     ).toBeInTheDocument();
   });
@@ -84,7 +85,7 @@ describe("ReviewPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders the artifact summary, mapping table and snapshot sections", () => {
+  it("keeps the artifact header visible and shows mapping under its tab", async () => {
     renderPanel({
       mapping: [
         {
@@ -101,10 +102,15 @@ describe("ReviewPanel", () => {
     expect(screen.getByText("settings-api-keys")).toBeInTheDocument();
     expect(screen.getByText("API Key Management")).toBeInTheDocument();
     expect(screen.getByText("1280×900 · desktop")).toBeInTheDocument();
+    expect(screen.queryByText("page-header")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Mapping" }));
+
     expect(screen.getByText("page-header")).toBeInTheDocument();
     expect(
       screen.getByText('{"type":"wireframer-board"}'),
     ).toBeInTheDocument();
+    expect(screen.getByText("settings-api-keys")).toBeInTheDocument();
   });
 
   it("renders review annotations and exposes the prompt", () => {
@@ -158,7 +164,7 @@ describe("ReviewPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders revision history and an approval state", () => {
+  it("renders revision history and an approval state under its tab", async () => {
     renderPanel({
       revisions: [
         {
@@ -178,6 +184,11 @@ describe("ReviewPanel", () => {
       diffText: "Initial revision — nothing to compare.",
     });
 
+    expect(
+      screen.queryByRole("button", { name: "Approve current revision" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Revisions" }));
     expect(screen.getAllByText("rev-001").length).toBeGreaterThan(0);
     expect(
       screen.getByRole("button", { name: "Approve current revision" }),

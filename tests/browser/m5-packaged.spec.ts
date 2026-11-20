@@ -52,6 +52,7 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
     .toBe("resolved");
 
   // The reviewer identity is stored with the approval.
+  await page.getByRole("tab", { name: "Revisions" }).click();
   await page.getByLabel("Reviewer name").fill("Ada");
   await page
     .getByRole("button", { name: "Approve current revision" })

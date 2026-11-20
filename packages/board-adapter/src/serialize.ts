@@ -4,7 +4,7 @@ import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/ty
 import type { BoardAppStateSlice, BoardSnapshot } from "./types";
 
 const SNAPSHOT_APP_STATE: BoardAppStateSlice = {
-  viewBackgroundColor: "#ffffff",
+  viewBackgroundColor: "#f7f8fa",
 };
 
 /**

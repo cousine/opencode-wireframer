@@ -34,7 +34,7 @@ export function DocumentSummary({
   screens,
 }: DocumentSummaryProps) {
   return (
-    <div className="space-y-2 rounded-md border p-2 text-xs">
+    <div className="space-y-2 rounded-md border bg-card p-2 text-xs shadow-xs">
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant="secondary" data-testid="viewed-revision">
           {revisionId}

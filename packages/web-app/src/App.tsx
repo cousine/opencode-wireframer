@@ -45,7 +45,7 @@ export function App() {
         onToggleLock={workspace.toggleLock}
       />
       <main className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 border-r bg-white">
+        <div className="min-w-0 flex-1 bg-white">
           <BoardCanvas
             initialElements={workspace.initialElements}
             revisionId={workspace.revisionId}

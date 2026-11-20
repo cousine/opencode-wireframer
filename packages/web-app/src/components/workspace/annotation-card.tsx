@@ -45,7 +45,7 @@ export function AnnotationCard({
 
   return (
     <article
-      className="space-y-1.5 rounded-md border p-2 text-xs"
+      className="space-y-1.5 rounded-md border bg-card p-2 text-xs shadow-xs"
       data-annotation-id={annotation.id}
     >
       <div className="flex items-center gap-2">

@@ -36,6 +36,9 @@ implementation plan.
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live
   indicator use lucide icons consistently.
+- Tabbed sidebar: a persistent artifact header plus Review, Revisions and
+  Mapping tabs, with a tinted sidebar and white panels that separate from the
+  light-gray canvas.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make
   "wireframe it before implementing" the default for visual work.
 - The workspace opens in the browser when `wireframe_workspace` runs (local
