@@ -11,10 +11,12 @@ or empty screens. Skip them for pure backend, data or logic changes.
 
 ## Workflow
 
-1. **Capture the existing UI first** when the artifact does not exist yet, or
-   when the code changed since the last baseline. Read the relevant components
-   and call `wireframe_capture` with a semantic document that represents the
-   screen as it is now.
+1. **Check existing artifacts, then capture the existing UI** when needed.
+   Call `wireframe_status` first to list the artifacts that already exist. If
+   one already models the screen, reuse it instead of creating a duplicate. Only
+   call `wireframe_capture` when the artifact does not exist yet or the code
+   changed since its last baseline; read the relevant components and capture
+   the screen as it is now.
 2. **Propose the change** by calling `wireframe_revise` with the updated
    document. The revision is created on top of the baseline, so the diff shows
    exactly what will change.
@@ -34,6 +36,9 @@ or empty screens. Skip them for pure backend, data or logic changes.
 
 ## Capture rules
 
+- Always check `wireframe_status` before `wireframe_capture`. Reuse the
+  artifact that already models the screen; do not create a second artifact or
+  a redundant baseline for an unchanged screen.
 - Model only what you can see in the code. Do not invent sections.
 - Scope the document to the screen(s) being changed, not the whole app.
 - Use the same screen ids and stable element ids across revisions, so diffs and

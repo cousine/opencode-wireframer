@@ -96,6 +96,7 @@ describe("wireframer plugin definition", () => {
     });
     expect(String(skills[0]?.description)).toContain("visual or UI changes");
     expect(String(skills[0]?.content)).toContain("wireframe_capture");
+    expect(String(skills[0]?.content)).toContain("wireframe_status");
 
     expect(commands).toHaveLength(1);
     expect(commands[0]?.name).toBe("wireframe");
