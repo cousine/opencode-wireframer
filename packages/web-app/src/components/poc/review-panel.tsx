@@ -1,0 +1,69 @@
+import { Badge } from "@/components/ui/badge";
+import type { SemanticRef } from "@wireframer/board-adapter";
+import type { SemanticMappingRow, StatusMessage } from "@/hooks/use-board-poc";
+import { SemanticMappingTable } from "./semantic-mapping-table";
+import { SnapshotPreview } from "./snapshot-preview";
+import { StatusLine } from "./status-line";
+
+export interface ReviewPanelProps {
+  status: StatusMessage;
+  statusVariant: "outline" | "secondary" | "destructive";
+  mapping: SemanticMappingRow[];
+  snapshot: string | null;
+  selectedRef: SemanticRef | null;
+}
+
+export function ReviewPanel({
+  status,
+  statusVariant,
+  mapping,
+  snapshot,
+  selectedRef,
+}: ReviewPanelProps) {
+  return (
+    <aside className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto bg-background p-4">
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Board
+        </h2>
+        <StatusLine status={status} variant={statusVariant} />
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Selected target
+        </h2>
+        {selectedRef ? (
+          <div className="space-y-1 rounded-md border p-2 text-xs">
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary">{selectedRef.primitive}</Badge>
+              <code className="font-mono">{selectedRef.wireframeElementId}</code>
+            </div>
+            <p className="text-muted-foreground">
+              screen {selectedRef.screenId} · {selectedRef.revisionId} ·{" "}
+              {selectedRef.role}
+            </p>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Select an object on the canvas to resolve its semantic id.
+          </p>
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Semantic id mapping
+        </h2>
+        <SemanticMappingTable rows={mapping} />
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Persisted snapshot
+        </h2>
+        <SnapshotPreview snapshot={snapshot} />
+      </section>
+    </aside>
+  );
+}

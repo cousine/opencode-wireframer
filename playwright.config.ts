@@ -1,0 +1,20 @@
+import { defineConfig, devices } from "@playwright/test";
+
+export default defineConfig({
+  testDir: "./tests/browser",
+  timeout: 30_000,
+  fullyParallel: false,
+  use: {
+    baseURL: "http://127.0.0.1:4317",
+    trace: "on-first-retry",
+  },
+  webServer: {
+    command: "bun run --cwd packages/web-app dev",
+    url: "http://127.0.0.1:4317",
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+    stdout: "pipe",
+    stderr: "pipe",
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+});

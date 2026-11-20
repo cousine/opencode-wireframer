@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+test-results/
+playwright-report/
+coverage/
+.wireframe-tmp/
+
+# transient verification artifacts
+docs/assets/

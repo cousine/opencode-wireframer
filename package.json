@@ -1,0 +1,28 @@
+{
+  "name": "opencode-wireframer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd packages/web-app dev",
+    "build": "bun run --cwd packages/web-app build",
+    "typecheck": "bun run typecheck:all",
+    "typecheck:all": "tsc -b",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:browser": "playwright test",
+    "verify": "bun run typecheck:all && bun run test && bun run build"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@testing-library/jest-dom": "^6.8.0",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.0",
+    "jsdom": "^26",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

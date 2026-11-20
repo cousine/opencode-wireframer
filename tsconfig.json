@@ -1,0 +1,7 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/board-adapter" },
+    { "path": "packages/web-app" }
+  ]
+}
