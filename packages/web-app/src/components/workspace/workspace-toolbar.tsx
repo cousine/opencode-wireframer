@@ -1,41 +1,32 @@
-import {
-  FilePlus2,
-  History,
-  Lock,
-  Save,
-  Trash2,
-  Unlock,
-} from "lucide-react";
+import { History, Lock, RotateCcw, Save, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export interface PocToolbarProps {
+export interface WorkspaceToolbarProps {
   locked: boolean;
   canRestore: boolean;
-  onLoadSample: () => void;
+  onReloadRevision: () => void;
   onSaveSnapshot: () => void;
   onRestoreSnapshot: () => void;
   onToggleLock: () => void;
-  onClearBoard: () => void;
 }
 
-export function PocToolbar({
+export function WorkspaceToolbar({
   locked,
   canRestore,
-  onLoadSample,
+  onReloadRevision,
   onSaveSnapshot,
   onRestoreSnapshot,
   onToggleLock,
-  onClearBoard,
-}: PocToolbarProps) {
+}: WorkspaceToolbarProps) {
   return (
     <div className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
-      <Button size="sm" variant="secondary" onClick={onLoadSample}>
-        <FilePlus2 />
-        Load sample scene
+      <Button size="sm" variant="secondary" onClick={onReloadRevision}>
+        <RotateCcw />
+        Reload revision
       </Button>
       <Button size="sm" variant="outline" onClick={onSaveSnapshot}>
         <Save />
-        Serialize board
+        Save snapshot
       </Button>
       <Button
         size="sm"
@@ -46,18 +37,14 @@ export function PocToolbar({
         <History />
         Restore snapshot
       </Button>
-      <Button size="sm" variant="outline" onClick={onToggleLock}>
-        {locked ? <Unlock /> : <Lock />}
-        {locked ? "Unlock wireframe" : "Lock wireframe (review mode)"}
-      </Button>
       <Button
         size="sm"
-        variant="ghost"
-        className="ml-auto text-muted-foreground"
-        onClick={onClearBoard}
+        variant="outline"
+        className="ml-auto"
+        onClick={onToggleLock}
       >
-        <Trash2 />
-        Clear board
+        {locked ? <Unlock /> : <Lock />}
+        {locked ? "Unlock wireframe" : "Lock wireframe (review mode)"}
       </Button>
     </div>
   );

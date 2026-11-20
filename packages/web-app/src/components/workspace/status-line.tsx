@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import type { StatusMessage } from "@/hooks/use-board-poc";
+import type { StatusMessage } from "@/hooks/use-workspace";
 
 export interface StatusLineProps {
   status: StatusMessage;

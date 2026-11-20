@@ -12,5 +12,9 @@
     }
   },
   "include": ["src"],
-  "references": [{ "path": "../board-adapter" }]
+  "references": [
+    { "path": "../board-adapter" },
+    { "path": "../shared" },
+    { "path": "../wireframe-engine" }
+  ]
 }

@@ -1,7 +1,10 @@
 {
   "files": [],
   "references": [
+    { "path": "packages/shared" },
+    { "path": "packages/wireframe-engine" },
     { "path": "packages/board-adapter" },
+    { "path": "packages/core" },
     { "path": "packages/web-app" }
   ]
 }

@@ -6,6 +6,19 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
   const props: ReviewPanelProps = {
     status: { kind: "idle", message: "Ready" },
     statusVariant: "outline",
+    artifactId: "settings-api-keys",
+    title: "API Key Management",
+    revisionId: "rev-001",
+    locked: false,
+    screens: [
+      {
+        id: "api-keys",
+        title: "API Keys",
+        width: 1280,
+        height: 900,
+        device: "desktop",
+      },
+    ],
     mapping: [],
     snapshot: null,
     selectedRef: null,
@@ -29,30 +42,47 @@ describe("ReviewPanel", () => {
   it("resolves the selected semantic target", () => {
     renderPanel({
       selectedRef: {
-        wireframeElementId: "poc-button",
-        screenId: "poc-screen",
+        wireframeElementId: "create-key",
+        screenId: "api-keys",
         revisionId: "rev-001",
         role: "wireframe",
         primitive: "button",
       },
     });
 
-    expect(screen.getByText("poc-button")).toBeInTheDocument();
+    expect(screen.getByText("create-key")).toBeInTheDocument();
     expect(screen.getByText("button")).toBeInTheDocument();
     expect(
-      screen.getByText("screen poc-screen · rev-001 · wireframe"),
+      screen.getByText("screen api-keys · rev-001 · wireframe"),
     ).toBeInTheDocument();
   });
 
-  it("renders the mapping table and snapshot sections", () => {
+  it("renders the artifact summary, mapping table and snapshot sections", () => {
     renderPanel({
-      mapping: [{ semanticId: "poc-header", objectCount: 1, types: ["text"] }],
+      mapping: [
+        {
+          semanticId: "page-header",
+          screenId: "api-keys",
+          primitive: "header",
+          objectCount: 1,
+          types: ["text"],
+        },
+      ],
       snapshot: '{"type":"wireframer-board"}',
     });
 
-    expect(screen.getByText("poc-header")).toBeInTheDocument();
+    expect(screen.getByText("settings-api-keys")).toBeInTheDocument();
+    expect(screen.getByText("API Key Management")).toBeInTheDocument();
+    expect(screen.getByText("1280×900 · desktop")).toBeInTheDocument();
+    expect(screen.getByText("page-header")).toBeInTheDocument();
     expect(
       screen.getByText('{"type":"wireframer-board"}'),
     ).toBeInTheDocument();
+  });
+
+  it("marks the workspace as review mode when locked", () => {
+    renderPanel({ locked: true });
+
+    expect(screen.getByText("review mode")).toBeInTheDocument();
   });
 });

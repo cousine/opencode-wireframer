@@ -1,0 +1,228 @@
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  createSettingsApiKeysDocument,
+  parseArtifactManifest,
+  type WireframeDocument,
+} from "@wireframer/shared";
+import { ArtifactStore, defaultWireframesRoot } from "./artifact-store";
+
+let rootDir: string;
+let clock: number;
+
+function makeStore(): ArtifactStore {
+  clock = 0;
+  return new ArtifactStore({
+    rootDir,
+    now: () => new Date(Date.UTC(2026, 0, 1, 0, 0, clock++)),
+  });
+}
+
+function boardPayload(artifactId: string, revisionId: string): string {
+  return JSON.stringify({
+    type: "wireframer-board",
+    version: 1,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    artifactId,
+    revisionId,
+    elements: [],
+    appState: {},
+    files: {},
+  });
+}
+
+function mappingPayload(artifactId: string, revisionId: string) {
+  return {
+    schemaVersion: 1 as const,
+    artifactId,
+    revisionId,
+    generatedAt: "2026-01-01T00:00:00.000Z",
+    screens: [{ screenId: "api-keys", frameObjectId: "wf-frame-api-keys" }],
+    entries: [
+      {
+        semanticId: "page-header",
+        screenId: "api-keys",
+        primitive: "header",
+        objectIds: ["wf-text-page-header"],
+      },
+    ],
+  };
+}
+
+function payload(
+  document: WireframeDocument,
+  revisionId: string,
+): { document: WireframeDocument; board: string; mapping: ReturnType<typeof mappingPayload> } {
+  return {
+    document,
+    board: boardPayload(document.id, revisionId),
+    mapping: mappingPayload(document.id, revisionId),
+  };
+}
+
+beforeEach(async () => {
+  rootDir = await mkdtemp(join(tmpdir(), "wireframer-store-"));
+});
+
+afterEach(async () => {
+  await rm(rootDir, { recursive: true, force: true });
+});
+
+describe("artifact store", () => {
+  it("creates an artifact with an initial immutable revision", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+
+    const manifest = await store.createArtifact(payload(document, "rev-001"));
+
+    expect(manifest.artifactId).toBe("settings-api-keys");
+    expect(manifest.title).toBe("API Key Management");
+    expect(manifest.currentRevision).toBe("rev-001");
+    expect(manifest.revisions).toHaveLength(1);
+    expect(manifest.revisions[0]?.semanticFile).toBe(
+      "revisions/rev-001/document.json",
+    );
+
+    const files = await readdir(join(rootDir, "settings-api-keys", "revisions", "rev-001"));
+    expect(files.sort()).toEqual(["board.json", "document.json", "mapping.json"]);
+
+    const stored = await store.readRevision("settings-api-keys", "rev-001");
+    expect(stored.document).toEqual(document);
+    expect(stored.mapping.entries[0]?.semanticId).toBe("page-header");
+    expect(JSON.parse(stored.board).revisionId).toBe("rev-001");
+
+    const manifestOnDisk = parseArtifactManifest(
+      JSON.parse(
+        await readFile(
+          join(rootDir, "settings-api-keys", "manifest.json"),
+          "utf8",
+        ),
+      ),
+    );
+    expect(manifestOnDisk).toEqual(manifest);
+  });
+
+  it("adds new revisions without touching previous ones", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createArtifact(payload(document, "rev-001"));
+
+    const revised: WireframeDocument = {
+      ...document,
+      title: "API Key Management v2",
+      metadata: { revisionNote: "second pass" },
+    };
+    const added = await store.addRevision("settings-api-keys", payload(revised, "rev-002"));
+
+    expect(added.revision.id).toBe("rev-002");
+    expect(added.manifest.currentRevision).toBe("rev-002");
+    expect(added.manifest.revisions.map((entry) => entry.id)).toEqual([
+      "rev-001",
+      "rev-002",
+    ]);
+
+    const first = await store.readRevision("settings-api-keys", "rev-001");
+    const second = await store.readRevision("settings-api-keys", "rev-002");
+    expect(first.document.title).toBe("API Key Management");
+    expect(second.document.title).toBe("API Key Management v2");
+    expect(second.document.metadata).toEqual({ revisionNote: "second pass" });
+  });
+
+  it("invalidates approval when a new revision is added", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createArtifact(payload(document, "rev-001"));
+
+    let manifest = await store.approveRevision("settings-api-keys", "rev-001", "reviewer");
+    expect(manifest.approvals).toHaveLength(1);
+    expect(await store.isCurrentRevisionApproved("settings-api-keys")).toBe(true);
+
+    manifest = await store.approveRevision("settings-api-keys", "rev-001");
+    expect(manifest.approvals).toHaveLength(1);
+
+    await store.addRevision("settings-api-keys", payload(document, "rev-002"));
+    expect(await store.isCurrentRevisionApproved("settings-api-keys")).toBe(false);
+
+    await store.approveRevision("settings-api-keys", "rev-002", "reviewer");
+    expect(await store.isCurrentRevisionApproved("settings-api-keys")).toBe(true);
+  });
+
+  it("rejects payloads generated for a different artifact or revision", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createArtifact(payload(document, "rev-001"));
+
+    await expect(
+      store.addRevision("settings-api-keys", {
+        document: { ...document, id: "another-artifact" },
+        board: boardPayload("another-artifact", "rev-002"),
+        mapping: mappingPayload("another-artifact", "rev-002"),
+      }),
+    ).rejects.toThrow(/belongs to artifact|does not match artifact/);
+
+    await expect(
+      store.addRevision("settings-api-keys", {
+        ...payload(document, "rev-001"),
+      }),
+    ).rejects.toThrow(/belongs to revision "rev-001", not "rev-002"/);
+
+    await expect(
+      store.addRevision("settings-api-keys", {
+        document,
+        board: boardPayload("settings-api-keys", "rev-002"),
+        mapping: mappingPayload("settings-api-keys", "rev-001"),
+      }),
+    ).rejects.toThrow(/Mapping belongs to revision/);
+
+    await expect(
+      store.addRevision("settings-api-keys", {
+        document,
+        board: '{"type":"something-else"}',
+        mapping: mappingPayload("settings-api-keys", "rev-002"),
+      }),
+    ).rejects.toThrow(/not a wireframer board snapshot/);
+  });
+
+  it("refuses path traversal and unknown artifacts", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createArtifact(payload(document, "rev-001"));
+
+    expect(() => store.artifactDir("../escape")).toThrow(/Invalid artifact id/);
+    expect(() => store.artifactDir("a/b")).toThrow(/Invalid artifact id/);
+    await expect(store.readManifest("missing")).rejects.toThrow(
+      /Unknown artifact "missing"/,
+    );
+    await expect(
+      store.readRevision("settings-api-keys", "rev-999"),
+    ).rejects.toThrow(/Unknown revision/);
+
+    expect(await store.listArtifacts()).toEqual(["settings-api-keys"]);
+  });
+
+  it("does not create duplicate artifacts and leaves no temporary files", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createArtifact(payload(document, "rev-001"));
+
+    await expect(
+      store.createArtifact(payload(document, "rev-001")),
+    ).rejects.toThrow(/already exists/);
+
+    for (const directory of [
+      join(rootDir, "settings-api-keys"),
+      join(rootDir, "settings-api-keys", "revisions", "rev-001"),
+    ]) {
+      const entries = await readdir(directory);
+      expect(entries.filter((entry) => entry.includes(".tmp-"))).toEqual([]);
+    }
+  });
+
+  it("resolves the default workspace layout", () => {
+    expect(defaultWireframesRoot("/repo")).toBe(
+      join("/repo", ".opencode", "wireframes"),
+    );
+  });
+});

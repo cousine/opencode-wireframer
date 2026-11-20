@@ -1,37 +1,50 @@
-import { AppHeader } from "@/components/poc/app-header";
+import { AppHeader } from "@/components/workspace/app-header";
 import { BoardCanvas } from "@/components/board/board-canvas";
-import { PocToolbar } from "@/components/poc/poc-toolbar";
-import { ReviewPanel } from "@/components/poc/review-panel";
-import { useBoardPoc } from "@/hooks/use-board-poc";
+import { ReviewPanel } from "@/components/workspace/review-panel";
+import { WorkspaceToolbar } from "@/components/workspace/workspace-toolbar";
+import { useWorkspaceBoard } from "@/hooks/use-workspace";
 
 export function App() {
-  const poc = useBoardPoc();
+  const workspace = useWorkspaceBoard();
 
   return (
     <div className="flex h-full flex-col bg-muted/30">
       <AppHeader />
-      <PocToolbar
-        locked={poc.locked}
-        canRestore={poc.canRestore}
-        onLoadSample={poc.loadSample}
-        onSaveSnapshot={poc.saveSnapshot}
-        onRestoreSnapshot={poc.restoreSnapshot}
-        onToggleLock={poc.toggleLock}
-        onClearBoard={poc.clearBoard}
+      <WorkspaceToolbar
+        locked={workspace.locked}
+        canRestore={workspace.canRestore}
+        onReloadRevision={workspace.reloadRevision}
+        onSaveSnapshot={workspace.saveSnapshot}
+        onRestoreSnapshot={workspace.restoreSnapshot}
+        onToggleLock={workspace.toggleLock}
       />
       <main className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 border-r bg-white">
           <BoardCanvas
-            onApiReady={poc.connectApi}
-            onSelectionChange={poc.handleSelectionChange}
+            initialElements={workspace.initialElements}
+            revisionId={workspace.revisionId}
+            onApiReady={workspace.connectApi}
+            onSelectionChange={workspace.handleSelectionChange}
+            onSceneChange={workspace.syncSceneMapping}
           />
         </div>
         <ReviewPanel
-          status={poc.status}
-          statusVariant={poc.statusVariant}
-          mapping={poc.mapping}
-          snapshot={poc.snapshotPreview}
-          selectedRef={poc.selectedRef}
+          status={workspace.status}
+          statusVariant={workspace.statusVariant}
+          artifactId={workspace.document.id}
+          title={workspace.document.title}
+          revisionId={workspace.revisionId}
+          locked={workspace.locked}
+          screens={workspace.document.screens.map((screen) => ({
+            id: screen.id,
+            title: screen.title,
+            width: screen.viewport.width,
+            height: screen.viewport.height,
+            device: screen.viewport.device,
+          }))}
+          mapping={workspace.mapping}
+          snapshot={workspace.snapshotPreview}
+          selectedRef={workspace.selectedRef}
         />
       </main>
     </div>

@@ -1,14 +1,20 @@
+import type { WorkspaceMappingRow } from "@/hooks/use-workspace";
 import { Badge } from "@/components/ui/badge";
 import type { SemanticRef } from "@wireframer/board-adapter";
-import type { SemanticMappingRow, StatusMessage } from "@/hooks/use-board-poc";
+import { DocumentSummary, type DocumentSummaryScreen } from "./document-summary";
 import { SemanticMappingTable } from "./semantic-mapping-table";
 import { SnapshotPreview } from "./snapshot-preview";
 import { StatusLine } from "./status-line";
 
 export interface ReviewPanelProps {
-  status: StatusMessage;
+  status: { kind: "idle" | "success" | "error"; message: string };
   statusVariant: "outline" | "secondary" | "destructive";
-  mapping: SemanticMappingRow[];
+  artifactId: string;
+  title: string;
+  revisionId: string;
+  locked: boolean;
+  screens: DocumentSummaryScreen[];
+  mapping: WorkspaceMappingRow[];
   snapshot: string | null;
   selectedRef: SemanticRef | null;
 }
@@ -16,6 +22,11 @@ export interface ReviewPanelProps {
 export function ReviewPanel({
   status,
   statusVariant,
+  artifactId,
+  title,
+  revisionId,
+  locked,
+  screens,
   mapping,
   snapshot,
   selectedRef,
@@ -24,8 +35,15 @@ export function ReviewPanel({
     <aside className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto bg-background p-4">
       <section className="space-y-2">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Board
+          Artifact
         </h2>
+        <DocumentSummary
+          artifactId={artifactId}
+          title={title}
+          revisionId={revisionId}
+          locked={locked}
+          screens={screens}
+        />
         <StatusLine status={status} variant={statusVariant} />
       </section>
 

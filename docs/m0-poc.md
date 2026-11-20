@@ -1,5 +1,9 @@
 # Milestone 0 — Excalidraw proof of concept
 
+> Superseded by [Milestone 1](m1-wireframe.md), which replaced the PoC scene with
+> the semantic renderer. This record is kept for the engine decision and the API
+> findings that still shape the adapter.
+
 Verification record for the board engine decision and the first working slice.
 
 ## Goal
@@ -83,7 +87,7 @@ exercising the functions in tests:
 
 ## Proof-of-concept scene
 
-`packages/board-adapter/src/poc-scene.ts` creates:
+The PoC scene (`poc-scene.ts`, removed in Milestone 1) created:
 
 - one named frame (`PoC screen`),
 - a text header,

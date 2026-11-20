@@ -37,13 +37,3 @@ export interface BoardAppStateSlice {
   viewBackgroundColor?: string;
   gridSize?: number;
 }
-
-/**
- * Composable board content used by the proof of concept. Mirrors the kind of
- * objects the wireframe adapter will create in Milestone 1.
- */
-export interface PocSceneOptions {
-  artifactId?: string;
-  screenId?: string;
-  revisionId?: string;
-}

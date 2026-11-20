@@ -1,38 +1,51 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { createSettingsApiKeysDocument } from "@wireframer/shared";
 import {
-  buildPocScene,
+  getSemanticRef,
   indexBySemanticId,
+  renderWireframeDocument,
   restoreBoard,
   serializeBoard,
   type SemanticRef,
 } from "@wireframer/board-adapter";
 
-export const SNAPSHOT_STORAGE_KEY = "wireframer.poc.snapshot";
+export const SNAPSHOT_STORAGE_KEY = "wireframer.workspace.snapshot";
+export const WORKSPACE_REVISION_ID = "rev-001";
 
 export interface StatusMessage {
   kind: "idle" | "success" | "error";
   message: string;
 }
 
-export interface SemanticMappingRow {
+export interface WorkspaceMappingRow {
   semanticId: string;
+  screenId: string;
+  primitive: string;
   objectCount: number;
   types: string[];
 }
 
 function toMappingRows(
   elements: readonly OrderedExcalidrawElement[],
-): SemanticMappingRow[] {
-  return [...indexBySemanticId(elements).entries()]
-    .map(([semanticId, objects]) => ({
+): WorkspaceMappingRow[] {
+  const rows: WorkspaceMappingRow[] = [];
+
+  for (const [semanticId, objects] of indexBySemanticId(elements)) {
+    const first = objects[0];
+    const ref = first ? getSemanticRef(first) : undefined;
+    rows.push({
       semanticId,
+      screenId: ref?.screenId ?? "",
+      primitive: ref?.primitive ?? "unknown",
       objectCount: objects.length,
       types: [...new Set(objects.map((object) => object.type))].sort(),
-    }))
-    .sort((a, b) => a.semanticId.localeCompare(b.semanticId));
+    });
+  }
+
+  return rows;
 }
 
 function hasStoredSnapshot(): boolean {
@@ -44,38 +57,80 @@ function hasStoredSnapshot(): boolean {
 }
 
 /**
- * All Milestone 0 board behaviour lives here so the components stay
- * presentational. This is the pattern the review workspace will keep.
+ * Board state for the review workspace.
+ *
+ * The semantic document is the source of truth: the board is always produced
+ * by rendering a document revision. User edits live in the board snapshot and
+ * are only carried forward into the next revision deliberately.
  */
-export function useBoardPoc() {
+export function useWorkspaceBoard() {
+  const document = useMemo(() => createSettingsApiKeysDocument(), []);
+  const rendered = useMemo(
+    () =>
+      renderWireframeDocument({
+        document,
+        artifactId: document.id,
+        revisionId: WORKSPACE_REVISION_ID,
+      }),
+    [document],
+  );
+
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const [status, setStatus] = useState<StatusMessage>({
     kind: "idle",
-    message: "Ready — load the sample scene to begin.",
+    message: `Rendered ${rendered.mapping.entries.length} semantic objects for ${document.id} at ${WORKSPACE_REVISION_ID}.`,
   });
   const [locked, setLocked] = useState(false);
   const [snapshotPreview, setSnapshotPreview] = useState<string | null>(null);
-  const [mapping, setMapping] = useState<SemanticMappingRow[]>([]);
+  const [mapping, setMapping] = useState<WorkspaceMappingRow[]>(() =>
+    toMappingRows(rendered.elements),
+  );
   const [selectedRef, setSelectedRef] = useState<SemanticRef | null>(null);
   const [canRestore, setCanRestore] = useState(hasStoredSnapshot);
+  const mappingSignature = useRef(
+    toMappingRows(rendered.elements)
+      .map((row) => `${row.semanticId}:${row.objectCount}`)
+      .join("|"),
+  );
 
   const connectApi = useCallback((next: ExcalidrawImperativeAPI) => {
+    // The scene may still be empty here: Excalidraw applies `initialData`
+    // after handing over the API. The board reports its real content through
+    // `syncSceneMapping` once it has committed the initial elements.
     setApi(next);
-    setMapping(toMappingRows(next.getSceneElements()));
   }, []);
 
-  const loadSample = useCallback(() => {
+  const syncSceneMapping = useCallback(
+    (elements: readonly OrderedExcalidrawElement[]) => {
+      const rows = toMappingRows(elements);
+      const signature = rows
+        .map((row) => `${row.semanticId}:${row.objectCount}`)
+        .join("|");
+      if (signature === mappingSignature.current) {
+        return;
+      }
+      mappingSignature.current = signature;
+      setMapping(rows);
+    },
+    [],
+  );
+
+  const reloadRevision = useCallback(() => {
     if (!api) {
       return;
     }
-    const elements = buildPocScene({ revisionId: "rev-001" });
-    api.updateScene({ elements, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
-    setMapping(toMappingRows(elements));
+    api.updateScene({
+      elements: rendered.elements,
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    setLocked(false);
+    setSelectedRef(null);
+    setMapping(toMappingRows(rendered.elements));
     setStatus({
       kind: "success",
-      message: "Sample wireframe created: frame, header, button, table, grouped actions, arrow.",
+      message: `Reloaded ${document.id} ${WORKSPACE_REVISION_ID}: ${rendered.elements.length} board objects.`,
     });
-  }, [api]);
+  }, [api, document.id, rendered.elements]);
 
   const saveSnapshot = useCallback(() => {
     if (!api) {
@@ -85,8 +140,8 @@ export function useBoardPoc() {
       const elements = api.getSceneElements();
       const snapshot = serializeBoard({
         elements,
-        artifactId: "poc-artifact",
-        revisionId: "rev-001",
+        artifactId: document.id,
+        revisionId: WORKSPACE_REVISION_ID,
       });
       localStorage.setItem(SNAPSHOT_STORAGE_KEY, snapshot);
       setSnapshotPreview(snapshot);
@@ -94,7 +149,7 @@ export function useBoardPoc() {
       setCanRestore(true);
       setStatus({
         kind: "success",
-        message: `Snapshot saved (${elements.length} objects). Custom data and groups preserved.`,
+        message: `Snapshot saved (${elements.length} objects). Semantic ids and groups preserved.`,
       });
     } catch (error) {
       setStatus({
@@ -102,7 +157,7 @@ export function useBoardPoc() {
         message: `Save failed: ${error instanceof Error ? error.message : String(error)}`,
       });
     }
-  }, [api]);
+  }, [api, document.id]);
 
   const restoreSnapshot = useCallback(() => {
     if (!api) {
@@ -123,7 +178,7 @@ export function useBoardPoc() {
       setMapping(toMappingRows(restored.elements));
       setStatus({
         kind: "success",
-        message: `Restored revision ${restored.revisionId} (${restored.elements.length} objects) from disk snapshot.`,
+        message: `Restored revision ${restored.revisionId} (${restored.elements.length} objects) from the saved snapshot.`,
       });
     } catch (error) {
       setStatus({
@@ -147,20 +202,10 @@ export function useBoardPoc() {
     setStatus({
       kind: "success",
       message: nextLocked
-        ? "Review mode: wireframe objects locked. Annotations can no longer move them."
+        ? "Review mode: wireframe objects locked. Annotations no longer move them."
         : "Edit mode: wireframe objects unlocked.",
     });
   }, [api, locked]);
-
-  const clearBoard = useCallback(() => {
-    api?.updateScene({
-      elements: [],
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
-    setMapping([]);
-    setSelectedRef(null);
-    setStatus({ kind: "idle", message: "Board cleared." });
-  }, [api]);
 
   const handleSelectionChange = useCallback((ref: SemanticRef | null) => {
     setSelectedRef(ref);
@@ -173,12 +218,14 @@ export function useBoardPoc() {
   }, [status.kind]);
 
   return {
+    document,
+    revisionId: WORKSPACE_REVISION_ID,
     connectApi,
-    loadSample,
+    syncSceneMapping,
+    reloadRevision,
     saveSnapshot,
     restoreSnapshot,
     toggleLock,
-    clearBoard,
     handleSelectionChange,
     status,
     statusVariant,
@@ -187,5 +234,6 @@ export function useBoardPoc() {
     mapping,
     selectedRef,
     canRestore,
+    initialElements: rendered.elements,
   };
 }

@@ -8,10 +8,10 @@ export function AppHeader() {
       </div>
       <h1 className="text-sm font-semibold tracking-tight">Wireframer</h1>
       <Badge variant="outline" className="text-muted-foreground">
-        Milestone 0 · Excalidraw proof of concept
+        Milestone 1 · semantic wireframes on Excalidraw
       </Badge>
       <span className="ml-auto hidden truncate text-xs text-muted-foreground lg:block">
-        Local review workspace · not connected to OpenCode yet
+        Reference fixture · settings / API keys
       </span>
     </header>
   );

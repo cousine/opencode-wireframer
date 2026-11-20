@@ -4,37 +4,43 @@ Visual wireframing for coding agents. Agents generate editable wireframes, you
 annotate them on a canvas, and the annotations flow back into the
 implementation plan.
 
-**Status: Milestone 0 — Excalidraw proof of concept.**
+**Status: Milestone 1 — semantic wireframes rendered on the board.**
 
 ## What works today
 
 - Clean Bun monorepo with the planned package boundaries.
-- Excalidraw-based board with programmatically created text, shapes, frames and
-  grouped objects.
-- Stable semantic IDs attached to every board object via `customData`, with a
-  resolver that maps semantic IDs to the Excalidraw objects that implement them.
+- Zod schema for a semantic wireframe document: 15 primitives, recursive
+  column/row layout, responsive rules, design tokens and duplicate-id rejection.
+- Deterministic layout engine producing absolute geometry for every screen.
+- Excalidraw renderer for the whole primitive set, with a semantic id mapping
+  for every board object (`customData`), deterministic object ids, grouped
+  tables and frame membership for bound labels.
 - Board snapshot serialization and restoration through Excalidraw's own
   pipeline.
-- Review-mode locking of wireframe objects (app-layer, see limitations).
-- Vite review workspace with shadcn/ui foundations and component-level tests.
-- Browser test covering mount → generate → serialize → lock → restore.
+- `ArtifactStore` persistence: `.opencode/wireframes/<id>/` with immutable
+  revisions, atomic writes, payload validation and approvals that are
+  invalidated by the next revision.
+- Vite review workspace rendering the reference fixture (desktop + mobile) with
+  a live semantic mapping panel and review-mode locking.
+- Unit, component and Playwright coverage over the whole path.
 
-See [docs/m0-poc.md](docs/m0-poc.md) for the verification record, API
-findings and licensing notes.
+See [docs/m1-wireframe.md](docs/m1-wireframe.md) for the verification record and
+API findings, and [docs/m0-poc.md](docs/m0-poc.md) for the board-engine decision.
 
 ## Repository layout
 
 ```
 packages/
-  board-adapter/   Excalidraw integration: scene creation, serialization,
-                   restoration, semantic ID mapping (renderer boundary)
-  web-app/         Vite + React review workspace (Excalidraw canvas, shadcn UI)
-docs/              Verification records and assets
-tests/browser/     Playwright browser tests
+  shared/            Semantic document schema, manifest, mapping, fixture
+  wireframe-engine/  Layout solver from semantic trees to absolute rectangles
+  board-adapter/     Excalidraw renderer, semantic refs, snapshot pipeline
+  core/              Artifact store: revisions, manifests, approvals
+  web-app/           Vite + React review workspace (Excalidraw canvas, shadcn UI)
+docs/                Verification records
+tests/browser/       Playwright browser tests
 ```
 
-Planned for later milestones: `plugin`, `core`, `wireframe-engine`,
-`annotation-engine`, `shared` (see the plan in the repository history).
+Planned for later milestones: `plugin` and `annotation-engine`.
 
 ## Commands
 
@@ -55,13 +61,13 @@ bun run verify       # typecheck + unit tests + build
 Excalidraw (`@excalidraw/excalidraw`) is the board engine, chosen over Univer
 Boards Pro (proprietary freemium license) and tldraw (source-available,
 commercial license). Excalidraw is MIT licensed. The adapter boundary keeps the
-engine replaceable.
+engine replaceable: semantic ids never depend on Excalidraw object ids.
 
-## Known limitations (Milestone 0)
+## Known limitations (Milestone 1)
 
 - Review-mode locking is enforced by the workspace layer, not a sandbox inside
   Excalidraw.
-- Semantic metadata lives in `customData`; a sidecar mapping file will be added
-  with persistence in Milestone 1.
+- The browser workspace still saves snapshots to `localStorage`; the plugin
+  connects it to `ArtifactStore` in a later milestone.
 - The workspace is not connected to OpenCode yet; tools, annotations and the
   approval workflow arrive in Milestones 2–4.

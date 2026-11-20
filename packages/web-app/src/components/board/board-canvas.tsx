@@ -1,32 +1,37 @@
 import { useCallback, useMemo } from "react";
 import { Excalidraw, THEME } from "@excalidraw/excalidraw";
-import type {
-  AppState,
-  ExcalidrawImperativeAPI,
-} from "@excalidraw/excalidraw/types";
+import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import { buildPocScene, getSemanticRef, type SemanticRef } from "@wireframer/board-adapter";
+import { getSemanticRef, type SemanticRef } from "@wireframer/board-adapter";
 import "@excalidraw/excalidraw/index.css";
 
 export interface BoardCanvasProps {
+  /** Objects of the revision being reviewed. Excalidraw owns them after mount. */
+  initialElements: readonly OrderedExcalidrawElement[];
+  revisionId: string;
   onApiReady: (api: ExcalidrawImperativeAPI) => void;
   onSelectionChange: (ref: SemanticRef | null) => void;
+  onSceneChange?: (elements: readonly OrderedExcalidrawElement[]) => void;
 }
 
-export function BoardCanvas({ onApiReady, onSelectionChange }: BoardCanvasProps) {
+export function BoardCanvas({
+  initialElements,
+  revisionId,
+  onApiReady,
+  onSelectionChange,
+  onSceneChange,
+}: BoardCanvasProps) {
   const initialData = useMemo(
     () => ({
-      elements: buildPocScene({ revisionId: "rev-001" }),
+      elements: initialElements,
       appState: { theme: THEME.LIGHT },
     }),
-    [],
+    [initialElements, revisionId],
   );
 
   const handleChange = useCallback(
-    (
-      elements: readonly OrderedExcalidrawElement[],
-      appState: AppState,
-    ) => {
+    (elements: readonly OrderedExcalidrawElement[], appState: AppState) => {
+      onSceneChange?.(elements);
       const selectedIds = Object.keys(appState.selectedElementIds ?? {});
       if (selectedIds.length === 0) {
         onSelectionChange(null);
@@ -37,7 +42,7 @@ export function BoardCanvas({ onApiReady, onSelectionChange }: BoardCanvasProps)
       );
       onSelectionChange(selected ? (getSemanticRef(selected) ?? null) : null);
     },
-    [onSelectionChange],
+    [onSceneChange, onSelectionChange],
   );
 
   return (
