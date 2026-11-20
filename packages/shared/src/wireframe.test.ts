@@ -120,7 +120,11 @@ describe("semantic wireframe schema", () => {
       "artifact-current",
       "artifact-select",
       "topbar-tooltip",
-      "reconnect-agent",
+      "build-busy-hint",
+      "agent-feedback-card",
+      "agent-feedback-body",
+      "dismiss-agent-feedback",
+      "canvas-agent-feedback",
       "tab-artifact",
       "tab-revisions",
       "approve-revision",
@@ -145,6 +149,7 @@ describe("semantic wireframe schema", () => {
       "app-context",
       "lock-wireframe",
       "artifact-board",
+      "reconnect-agent",
     ]) {
       expect(ids).not.toContain(removed);
     }

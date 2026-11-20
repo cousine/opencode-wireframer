@@ -294,7 +294,12 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
           }),
           button("build-revision", "Build approved revision", {
             height: 28,
-            variant: "primary",
+            variant: "secondary",
+          }),
+          text("build-busy-hint", "Disabled while the agent is working.", {
+            height: 16,
+            muted: true,
+            typography: { fontSize: 12 },
           }),
         ],
       },
@@ -311,12 +316,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
       row(
         "agent-status-row",
         [
-          text("agent-status", "Disconnected", { width: 84, muted: true }),
-          button("reconnect-agent", "Reconnect session", {
-            width: 142,
-            height: 24,
-            variant: "secondary",
-          }),
+          text("agent-status", "Working", { width: 84, muted: true }),
         ],
         { gap: 6 },
       ),
@@ -342,6 +342,12 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
       button("submit-review", "Submit review to agent", {
         height: 28,
         variant: "ghost",
+      }),
+      text("agent-reconnect-note", "Reconnect appears when disconnected.", {
+        width: 280,
+        height: 16,
+        muted: true,
+        typography: { fontSize: 12 },
       }),
     ],
   };
@@ -373,6 +379,27 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     gap: 6,
     children: [
       text("annotations-label", "Annotations", { height: 16, typography: { fontWeight: 600 } }),
+      text("agent-feedback-label", "Agent feedback · 1 open", { height: 16, typography: { fontWeight: 600 } }),
+      {
+        id: "agent-feedback-card",
+        type: "card" as const,
+        padding: 8,
+        gap: 4,
+        children: [
+          row("agent-feedback-row", [
+            text("agent-feedback-id", "ann-002", { width: 70 }),
+            text("agent-feedback-source", "agent", { width: 40, muted: true }),
+          ]),
+          text("agent-feedback-body", "Should the empty state keep the same copy?", {
+            height: 30,
+            typography: { fontSize: 12 },
+          }),
+          text("agent-feedback-meta", "workspace · on empty-state · agent", { height: 16, muted: true, typography: { fontSize: 12 } }),
+          row("agent-feedback-actions", [
+            button("dismiss-agent-feedback", "Dismiss", { width: 70, height: 24, variant: "ghost" }),
+          ], { gap: 4 }),
+        ],
+      },
       {
         id: "annotation-composer",
         type: "card" as const,
@@ -444,7 +471,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Default Review tab. One top bar holds identity and actions; hovering each action shows a tooltip describing it. All dropdowns are searchable comboboxes. The artifact card has a searchable artifact selector and marks the viewed revision as current or historical; the board-status chip is removed. Build is enabled only when the revision is approved. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, discard and diff in a fixed-height scrolling card. A revision marked current-ui is the one actually built into the app. The agent card shows Reconnect session when the stored session cannot be reached. See the Revisions screen for the fixed-height history card.",
+          "Default Review tab. One top bar holds identity and actions; hovering each action shows a tooltip describing it. All dropdowns are searchable comboboxes. The artifact card has a searchable artifact selector and marks the viewed revision as current or historical; the board-status chip is removed. Build is enabled only when the revision is approved AND the agent is not working; while the agent is working the button is disabled and the hint explains why. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, discard and diff in a fixed-height scrolling card. A revision marked current-ui is the one actually built into the app. Agent feedback notes are blue markers/cards authored by the agent with wireframe_feedback; they are not reviewer notes and do not block approval or implementation. The reviewer dismisses them when addressed. Reconnect appears only when the stored session is disconnected. See the Revisions screen for the fixed-height history card.",
         layout: {
           type: "column",
           gap: 0,
@@ -510,6 +537,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                           children: [
                             text("canvas-annotation-pin", "①  Pin annotation on an element", { height: 18 }),
                             text("canvas-annotation-area", "▢  Area annotation around a group", { height: 18, muted: true }),
+                            text("canvas-agent-feedback", "②  Agent feedback marker (blue)", { height: 18, muted: true }),
                           ],
                         },
                       ],

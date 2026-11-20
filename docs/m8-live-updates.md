@@ -306,6 +306,27 @@ The semantic wireframe gained two small primitives: `tooltip` (text bubble) and
 `searchable` on `select` (renders a search affordance), so future screens can
 express the same patterns.
 
+## Revision 11 (pending review)
+
+Two follow-up requests are proposed in `plugin-workspace` rev-011; they are not
+implemented until the revision is approved:
+
+- **Build waits for the agent.** The Build button is disabled while the agent
+  state is `working`, with a hint explaining why. The build callback repeats
+  the check server-side so a busy session cannot be interrupted by a raced
+  click.
+- **Agent feedback on the board.** A new `wireframe_feedback` tool lets the
+  agent add, list and resolve notes targeted at semantic elements. Feedback is
+  stored as annotations with `source: "agent"`, rendered as blue markers on the
+  board and shown in a separate **Agent feedback** section. It is excluded from
+  the reviewer prompt, annotation counts, approval and implementation gates, so
+  it informs the reviewer without blocking the review loop.
+
+The wireframe shows the disabled Build state, a blue agent marker and an agent
+feedback card with a dismiss action. Reconnect remains available when the
+session is disconnected; the busy state hides it because there is a live
+session.
+
 ## Verification results
 
 | Check | Result |
