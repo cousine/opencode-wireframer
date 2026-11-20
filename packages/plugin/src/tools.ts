@@ -32,6 +32,11 @@ export interface WireframeToolDefinition {
 
 export const WIREFRAME_NAMESPACE = "wireframe";
 
+export interface WireframeToolOptions {
+  /** Returns the hosted workspace URL, or null when the server is not running. */
+  workspaceUrl?: () => string | null;
+}
+
 const EMPTY_INPUT = {
   type: "object",
   properties: {},
@@ -141,8 +146,43 @@ function describeRevision(
  */
 export function createWireframeTools(
   store: ArtifactStore,
+  options: WireframeToolOptions = {},
 ): WireframeToolDefinition[] {
   return [
+    {
+      name: "workspace",
+      description:
+        "Return the local review workspace URL where humans inspect and annotate wireframes.",
+      input: EMPTY_INPUT as unknown as Record<string, unknown>,
+      options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
+      async execute() {
+        const url = options.workspaceUrl?.() ?? null;
+        if (!url) {
+          return {
+            content:
+              "The hosted workspace is not running. Build it with `bun run build` and reload the plugin; during development use `bun run dev`.",
+            metadata: { ok: false, reason: "workspace-unavailable" },
+          };
+        }
+
+        const artifactIds = await store.listArtifacts();
+        const first = artifactIds[0];
+        return {
+          content: [
+            "## Wireframe workspace",
+            "",
+            `Open ${url}${first ? `/?artifact=${first}` : ""}`,
+            "",
+            "Review and annotate the current revision in the browser. Boards are rendered and attached there.",
+            "",
+            artifactIds.length > 0
+              ? `Artifacts: ${artifactIds.join(", ")}`
+              : "No artifacts yet. Generate one with wireframe_generate.",
+          ].join("\n"),
+          metadata: { ok: true, url, artifacts: artifactIds },
+        };
+      },
+    },
     {
       name: "status",
       description:

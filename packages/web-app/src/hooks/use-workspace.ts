@@ -41,11 +41,12 @@ import {
   saveArtifactAnnotations,
   saveArtifactBoard,
 } from "@/lib/artifacts-api";
-import type { ArtifactPayload, RevisionSummary } from "@/lib/artifact-types";
+import type { ArtifactPayload, RevisionSummary } from "@wireframer/core";
 import { createSeededAnnotations } from "./seed-annotations";
 
 export const SNAPSHOT_STORAGE_KEY = "wireframer.workspace.snapshot";
 export const WORKSPACE_REVISION_ID = "rev-001";
+export const REVIEWER_STORAGE_KEY = "wireframer.reviewer";
 const AUTOSAVE_DELAY_MS = 800;
 
 export interface StatusMessage {
@@ -115,6 +116,25 @@ export function useWorkspaceBoard() {
   const [history, setHistory] = useState<RevisionSummary[]>([]);
   const [diffText, setDiffText] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
+  const [reviewer, setReviewerState] = useState(() => {
+    try {
+      return localStorage.getItem(REVIEWER_STORAGE_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+
+  const reviewerRef = useRef(reviewer);
+
+  const setReviewer = useCallback((value: string) => {
+    reviewerRef.current = value;
+    setReviewerState(value);
+    try {
+      localStorage.setItem(REVIEWER_STORAGE_KEY, value);
+    } catch {
+      // Preference storage is optional.
+    }
+  }, []);
 
   const revisionId = remote?.revision.id ?? WORKSPACE_REVISION_ID;
   const rendered = useMemo(
@@ -577,7 +597,12 @@ export function useWorkspaceBoard() {
 
     void (async () => {
       try {
-        await approveArtifactRevision(artifactId, targetRevisionId);
+        const approvedBy = reviewerRef.current.trim();
+        await approveArtifactRevision(
+          artifactId,
+          targetRevisionId,
+          approvedBy.length > 0 ? approvedBy : undefined,
+        );
         const payload = await loadArtifact(artifactId);
         applyPayload(payload);
         await refreshHistory(artifactId);
@@ -826,6 +851,8 @@ export function useWorkspaceBoard() {
     approved,
     canApprove,
     approving,
+    reviewer,
+    setReviewer,
     history,
     diffText,
     source: remote ? ("artifact" as const) : ("fixture" as const),

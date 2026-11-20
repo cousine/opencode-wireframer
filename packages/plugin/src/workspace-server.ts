@@ -1,0 +1,163 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { extname, join, resolve, sep } from "node:path";
+import {
+  ArtifactService,
+  ArtifactStore,
+  createArtifactHttpHandler,
+} from "@wireframer/core";
+
+export interface WorkspaceServerOptions {
+  store: ArtifactStore;
+  /** Directory containing the built web app (`index.html` + `assets/`). */
+  assetsDir: string;
+  /** 0 picks an ephemeral port. Defaults to 4319. */
+  port?: number;
+  host?: string;
+}
+
+export interface WorkspaceServer {
+  url: string;
+  port: number;
+  close: () => Promise<void>;
+}
+
+const CONTENT_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".ico": "image/x-icon",
+  ".map": "application/json; charset=utf-8",
+};
+
+/**
+ * Serves the built review workspace and the artifact API from one origin.
+ *
+ * The plugin starts this in `setup`, so the workspace is available without a
+ * separate Vite process. It is read/write for review state but never renders
+ * boards itself: the browser does that and writes snapshots back.
+ */
+export async function startWorkspaceServer(
+  options: WorkspaceServerOptions,
+): Promise<WorkspaceServer> {
+  const assetsRoot = resolve(options.assetsDir);
+  const host = options.host ?? "127.0.0.1";
+  const service = new ArtifactService(options.store);
+  const apiHandler = createArtifactHttpHandler({ service });
+
+  const server = createServer((req, res) => {
+    void serve(req, res).catch((error: unknown) => {
+      sendText(res, 500, error instanceof Error ? error.message : String(error));
+    });
+  });
+
+  async function serve(
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): Promise<void> {
+    if (await apiHandler(req, res)) {
+      return;
+    }
+
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.statusCode = 405;
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.end(JSON.stringify({ error: "Method not allowed" }));
+      return;
+    }
+
+    const url = new URL(req.url ?? "/", "http://localhost");
+    let pathname: string;
+    try {
+      pathname = decodeURIComponent(url.pathname);
+    } catch {
+      sendText(res, 400, "Bad request");
+      return;
+    }
+
+    const requested = resolve(assetsRoot, `.${pathname}`);
+    if (
+      requested !== assetsRoot &&
+      !requested.startsWith(assetsRoot + sep)
+    ) {
+      sendText(res, 403, "Forbidden");
+      return;
+    }
+
+    let filePath = requested;
+    let body: Buffer | null = null;
+    try {
+      const info = await stat(filePath);
+      if (info.isDirectory()) {
+        filePath = join(filePath, "index.html");
+      }
+      body = await readFile(filePath);
+    } catch {
+      // Single-page app: unknown routes serve index.html.
+      try {
+        filePath = join(assetsRoot, "index.html");
+        body = await readFile(filePath);
+      } catch {
+        sendText(res, 404, "Workspace build not found");
+        return;
+      }
+    }
+
+    const extension = extname(filePath).toLowerCase();
+    res.statusCode = 200;
+    res.setHeader(
+      "Content-Type",
+      CONTENT_TYPES[extension] ?? "application/octet-stream",
+    );
+    res.setHeader(
+      "Cache-Control",
+      pathname.startsWith("/assets/")
+        ? "public, max-age=31536000, immutable"
+        : "no-cache",
+    );
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    res.end(body);
+  }
+
+  await new Promise<void>((resolveListen, rejectListen) => {
+    server.once("error", rejectListen);
+    server.listen(options.port ?? 4319, host, () => {
+      server.off("error", rejectListen);
+      resolveListen();
+    });
+  });
+
+  const address = server.address();
+  const port =
+    typeof address === "object" && address
+      ? address.port
+      : (options.port ?? 4319);
+
+  return {
+    url: `http://${host}:${port}`,
+    port,
+    close: () =>
+      new Promise<void>((resolveClose, rejectClose) => {
+        server.close((error) => (error ? rejectClose(error) : resolveClose()));
+      }),
+  };
+}
+
+function sendText(res: ServerResponse, status: number, text: string): void {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.end(text);
+}

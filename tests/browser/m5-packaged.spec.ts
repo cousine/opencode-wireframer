@@ -1,0 +1,67 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const ORIGIN = "http://127.0.0.1:4319";
+
+interface ArtifactPayload {
+  manifest: { approvals: Array<{ approvedBy?: string }> };
+  revision: { boardStatus: "pending" | "attached" };
+  annotations: {
+    annotations: Array<{ id: string; status: "open" | "resolved" }>;
+  };
+}
+
+async function readArtifact(page: Page): Promise<ArtifactPayload> {
+  const response = await page.request.get(
+    `${ORIGIN}/api/wireframes/packaged-api-keys`,
+  );
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()) as ArtifactPayload;
+}
+
+test("serves the workspace and artifact API from the plugin-hosted server", async ({
+  page,
+}) => {
+  await page.goto(`${ORIGIN}/?artifact=packaged-api-keys`);
+
+  await expect(page.locator(".excalidraw")).toBeVisible();
+  await expect(page.getByText("source: artifact store")).toBeVisible();
+  await expect(
+    page.getByText("board attached", { exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
+
+  await expect(page.getByTestId("annotation-stats")).toHaveText(
+    "2 open · 0 resolved",
+  );
+
+  // Review state persists through the same origin.
+  await page
+    .locator('[data-annotation-id="ann-101"]')
+    .getByRole("button", { name: "Resolve" })
+    .click();
+  await expect(page.getByTestId("annotation-stats")).toHaveText(
+    "1 open · 1 resolved",
+  );
+  await expect
+    .poll(
+      async () =>
+        (await readArtifact(page)).annotations.annotations.find(
+          (annotation) => annotation.id === "ann-101",
+        )?.status,
+      { timeout: 10_000 },
+    )
+    .toBe("resolved");
+
+  // The reviewer identity is stored with the approval.
+  await page.getByLabel("Reviewer name").fill("Ada");
+  await page
+    .getByRole("button", { name: "Approve current revision" })
+    .click();
+  await expect(
+    page.getByText(/Approved packaged-api-keys at rev-001/),
+  ).toBeVisible();
+  await expect
+    .poll(async () => (await readArtifact(page)).manifest.approvals[0]?.approvedBy, {
+      timeout: 10_000,
+    })
+    .toBe("Ada");
+});

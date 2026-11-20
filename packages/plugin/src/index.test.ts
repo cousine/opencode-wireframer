@@ -38,9 +38,10 @@ describe("wireframer plugin definition", () => {
     expect(namespace).toHaveBeenCalledWith({
       name: "wireframe",
       description:
-        "Inspect semantic wireframes and turn review annotations into revision prompts.",
+        "Inspect semantic wireframes, run the review loop and hand approved revisions to implementation.",
     });
     expect(added.map((tool) => tool.name)).toEqual([
+      "workspace",
       "status",
       "review",
       "generate",

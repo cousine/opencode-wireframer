@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { RevisionSummary } from "@/lib/artifact-types";
+import type { RevisionSummary } from "@wireframer/core";
 import { RevisionHistory } from "./revision-history";
 
 const revisions: RevisionSummary[] = [
@@ -34,6 +34,8 @@ function renderHistory(overrides: Partial<Parameters<typeof RevisionHistory>[0]>
     approving: false,
     approvalHint: "The board must be rendered before this revision can be approved.",
     diffText: "Elements: ~1 changed\n  ~ create-key",
+    reviewer: "",
+    onReviewerChange: vi.fn(),
     onSelect: vi.fn(),
     onApprove: vi.fn(),
     ...overrides,
@@ -91,6 +93,16 @@ describe("RevisionHistory", () => {
       screen.getByRole("button", { name: "Approve current revision" }),
     ).toBeDisabled();
     expect(screen.getByText(/board must be rendered/)).toBeInTheDocument();
+  });
+
+  it("accepts a reviewer name", async () => {
+    const props = renderHistory();
+
+    await userEvent.type(
+      screen.getByLabelText("Reviewer name"),
+      "Ada",
+    );
+    expect(props.onReviewerChange).toHaveBeenCalled();
   });
 
   it("shows the approving state", () => {

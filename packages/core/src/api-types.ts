@@ -6,6 +6,7 @@ import type {
   WireframeDocument,
 } from "@wireframer/shared";
 
+/** Summary row for the workspace artifact list. */
 export interface ArtifactSummary {
   artifactId: string;
   title: string;
@@ -17,6 +18,7 @@ export interface ArtifactSummary {
   approved: boolean;
 }
 
+/** One row in the revision history panel. */
 export interface RevisionSummary {
   id: string;
   createdAt: string;
@@ -28,6 +30,7 @@ export interface RevisionSummary {
   resolved: number;
 }
 
+/** Semantic diff between a revision and its base. */
 export interface RevisionDiff {
   from: string | null;
   to: string;
@@ -35,6 +38,7 @@ export interface RevisionDiff {
   diff: WireframeDiff | null;
 }
 
+/** Everything the workspace needs to render one revision. */
 export interface ArtifactPayload {
   manifest: ArtifactManifest;
   revision: {

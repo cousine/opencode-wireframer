@@ -67,6 +67,8 @@ export function App() {
           approving={workspace.approving}
           approvalHint={approvalHint}
           diffText={workspace.diffText}
+          reviewer={workspace.reviewer}
+          onReviewerChange={workspace.setReviewer}
           onSelectRevision={workspace.selectRevision}
           onApproveRevision={workspace.approveCurrent}
           onToggleAnnotation={workspace.toggleAnnotationStatus}

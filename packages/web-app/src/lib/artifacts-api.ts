@@ -5,7 +5,7 @@ import type {
   ArtifactSummary,
   RevisionDiff,
   RevisionSummary,
-} from "./artifact-types";
+} from "@wireframer/core";
 
 async function request<T>(
   path: string,

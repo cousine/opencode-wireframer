@@ -9,13 +9,24 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4317",
     trace: "on-first-retry",
   },
-  webServer: {
-    command: "bun run --cwd packages/web-app dev",
-    url: "http://127.0.0.1:4317",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-    stdout: "pipe",
-    stderr: "pipe",
-  },
+  webServer: [
+    {
+      command: "bun run --cwd packages/web-app dev",
+      url: "http://127.0.0.1:4317",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+    {
+      command:
+        "bun run build && bun scripts/serve-workspace.ts --port 4319",
+      url: "http://127.0.0.1:4319",
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  ],
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

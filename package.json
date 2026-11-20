@@ -8,14 +8,17 @@
   ],
   "scripts": {
     "dev": "bun run --cwd packages/web-app dev",
-    "build": "bun run --cwd packages/web-app build",
+    "build": "bun run build:plugin && bun run --cwd packages/web-app build",
     "typecheck": "bun run typecheck:all",
     "typecheck:all": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
     "demo:seed": "bun scripts/seed-demo.ts",
-    "verify": "bun run typecheck:all && bun run test && bun run build"
+    "verify": "bun run typecheck:all && bun run test && bun run build",
+    "workspace:serve": "bun scripts/serve-workspace.ts",
+    "build:plugin": "bun run --cwd packages/plugin build",
+    "postinstall": "bun run build:plugin"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",

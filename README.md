@@ -4,8 +4,7 @@ Visual wireframing for coding agents. Agents generate editable wireframes, you
 annotate them on a canvas, and the annotations flow back into the
 implementation plan.
 
-**Status: Milestone 4 — safe editing, revision history and implementation
-handoff.**
+**Status: Milestone 5 — hosted workspace, packaging and reviewer identity.**
 
 ## What works today
 
@@ -14,24 +13,24 @@ handoff.**
   rules, design tokens and duplicate-id rejection.
 - Deterministic layout engine and Excalidraw renderer with a semantic id
   mapping for every board object, grouped tables and frame membership.
-- Review annotations: pins and areas, stable ids, open/resolved lifecycle,
-  inline edit, delete, marker/area geometry persisted after moves.
+- Review annotations: pins and areas, stable ids, inline edit, delete, and
+  marker/area geometry persisted after moves.
 - Annotation → revision prompt formatting.
 - Revision workflow: pending agent revisions, workspace board attachment,
   immutable revision content, mutable review state and per-revision approvals.
 - Semantic diff by stable id; no-op revisions are refused.
-- Cross-process filesystem locking, so the plugin and the workspace bridge can
-  share `.opencode/wireframes` without losing manifest updates.
+- Cross-process filesystem locking over the artifact store.
 - Debounced autosave of board snapshots and annotation geometry.
-- OpenCode V2 plugin tools: `wireframe_status`, `wireframe_review`,
-  `wireframe_generate`, `wireframe_revise`, `wireframe_approve`,
-  `wireframe_implement`.
-- Workspace with revision history, revision switching, semantic diff view,
-  approve button, annotation composer and revision-prompt preview.
-- Unit, component, plugin and Playwright coverage over the whole path.
+- A plugin-hosted workspace: one origin serves the built SPA and the artifact
+  API, so review works without a separate dev server.
+- Reviewer identity is stored with approvals.
+- OpenCode V2 plugin tools: `wireframe_workspace`, `wireframe_status`,
+  `wireframe_review`, `wireframe_generate`, `wireframe_revise`,
+  `wireframe_approve`, `wireframe_implement`.
+- Unit, component, plugin and two-host Playwright coverage.
 
-See [docs/m4-workflow.md](docs/m4-workflow.md) for the current record, and
-`docs/m0-poc.md` … `docs/m3-approval.md` for earlier milestones.
+See [docs/m5-packaging.md](docs/m5-packaging.md) for the current record, and
+`docs/m0-poc.md` … `docs/m4-workflow.md` for earlier milestones.
 
 ## Repository layout
 
@@ -41,9 +40,9 @@ packages/
   wireframe-engine/   Layout solver from semantic trees to absolute rectangles
   board-adapter/      Excalidraw renderer, annotation overlay, snapshots
   annotation-engine/  Annotation model, lifecycle, revision prompt
-  core/               Artifact store: revisions, boards, annotations, approvals
-  plugin/             OpenCode V2 plugin and its tools
-  web-app/            Vite review workspace and the local artifact API
+  core/               Artifact store, artifact API service and HTTP handler
+  plugin/             OpenCode V2 plugin, bundled build and workspace server
+  web-app/            Vite review workspace and development bridge
 docs/                 Verification records
 tests/browser/        Playwright browser tests
 ```
@@ -53,36 +52,44 @@ tests/browser/        Playwright browser tests
 Bun is required. The installer adds it to `~/.bun/bin`.
 
 ```sh
-bun install          # install workspace dependencies
-bun run dev          # artifact bridge + review workspace on http://127.0.0.1:4317
-bun run test         # unit + component + plugin tests (Vitest)
-bun run test:browser # Playwright tests (starts the dev server, seeds an artifact)
+bun install           # also builds the bundled plugin (postinstall)
+bun run dev           # dev bridge + Vite workspace on http://127.0.0.1:4317
+bun run build         # plugin bundle + production web build
+bun run build:plugin  # rebuild dist/index.js after workspace package changes
+bun run workspace:serve # serve the built workspace + API on 4319
+bun run test          # unit + component + plugin tests (Vitest)
+bun run test:browser  # Playwright (starts both hosts, seeds artifacts)
 bun run typecheck:all
-bun run build
-bun run verify       # typecheck + unit tests + build
+bun run verify        # typecheck + unit tests + build
 ```
 
 ## Try the full loop
 
 ```sh
-bun run demo:seed    # pending revision + two annotations (gitignored store)
+bun run demo:seed
+bun run build
 bun run dev
 ```
 
+Open <http://127.0.0.1:4317/?artifact=settings-api-keys>. The workspace renders
+the pending board and attaches it.
+
 Then:
 
-1. Open <http://127.0.0.1:4317/?artifact=settings-api-keys>. The workspace
-   renders the pending board and attaches it.
-2. Select an element, add a note, edit or delete notes, resolve them. Positions
+1. Select an element, add a note, edit or delete notes, resolve them. Positions
    and edits are saved automatically.
-3. Review the **Revisions** panel: switch revisions, inspect the semantic diff,
-   then click **Approve current revision**.
-4. In OpenCode, run `/reload` once after cloning, then ask:
+2. Review the **Revisions** panel: switch revisions, inspect the semantic diff,
+   enter a reviewer name and click **Approve current revision**.
+3. In OpenCode, run `/reload` once after cloning, then ask:
+   - `Call wireframe_workspace` — returns the hosted URL
    - `Call wireframe_status`
    - `Call wireframe_review for settings-api-keys`
    - `Call wireframe_implement for settings-api-keys`
-5. For another pass, ask the agent to call `wireframe_revise` with an updated
+4. For another pass, ask the agent to call `wireframe_revise` with an updated
    document, reopen the workspace and approve the new revision.
+
+The plugin-hosted workspace listens on `http://127.0.0.1:4319` by default. Use
+`bun run workspace:serve` to run it without OpenCode.
 
 Approval fails until the revision has been rendered, only the current revision
 can be approved, and each new revision invalidates the previous approval.
@@ -91,22 +98,23 @@ notes.
 
 ## Plugin
 
-The repository's `opencode.json` loads the local plugin. It registers the
-`wireframe` tool namespace and reads artifacts from
-`.opencode/wireframes`. Boards are rendered by the workspace, not by the server:
-Excalidraw needs a canvas, while the plugin only needs semantic documents and
-annotations.
+`opencode.json` loads `./packages/plugin`, whose entry is the bundled
+`dist/index.js`. The bundle includes `shared`, `annotation-engine` and `core`;
+only `@opencode/plugin` is external. This avoids the server caching a stale
+cross-package module graph.
 
-The plugin imports the workspace packages (`shared`, `annotation-engine`,
-`core`) as TypeScript source. OpenCode watches the plugin directory but caches
-the resolved module graph, so after changing any of those packages run `/reload`
-in the session. If the tools are missing or the log reports a stale named
-export, restart the server once with `opencode service restart`; a fresh process
-resolves the current sources.
+After changing a workspace package, rebuild and reload:
 
 ```sh
-# sanity-check that the plugin still imports from a fresh process
-bun -e 'import("./packages/plugin/src/index.ts").then(m => console.log(m.default.id))'
+bun run build:plugin
+# then /reload in the session
+```
+
+If the tools are missing or the log reports a stale named export, restart once
+with `opencode service restart`. A fresh-process sanity check:
+
+```sh
+bun -e 'import("./packages/plugin/dist/index.js").then(m => console.log(m.default.id))'
 ```
 
 ## Board engine
@@ -116,14 +124,14 @@ Boards Pro (proprietary freemium license) and tldraw (source-available,
 commercial license). Excalidraw is MIT licensed. The adapter boundary keeps the
 engine replaceable: semantic ids never depend on Excalidraw object ids.
 
-## Known limitations (Milestone 4)
+## Known limitations (Milestone 5)
 
 - Review-mode locking is enforced by the workspace layer, not a sandbox inside
   Excalidraw. It protects wireframe objects; annotation objects stay editable.
-- Approval from the workspace is anonymous; the plugin tool can record a
-  reviewer name.
+- The workspace server is loopback-only and unauthenticated; never expose it on
+  a network interface.
+- A published package must ship the built workspace assets under `./workspace`;
+  the monorepo build resolves `packages/web-app/dist`.
 - Autosave is last-write-wins for the board, suitable for one reviewer.
-- The artifact HTTP bridge is a development tool bound to loopback; a packaged
-  GUI must expose the same operations through the plugin surface with auth.
 - `wireframe_implement` returns a brief but does not track implementation state.
-- There is no CI workflow or published package yet.
+- No CI workflow or registry publish yet.

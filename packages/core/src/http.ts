@@ -1,0 +1,177 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { ArtifactService } from "./artifact-service";
+
+const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
+
+export interface ArtifactHttpHandlerOptions {
+  service: ArtifactService;
+  maxBodyBytes?: number;
+}
+
+/**
+ * Handles `/api/wireframes/*` for any HTTP host.
+ *
+ * Returns `true` when the request was handled, so a host that also serves
+ * static assets can fall through. Used by the development bridge and by the
+ * workspace server hosted by the plugin.
+ */
+export function createArtifactHttpHandler(
+  options: ArtifactHttpHandlerOptions,
+): (req: IncomingMessage, res: ServerResponse) => Promise<boolean> {
+  const { service } = options;
+  const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+
+  return async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const segments = url.pathname.split("/").filter(Boolean);
+    if (segments[0] !== "api" || segments[1] !== "wireframes") {
+      return false;
+    }
+
+    try {
+      await route(req, res, url, segments, service, maxBodyBytes);
+    } catch (error) {
+      sendJson(res, 500, {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    return true;
+  };
+}
+
+async function route(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  segments: string[],
+  service: ArtifactService,
+  maxBodyBytes: number,
+): Promise<void> {
+  const [, , artifactId, revisions, revisionId, resource] = segments;
+
+  if (!artifactId) {
+    if (req.method !== "GET") {
+      sendJson(res, 405, { error: "Method not allowed" });
+      return;
+    }
+    sendJson(res, 200, { artifacts: await service.list() });
+    return;
+  }
+
+  if (!revisions && req.method === "GET") {
+    sendJson(res, 200, await service.read(artifactId));
+    return;
+  }
+
+  if (revisions === "revisions" && req.method === "GET") {
+    if (!revisionId) {
+      sendJson(res, 200, { revisions: await service.listRevisions(artifactId) });
+      return;
+    }
+    if (!resource) {
+      sendJson(res, 200, await service.readRevision(artifactId, revisionId));
+      return;
+    }
+    if (resource === "diff") {
+      sendJson(
+        res,
+        200,
+        await service.diff(
+          artifactId,
+          revisionId,
+          url.searchParams.get("from") ?? undefined,
+        ),
+      );
+      return;
+    }
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "approve" &&
+    req.method === "POST"
+  ) {
+    const body = (await readJsonBody(req, maxBodyBytes)) as {
+      approvedBy?: unknown;
+    };
+    const approvedBy =
+      typeof body?.approvedBy === "string" && body.approvedBy.trim()
+        ? body.approvedBy.trim()
+        : undefined;
+    await service.approve(artifactId, revisionId, approvedBy);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "annotations" &&
+    req.method === "PUT"
+  ) {
+    await service.saveAnnotations(
+      artifactId,
+      revisionId,
+      await readJsonBody(req, maxBodyBytes),
+    );
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "board" &&
+    req.method === "PUT"
+  ) {
+    await service.saveBoard(
+      artifactId,
+      revisionId,
+      await readJsonBody(req, maxBodyBytes),
+    );
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  sendJson(res, 404, { error: "Not found" });
+}
+
+function readJsonBody(
+  req: IncomingMessage,
+  maxBodyBytes: number,
+): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+
+    req.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > maxBodyBytes) {
+        reject(new Error("Request body is too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      if (!raw) {
+        resolve(undefined);
+        return;
+      }
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new Error("Request body is not valid JSON"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function sendJson(res: ServerResponse, status: number, value: unknown): void {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.end(JSON.stringify(value));
+}

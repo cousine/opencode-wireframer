@@ -1,5 +1,4 @@
 import { parseAnnotationDocument } from "@wireframer/annotation-engine";
-import { ArtifactStore, type StoredRevision } from "@wireframer/core";
 import {
   diffWireframeDocuments,
   formatDocumentDiff,
@@ -11,10 +10,12 @@ import type {
   ArtifactSummary,
   RevisionDiff,
   RevisionSummary,
-} from "../src/lib/artifact-types";
+} from "./api-types";
+import { ArtifactStore, type StoredRevision } from "./artifact-store";
 
 /**
- * Artifact operations used by the browser workspace.
+ * Artifact operations shared by the development bridge and the workspace
+ * server hosted by the plugin.
  *
  * Excalidraw needs a canvas, so the server only generates semantic documents.
  * The workspace renders the board and writes it back through this service.

@@ -1,0 +1,180 @@
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  addAnnotation,
+  createAnnotationDocument,
+} from "@wireframer/annotation-engine";
+import { ArtifactStore } from "@wireframer/core";
+import { createSettingsApiKeysDocument } from "@wireframer/shared";
+import { startWorkspaceServer, type WorkspaceServer } from "./workspace-server";
+
+let rootDir: string;
+let store: ArtifactStore;
+let assetsDir: string;
+let server: WorkspaceServer;
+
+function boardPayload(artifactId: string, revisionId: string): string {
+  return JSON.stringify({
+    type: "wireframer-board",
+    version: 1,
+    createdAt: "2026-11-20T10:00:00.000Z",
+    artifactId,
+    revisionId,
+    elements: [],
+    appState: {},
+    files: {},
+  });
+}
+
+beforeEach(async () => {
+  rootDir = await mkdtemp(join(tmpdir(), "wireframer-workspace-"));
+  assetsDir = await mkdtemp(join(tmpdir(), "wireframer-assets-"));
+  await mkdir(join(assetsDir, "assets"));
+  await writeFile(
+    join(assetsDir, "index.html"),
+    "<!doctype html><html><body>Wireframer test shell</body></html>",
+  );
+  await writeFile(
+    join(assetsDir, "assets", "app.js"),
+    "console.log('workspace');",
+  );
+
+  store = new ArtifactStore({ rootDir });
+  const document = createSettingsApiKeysDocument();
+  await store.createDocumentArtifact({ document });
+
+  let annotations = createAnnotationDocument({
+    artifactId: document.id,
+    revisionId: "rev-001",
+  });
+  annotations = addAnnotation(annotations, {
+    id: "ann-001",
+    kind: "pin",
+    target: { screenId: "api-keys", wireframeElementId: "create-key" },
+    rect: { x: 112, y: 212, width: 24, height: 24 },
+    body: "Use sentence case.",
+  });
+  await store.saveAnnotations(document.id, "rev-001", annotations);
+
+  server = await startWorkspaceServer({ store, assetsDir, port: 0 });
+});
+
+afterEach(async () => {
+  await server.close();
+  await rm(rootDir, { recursive: true, force: true });
+  await rm(assetsDir, { recursive: true, force: true });
+});
+
+describe("workspace server", () => {
+  it("serves the SPA shell, hashed assets and unknown routes", async () => {
+    const root = await fetch(`${server.url}/`);
+    expect(root.status).toBe(200);
+    expect(root.headers.get("content-type")).toContain("text/html");
+    expect(await root.text()).toContain("Wireframer test shell");
+
+    const script = await fetch(`${server.url}/assets/app.js`);
+    expect(script.status).toBe(200);
+    expect(script.headers.get("content-type")).toContain("text/javascript");
+    expect(script.headers.get("cache-control")).toContain("immutable");
+
+    const deep = await fetch(`${server.url}/revisions/rev-001`);
+    expect(deep.status).toBe(200);
+    expect(await deep.text()).toContain("Wireframer test shell");
+  });
+
+  it("exposes the artifact API on the same origin", async () => {
+    const list = (await fetch(`${server.url}/api/wireframes`).then((response) =>
+      response.json(),
+    )) as { artifacts: Array<{ artifactId: string; boardStatus: string }> };
+    expect(list.artifacts).toEqual([
+      expect.objectContaining({
+        artifactId: "settings-api-keys",
+        boardStatus: "pending",
+      }),
+    ]);
+
+    const payload = (await fetch(
+      `${server.url}/api/wireframes/settings-api-keys`,
+    ).then((response) => response.json())) as {
+      annotations: { annotations: Array<{ id: string; status: string }> };
+    };
+    expect(payload.annotations.annotations).toEqual([
+      expect.objectContaining({ id: "ann-001", status: "open" }),
+    ]);
+  });
+
+  it("persists annotations, boards and approvals", async () => {
+    const payload = (await fetch(
+      `${server.url}/api/wireframes/settings-api-keys`,
+    ).then((response) => response.json())) as {
+      annotations: Record<string, unknown>;
+      manifest: { currentRevision: string };
+    };
+
+    const annotations = payload.annotations as {
+      annotations: Array<{ id: string; status: string; resolvedAt?: string }>;
+    };
+    annotations.annotations[0]!.status = "resolved";
+    annotations.annotations[0]!.resolvedAt = "2026-11-20T11:00:00.000Z";
+
+    const saved = await fetch(
+      `${server.url}/api/wireframes/settings-api-keys/revisions/rev-001/annotations`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload.annotations),
+      },
+    );
+    expect(saved.status).toBe(200);
+
+    const board = await fetch(
+      `${server.url}/api/wireframes/settings-api-keys/revisions/rev-001/board`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          board: boardPayload("settings-api-keys", "rev-001"),
+          mapping: {
+            schemaVersion: 1,
+            artifactId: "settings-api-keys",
+            revisionId: "rev-001",
+            generatedAt: "2026-11-20T10:00:00.000Z",
+            screens: [],
+            entries: [],
+          },
+        }),
+      },
+    );
+    expect(board.status).toBe(200);
+
+    const approval = await fetch(
+      `${server.url}/api/wireframes/settings-api-keys/revisions/rev-001/approve`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approvedBy: "reviewer" }),
+      },
+    );
+    expect(approval.status).toBe(200);
+
+    const updated = (await fetch(
+      `${server.url}/api/wireframes/settings-api-keys`,
+    ).then((response) => response.json())) as {
+      revision: { boardStatus: string };
+      manifest: { approvals: Array<{ approvedBy?: string }> };
+      annotations: { annotations: Array<{ status: string }> };
+    };
+    expect(updated.revision.boardStatus).toBe("attached");
+    expect(updated.manifest.approvals[0]?.approvedBy).toBe("reviewer");
+    expect(updated.annotations.annotations[0]?.status).toBe("resolved");
+  });
+
+  it("refuses path traversal", async () => {
+    const response = await fetch(
+      `${server.url}/%2e%2e%2fsecret.txt`,
+    );
+    expect(response.status).toBe(403);
+  });
+});

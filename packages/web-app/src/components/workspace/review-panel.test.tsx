@@ -33,6 +33,8 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     approving: false,
     approvalHint: "Load an artifact revision to approve it.",
     diffText: null,
+    reviewer: "",
+    onReviewerChange: () => {},
     onSelectRevision: () => {},
     onApproveRevision: () => {},
     onToggleAnnotation: () => {},

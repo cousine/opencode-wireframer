@@ -2,7 +2,7 @@ import type { WorkspaceMappingRow } from "@/hooks/use-workspace";
 import { Badge } from "@/components/ui/badge";
 import type { Annotation } from "@wireframer/annotation-engine";
 import type { SemanticRef } from "@wireframer/board-adapter";
-import type { RevisionSummary } from "@/lib/artifact-types";
+import type { RevisionSummary } from "@wireframer/core";
 import { AnnotationComposer } from "./annotation-composer";
 import { AnnotationsPanel } from "./annotations-panel";
 import { DocumentSummary, type DocumentSummaryScreen } from "./document-summary";
@@ -33,6 +33,8 @@ export interface ReviewPanelProps {
   approving: boolean;
   approvalHint: string | null;
   diffText: string | null;
+  reviewer: string;
+  onReviewerChange: (value: string) => void;
   onSelectRevision: (revisionId: string) => void;
   onApproveRevision: () => void;
   onToggleAnnotation: (annotationId: string) => void;
@@ -64,6 +66,8 @@ export function ReviewPanel({
   approving,
   approvalHint,
   diffText,
+  reviewer,
+  onReviewerChange,
   onSelectRevision,
   onApproveRevision,
   onToggleAnnotation,
@@ -107,6 +111,8 @@ export function ReviewPanel({
           approving={approving}
           approvalHint={approvalHint}
           diffText={diffText}
+          reviewer={reviewer}
+          onReviewerChange={onReviewerChange}
           onSelect={onSelectRevision}
           onApprove={onApproveRevision}
         />

@@ -1,7 +1,8 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import type { RevisionSummary } from "@/lib/artifact-types";
+import type { RevisionSummary } from "@wireframer/core";
 
 export interface RevisionHistoryProps {
   revisions: RevisionSummary[];
@@ -10,6 +11,8 @@ export interface RevisionHistoryProps {
   approving: boolean;
   approvalHint: string | null;
   diffText: string | null;
+  reviewer: string;
+  onReviewerChange: (value: string) => void;
   onSelect: (revisionId: string) => void;
   onApprove: () => void;
 }
@@ -21,6 +24,8 @@ export function RevisionHistory({
   approving,
   approvalHint,
   diffText,
+  reviewer,
+  onReviewerChange,
   onSelect,
   onApprove,
 }: RevisionHistoryProps) {
@@ -62,6 +67,18 @@ export function RevisionHistory({
           ))}
         </ul>
       )}
+
+      <label className="block space-y-1">
+        <span className="text-[10px] text-muted-foreground">
+          Reviewer (optional)
+        </span>
+        <Input
+          aria-label="Reviewer name"
+          value={reviewer}
+          placeholder="Your name"
+          onChange={(event) => onReviewerChange(event.target.value)}
+        />
+      </label>
 
       <Button
         size="sm"

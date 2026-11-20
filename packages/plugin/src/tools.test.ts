@@ -126,6 +126,39 @@ afterEach(async () => {
   await rm(rootDir, { recursive: true, force: true });
 });
 
+describe("wireframe_workspace", () => {
+  it("returns the hosted URL and artifact entry point", async () => {
+    await seedAttachedArtifact();
+    const workspace = createWireframeTools(store, {
+      workspaceUrl: () => "http://127.0.0.1:4319",
+    }).find((tool) => tool.name === "workspace")!;
+
+    const result = await workspace.execute({});
+
+    expect(result.metadata).toEqual({
+      ok: true,
+      url: "http://127.0.0.1:4319",
+      artifacts: ["settings-api-keys"],
+    });
+    expect(result.content).toContain(
+      "http://127.0.0.1:4319/?artifact=settings-api-keys",
+    );
+  });
+
+  it("explains when the server is not running", async () => {
+    const workspace = createWireframeTools(store).find(
+      (tool) => tool.name === "workspace",
+    )!;
+
+    const result = await workspace.execute({});
+    expect(result.metadata).toEqual({
+      ok: false,
+      reason: "workspace-unavailable",
+    });
+    expect(result.content).toContain("bun run build");
+  });
+});
+
 describe("wireframe_status", () => {
   it("lists artifacts with revision, board, annotation and approval state", async () => {
     await seedAttachedArtifact();
