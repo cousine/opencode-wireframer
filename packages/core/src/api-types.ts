@@ -27,6 +27,8 @@ export interface RevisionSummary {
   basedOn?: string;
   current: boolean;
   approved: boolean;
+  /** This is the revision the running app currently implements. */
+  currentUi: boolean;
   open: number;
   resolved: number;
   kind: "baseline" | "proposal";
@@ -56,6 +58,7 @@ export interface ArtifactState {
   revisionCount: number;
   boardStatus: "pending" | "attached";
   approvedRevisionId: string | null;
+  currentUiRevision: string | null;
   updatedAt: string;
 }
 

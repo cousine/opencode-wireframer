@@ -11,6 +11,7 @@ const revisions: RevisionSummary[] = [
     boardStatus: "attached",
     current: false,
     approved: true,
+    currentUi: true,
     open: 0,
     resolved: 2,
     kind: "proposal",
@@ -23,6 +24,7 @@ const revisions: RevisionSummary[] = [
     basedOn: "rev-001",
     current: true,
     approved: false,
+    currentUi: false,
     open: 1,
     resolved: 0,
     kind: "proposal",
@@ -54,6 +56,9 @@ describe("RevisionHistory", () => {
     renderHistory();
 
     expect(screen.getByRole("button", { name: /^rev-001/ })).toHaveTextContent(
+      "current-ui",
+    );
+    expect(screen.getByRole("button", { name: /^rev-001/ })).toHaveTextContent(
       "approved",
     );
     expect(screen.getByRole("button", { name: /^rev-002/ })).toHaveTextContent(
@@ -70,6 +75,15 @@ describe("RevisionHistory", () => {
     );
     expect(screen.getByTestId("revision-diff")).toHaveTextContent(
       "~ create-key",
+    );
+  });
+
+  it("keeps the history card at a fixed height", () => {
+    renderHistory();
+
+    expect(screen.getByTestId("revision-history-card")).toHaveClass(
+      "h-[22rem]",
+      "overflow-hidden",
     );
   });
 

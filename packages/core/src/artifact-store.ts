@@ -569,6 +569,92 @@ export class ArtifactStore {
   }
 
   /**
+   * Records which revision the running app implements. The agent calls this
+   * after applying an approved revision, so the workspace can distinguish the
+   * newest proposal (`current`) from what users actually see (`current-ui`).
+   */
+  async markCurrentUi(
+    artifactId: string,
+    revisionId: string,
+    markedBy?: string,
+  ): Promise<ArtifactManifest> {
+    return this.withLock(artifactId, async () => {
+      const manifest = await this.readManifest(artifactId);
+      const entry = manifest.revisions.find((item) => item.id === revisionId);
+      if (!entry) {
+        throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+      }
+      if (entry.discarded) {
+        throw new Error(
+          `Revision "${revisionId}" was discarded and cannot be the current UI`,
+        );
+      }
+      if (
+        !manifest.approvals.some(
+          (approval) => approval.revisionId === revisionId,
+        )
+      ) {
+        throw new Error(
+          `Revision "${revisionId}" is not approved and cannot be marked as the current UI`,
+        );
+      }
+
+      const markedAt = this.now().toISOString();
+      const updated: ArtifactManifest = {
+        ...manifest,
+        updatedAt: markedAt,
+        currentUi: {
+          revisionId,
+          markedAt,
+          ...(markedBy ? { markedBy } : {}),
+        },
+      };
+      await writeFileAtomic(
+        join(this.artifactDir(artifactId), "manifest.json"),
+        `${JSON.stringify(updated, null, 2)}\n`,
+      );
+      return updated;
+    });
+  }
+
+  /**
+   * Re-binds a revision to a live session after its original session was
+   * closed. Only the revision entry changes; board and annotations are kept.
+   */
+  async rebindRevisionSession(
+    artifactId: string,
+    revisionId: string,
+    createdBySession: string,
+  ): Promise<ArtifactManifest> {
+    return this.withLock(artifactId, async () => {
+      const manifest = await this.readManifest(artifactId);
+      const index = manifest.revisions.findIndex(
+        (entry) => entry.id === revisionId,
+      );
+      const existing = manifest.revisions[index];
+      if (!existing) {
+        throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+      }
+      if (existing.createdBySession === createdBySession) {
+        return manifest;
+      }
+
+      const updated: ArtifactManifest = {
+        ...manifest,
+        updatedAt: this.now().toISOString(),
+        revisions: manifest.revisions.map((entry, entryIndex) =>
+          entryIndex === index ? { ...entry, createdBySession } : entry,
+        ),
+      };
+      await writeFileAtomic(
+        join(this.artifactDir(artifactId), "manifest.json"),
+        `${JSON.stringify(updated, null, 2)}\n`,
+      );
+      return updated;
+    });
+  }
+
+  /**
    * Records that the reviewer handed the current revision's annotations back
    * to the agent. Delivery is optional (a workspace may run without a live
    * session); the submission stays in the manifest either way.

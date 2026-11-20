@@ -30,6 +30,11 @@ export interface WorkspaceServerOptions {
     sessionID: string | null,
     request: { artifactId: string; revisionId: string },
   ) => Promise<boolean>;
+  onSessionReconnect?: (request: {
+    artifactId: string;
+    revisionId: string;
+    sessionID: string | null;
+  }) => Promise<AgentState | null>;
 }
 
 export interface WorkspaceServer {
@@ -130,6 +135,9 @@ export async function startWorkspaceServer(
       : {}),
     ...(options.onBuildRevision
       ? { onBuildRevision: options.onBuildRevision }
+      : {}),
+    ...(options.onSessionReconnect
+      ? { onSessionReconnect: options.onSessionReconnect }
       : {}),
   });
 

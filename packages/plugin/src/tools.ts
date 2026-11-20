@@ -223,7 +223,7 @@ export function createWireframeTools(
     {
       name: "status",
       description:
-        "List wireframe artifacts with their current revision, board state, annotation counts and approval state.",
+        "List wireframe artifacts with their current revision, board state, annotation counts, approval state and the revision the running UI implements.",
       input: EMPTY_INPUT as unknown as Record<string, unknown>,
       options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
       async execute() {
@@ -248,6 +248,7 @@ export function createWireframeTools(
             artifactId,
             title: manifest.title,
             revisionId: manifest.currentRevision,
+            currentUiRevision: manifest.currentUi?.revisionId ?? null,
             revisions: manifest.revisions.length,
             boardStatus: revision.boardStatus,
             kind: revision.revisionKind,
@@ -260,7 +261,7 @@ export function createWireframeTools(
 
         const lines = artifacts.map(
           (artifact) =>
-            `- ${artifact.artifactId} · ${artifact.revisionId} · board ${artifact.boardStatus} · ${artifact.open} open / ${artifact.resolved} resolved annotation${artifact.resolved === 1 ? "" : "s"} · ${artifact.approved ? "approved" : "not approved"} · "${artifact.title}"`,
+            `- ${artifact.artifactId} · ${artifact.revisionId} · board ${artifact.boardStatus} · current-ui ${artifact.currentUiRevision ?? "none"} · ${artifact.open} open / ${artifact.resolved} resolved annotation${artifact.resolved === 1 ? "" : "s"} · ${artifact.approved ? "approved" : "not approved"} · "${artifact.title}"`,
         );
 
         return {
@@ -907,6 +908,8 @@ export function createWireframeTools(
             baselineSection,
             "",
             "Implement this approved revision. Read the semantic document for the full structure and do not apply unreviewed visual changes.",
+            "",
+            `After the change is implemented and verified, call wireframe_complete with artifactId "${artifactId}" and revisionId "${revisionId}" so the board marks which revision the running app implements.`,
           ].join("\n"),
           metadata: {
             ok: true,
@@ -919,6 +922,102 @@ export function createWireframeTools(
             basedOn: revision.entry.basedOn,
             documentFile: `${directory}/${revision.entry.semanticFile}`,
             boardFile: `${directory}/${revision.entry.boardFile!}`,
+          },
+        };
+      },
+    },
+    {
+      name: "complete",
+      description:
+        "Mark an approved revision as the current UI after implementing it. Records which revision the running app matches so revisions do not drift from build status.",
+      input: {
+        type: "object",
+        properties: {
+          artifactId: {
+            type: "string",
+            description: "Artifact whose revision was implemented.",
+          },
+          revisionId: {
+            type: "string",
+            description:
+              "Optional revision id. Defaults to the current revision.",
+          },
+          markedBy: {
+            type: "string",
+            description: "Optional agent or user name recorded with the mark.",
+          },
+        },
+        required: ["artifactId"],
+        additionalProperties: false,
+      },
+      options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
+      async execute(input) {
+        const artifactId = stringInput(input, "artifactId");
+        if (!artifactId) {
+          return {
+            content: "artifactId is required.",
+            metadata: { ok: false, reason: "missing-artifact-id" },
+          };
+        }
+
+        const manifest = await store.readManifest(artifactId);
+        const revisionId =
+          stringInput(input, "revisionId") ?? manifest.currentRevision;
+        const entry = manifest.revisions.find((item) => item.id === revisionId);
+        if (!entry) {
+          return {
+            content: `Unknown revision "${revisionId}" for "${artifactId}".`,
+            metadata: { ok: false, reason: "unknown-revision" },
+          };
+        }
+        if (entry.discarded) {
+          return {
+            content: `${revisionId} is discarded and cannot be marked as the current UI.`,
+            metadata: {
+              ok: false,
+              reason: "discarded",
+              artifactId,
+              revisionId,
+            },
+          };
+        }
+        if (
+          !manifest.approvals.some(
+            (approval) => approval.revisionId === revisionId,
+          )
+        ) {
+          return {
+            content: `${revisionId} is not approved. Approve and implement it before marking it as the current UI.`,
+            metadata: {
+              ok: false,
+              reason: "not-approved",
+              artifactId,
+              revisionId,
+            },
+          };
+        }
+
+        const markedBy = stringInput(input, "markedBy");
+        const updated = await store.markCurrentUi(
+          artifactId,
+          revisionId,
+          markedBy,
+        );
+        const record = updated.currentUi!;
+
+        return {
+          content: [
+            `Marked ${artifactId} ${revisionId} as the current UI.`,
+            `The running app now implements this revision (marked at ${record.markedAt}).`,
+            "A newer revision stays `current` until it is implemented and marked in turn.",
+          ].join("\n"),
+          metadata: {
+            ok: true,
+            artifactId,
+            revisionId,
+            currentUiRevision: record.revisionId,
+            markedAt: record.markedAt,
+            ...(record.markedBy ? { markedBy: record.markedBy } : {}),
           },
         };
       },

@@ -26,6 +26,9 @@ or empty screens. Skip them for pure backend, data or logic changes.
 5. **Implement only after approval**: call `wireframe_implement`; it returns the
    approved document path and, for a baseline-based proposal, the change set to
    implement. Do not apply unreviewed visual changes.
+6. **Mark the built revision**: after the change is implemented and verified,
+   call `wireframe_complete` with the artifact and revision. This records the
+   revision as `current-ui`, so the board does not drift from the running app.
 
 ## Capture rules
 
@@ -45,7 +48,7 @@ or empty screens. Skip them for pure backend, data or logic changes.
 | paragraph / helper text | `text` (`muted` for secondary) |
 | `Button` | `button` (`variant`) |
 | `Input` / search field | `input` |
-| `Select` / dropdown | `select` |
+| `Select` / dropdown | `select` (`searchable: true` when it filters options) |
 | `Checkbox` | `checkbox` |
 | `Table` / data grid | `table` (`columns`, `rows`) |
 | `Card` / panel | `card` (`title`, children) |
@@ -53,6 +56,7 @@ or empty screens. Skip them for pure backend, data or logic changes.
 | avatar | `avatar` |
 | separator | `divider` |
 | icon-only control | `icon` |
+| hover help | `tooltip` |
 | image / illustration | `image` |
 | dialog / tabs / unmodelled group | `container` with a `label` describing it |
 | layout (`flex`, grid, stack) | `column` / `row` with `gap`, `padding`, `align` |
@@ -88,6 +92,16 @@ and `responsive.hideBelow` for elements hidden on mobile.
 
 Ids must be unique across the document and stable between revisions. Use the
 reference fixture (`packages/shared/src/fixtures.ts`) as a complete example.
+
+## Build status
+
+- `current` is the newest revision. `current-ui` is the revision the running app
+  actually implements; they can differ while a new proposal waits to be built.
+- Call `wireframe_complete` only after the approved revision has been applied
+  and verified. Never mark a revision just because it was approved or because
+  the build was requested.
+- If the UI changes outside the wireframe loop, capture the new screen as a new
+  baseline before proposing further changes.
 
 ## Approval rules
 

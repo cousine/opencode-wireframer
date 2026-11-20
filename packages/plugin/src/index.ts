@@ -214,11 +214,17 @@ interface WorkspaceHooks {
     sessionID: string | null,
     request: { artifactId: string; revisionId: string },
   ) => Promise<boolean>;
+  onSessionReconnect?: (request: {
+    artifactId: string;
+    revisionId: string;
+    sessionID: string | null;
+  }) => Promise<AgentState | null>;
 }
 
 const BUILD_INSTRUCTIONS = [
   "The reviewer approved this revision. Switch to implementation.",
   "Call wireframe_implement with the artifact and revision, read the semantic document, and apply the approved change set.",
+  "After the change is implemented and verified, call wireframe_complete so the board marks this revision as the current UI.",
   "Do not apply unreviewed visual changes; if the approved document is ambiguous, ask before changing the UI.",
 ].join("\n");
 
@@ -284,44 +290,57 @@ function agentHooks(
   | "onAgentSwitch"
   | "onModelSwitch"
   | "onBuildRevision"
+  | "onSessionReconnect"
 > {
   const resolve = (sessionID: string | null) => sessionID ?? lastSession();
 
+  const readState = async (id: string | null): Promise<AgentState | null> => {
+    if (!id) {
+      return null;
+    }
+    try {
+      const info = await ctx.session.get({ sessionID: id });
+      const busy = info.time?.busy;
+      const idle = info.time?.idle;
+      const busyAt = timeValue(busy);
+      const idleAt = timeValue(idle);
+      const working = busyAt !== null && (idleAt === null || busyAt > idleAt);
+      return {
+        connected: true,
+        sessionId: id,
+        agent: info.agent ? String(info.agent) : null,
+        model: info.model
+          ? `${String(info.model.providerID)}/${String(info.model.id)}`
+          : null,
+        status: working ? "working" : "ready",
+        ...(busyAt !== null
+          ? { busySince: new Date(busyAt).toISOString() }
+          : {}),
+      };
+    } catch {
+      return {
+        connected: false,
+        sessionId: id,
+        agent: null,
+        model: null,
+        status: "unknown",
+      };
+    }
+  };
+
   return {
-    onSessionState: async (sessionID) => {
-      const id = resolve(sessionID);
-      if (!id) {
-        return null;
+    onSessionState: async (sessionID) => readState(resolve(sessionID)),
+    onSessionReconnect: async ({ artifactId, revisionId, sessionID }) => {
+      const active = lastSession() ?? sessionID;
+      const state = await readState(active);
+      if (state?.connected && active && active !== sessionID) {
+        try {
+          await store.rebindRevisionSession(artifactId, revisionId, active);
+        } catch {
+          // The state is still useful even if the binding cannot be updated.
+        }
       }
-      try {
-        const info = await ctx.session.get({ sessionID: id });
-        const busy = info.time?.busy;
-        const idle = info.time?.idle;
-        const busyAt = timeValue(busy);
-        const idleAt = timeValue(idle);
-        const working =
-          busyAt !== null && (idleAt === null || busyAt > idleAt);
-        return {
-          connected: true,
-          sessionId: id,
-          agent: info.agent ? String(info.agent) : null,
-          model: info.model
-            ? `${String(info.model.providerID)}/${String(info.model.id)}`
-            : null,
-          status: working ? "working" : "ready",
-          ...(busyAt !== null
-            ? { busySince: new Date(busyAt).toISOString() }
-            : {}),
-        };
-      } catch {
-        return {
-          connected: false,
-          sessionId: id,
-          agent: null,
-          model: null,
-          status: "unknown",
-        };
-      }
+      return state;
     },
     onSessionInterrupt: async (sessionID) => {
       const id = resolve(sessionID);
@@ -466,6 +485,9 @@ async function startWorkspace(
         : {}),
       ...(hooks.onBuildRevision
         ? { onBuildRevision: hooks.onBuildRevision }
+        : {}),
+      ...(hooks.onSessionReconnect
+        ? { onSessionReconnect: hooks.onSessionReconnect }
         : {}),
     });
     console.log(`[wireframer] workspace available at ${server.url}`);

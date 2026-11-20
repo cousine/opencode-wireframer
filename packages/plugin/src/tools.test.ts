@@ -198,7 +198,7 @@ describe("wireframe_status", () => {
 
     expect(result.content).toContain("## Wireframe artifacts");
     expect(result.content).toContain(
-      "- settings-api-keys · rev-001 · board attached · 1 open / 1 resolved annotation · not approved",
+      "- settings-api-keys · rev-001 · board attached · current-ui none · 1 open / 1 resolved annotation · not approved",
     );
     expect(result.metadata).toMatchObject({
       artifacts: [
@@ -615,6 +615,7 @@ describe("wireframe_implement", () => {
       `${store.artifactDir(document.id)}/revisions/rev-001/document.json`,
     );
     expect(result.content).toContain("Implement this approved revision.");
+    expect(result.content).toContain("wireframe_complete");
   });
 
   it("includes the change set relative to a captured baseline", async () => {
@@ -662,6 +663,42 @@ describe("wireframe_implement", () => {
     expect(missing.metadata).toEqual({
       ok: false,
       reason: "missing-artifact-id",
+    });
+  });
+});
+
+describe("wireframe_complete", () => {
+  it("marks an approved revision as the current UI", async () => {
+    const document = await seedAttachedArtifact();
+
+    const unapproved = await tool("complete").execute({
+      artifactId: document.id,
+    });
+    expect(unapproved.metadata).toMatchObject({
+      ok: false,
+      reason: "not-approved",
+    });
+
+    await store.approveRevision(document.id, "rev-001", "reviewer");
+    const result = await tool("complete").execute({
+      artifactId: document.id,
+      revisionId: "rev-001",
+      markedBy: "build-agent",
+    });
+
+    expect(result.metadata).toMatchObject({
+      ok: true,
+      artifactId: document.id,
+      revisionId: "rev-001",
+      currentUiRevision: "rev-001",
+      markedBy: "build-agent",
+    });
+    expect(result.content).toContain("current UI");
+
+    const manifest = await store.readManifest(document.id);
+    expect(manifest.currentUi).toMatchObject({
+      revisionId: "rev-001",
+      markedBy: "build-agent",
     });
   });
 });

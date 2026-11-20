@@ -44,6 +44,7 @@ import {
   loadArtifactState,
   loadRevision,
   loadRevisionDiff,
+  reconnectAgentSession,
   saveArtifactAnnotations,
   saveArtifactBoard,
   submitReviewForRevision,
@@ -140,6 +141,7 @@ export function useWorkspaceBoard() {
   const [agentState, setAgentState] = useState<AgentState | null>(null);
   const [agentCatalog, setAgentCatalog] = useState<AgentCatalog | null>(null);
   const [interruptingAgent, setInterruptingAgent] = useState(false);
+  const [reconnectingAgent, setReconnectingAgent] = useState(false);
   const [switchingAgent, setSwitchingAgent] = useState(false);
   const [building, setBuilding] = useState(false);
   const [reviewer, setReviewerState] = useState(() => {
@@ -348,7 +350,7 @@ export function useWorkspaceBoard() {
     setAnnotationDocument(payload.annotations);
     setDiffText(null);
     setDiffFromKind(null);
-    lastStateRef.current = `${payload.manifest.currentRevision}:${payload.manifest.revisions.length}`;
+    lastStateRef.current = `${payload.manifest.currentRevision}:${payload.manifest.revisions.length}:${payload.manifest.currentUi?.revisionId ?? ""}`;
 
     if (payload.board) {
       const restored = restoreBoard(payload.board);
@@ -397,7 +399,7 @@ export function useWorkspaceBoard() {
       }
 
       const state = await loadArtifactState(current.manifest.artifactId);
-      const stateKey = `${state.currentRevision}:${state.revisionCount}`;
+      const stateKey = `${state.currentRevision}:${state.revisionCount}:${state.currentUiRevision ?? ""}`;
       if (stateKey === lastStateRef.current) {
         return;
       }
@@ -927,6 +929,49 @@ export function useWorkspaceBoard() {
     })();
   }, []);
 
+  const reconnectAgent = useCallback(() => {
+    const current = latestRef.current.remote;
+    if (!current) {
+      return;
+    }
+    const artifactId = current.manifest.artifactId;
+    const revisionId = current.revision.id;
+    setReconnectingAgent(true);
+
+    void (async () => {
+      try {
+        const state = await reconnectAgentSession(artifactId, revisionId);
+        setAgentState(state);
+        setStatus({
+          kind: state.connected ? "success" : "error",
+          message: state.connected
+            ? `Reconnected to session ${state.sessionId ?? "unknown"}.`
+            : "No live session was found to reconnect. Start a session and use a wireframe tool first.",
+        });
+        if (state.connected && state.sessionId) {
+          setRemote((current) =>
+            current
+              ? {
+                  ...current,
+                  revision: {
+                    ...current.revision,
+                    createdBySession: state.sessionId!,
+                  },
+                }
+              : current,
+          );
+        }
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Reconnect failed: ${errorMessage(error)}`,
+        });
+      } finally {
+        setReconnectingAgent(false);
+      }
+    })();
+  }, []);
+
   const switchWorkspaceAgent = useCallback((agent: string) => {
     const current = latestRef.current.remote;
     if (!current) {
@@ -1382,6 +1427,8 @@ export function useWorkspaceBoard() {
     selectArtifact,
     agentCatalog,
     switchingAgent,
+    reconnectingAgent,
+    reconnectAgent,
     switchWorkspaceAgent,
     switchWorkspaceModel,
     discarding,

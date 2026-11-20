@@ -80,7 +80,6 @@ export function App() {
           revisionId={workspace.revisionId}
           source={workspace.source}
           isCurrentRevision={workspace.isCurrentRevision}
-          boardStatus={workspace.boardStatus}
           mode={workspace.mode}
           annotations={workspace.annotations}
           annotationCounts={workspace.annotationCounts}
@@ -115,9 +114,11 @@ export function App() {
           agentState={workspace.agentState}
           agentCatalog={workspace.agentCatalog}
           switchingAgent={workspace.switchingAgent}
+          reconnectingAgent={workspace.reconnectingAgent}
           interruptingAgent={workspace.interruptingAgent}
           onSwitchAgent={workspace.switchWorkspaceAgent}
           onSwitchModel={workspace.switchWorkspaceModel}
+          onReconnectAgent={workspace.reconnectAgent}
           onInterruptAgent={workspace.interruptAgent}
           reviewer={workspace.reviewer}
           onReviewerChange={workspace.setReviewer}

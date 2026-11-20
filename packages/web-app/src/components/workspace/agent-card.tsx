@@ -1,4 +1,10 @@
-import { Bot, CheckCircle2, Loader2, Square } from "lucide-react";
+import {
+  Bot,
+  CheckCircle2,
+  Loader2,
+  RefreshCw,
+  Square,
+} from "lucide-react";
 import type { AgentCatalog, AgentState } from "@wireframer/core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,8 +15,10 @@ export interface AgentCardProps {
   state: AgentState | null;
   catalog: AgentCatalog | null;
   switching: boolean;
+  reconnecting: boolean;
   onSwitchAgent: (agent: string) => void;
   onSwitchModel: (model: string) => void;
+  onReconnect: () => void;
   interrupting: boolean;
   onInterrupt: () => void;
   canSubmitReview: boolean;
@@ -36,8 +44,10 @@ export function AgentCard({
   state,
   catalog,
   switching,
+  reconnecting,
   onSwitchAgent,
   onSwitchModel,
+  onReconnect,
   interrupting,
   onInterrupt,
   canSubmitReview,
@@ -79,6 +89,23 @@ export function AgentCard({
           )}
         </span>
       </div>
+
+      {!connected ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="w-full"
+          onClick={onReconnect}
+          disabled={reconnecting}
+        >
+          {reconnecting ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            <RefreshCw />
+          )}
+          {reconnecting ? "Reconnecting…" : "Reconnect session"}
+        </Button>
+      ) : null}
 
       <SelectField
         label="Agent"

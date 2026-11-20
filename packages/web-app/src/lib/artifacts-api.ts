@@ -148,6 +148,16 @@ export async function buildApprovedRevision(
   return result.delivered;
 }
 
+export async function reconnectAgentSession(
+  artifactId: string,
+  revisionId: string,
+): Promise<AgentState> {
+  return request<AgentState>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/agent/reconnect`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+}
+
 export async function interruptAgentSession(
   artifactId: string,
   revisionId: string,

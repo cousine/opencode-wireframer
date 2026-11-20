@@ -76,6 +76,7 @@ export class ArtifactService {
       revisionCount: manifest.revisions.length,
       boardStatus: boardStatusOf(entry),
       approvedRevisionId: approved ? manifest.currentRevision : null,
+      currentUiRevision: manifest.currentUi?.revisionId ?? null,
       updatedAt: manifest.updatedAt,
     };
   }
@@ -113,6 +114,7 @@ export class ArtifactService {
         approved: manifest.approvals.some(
           (approval) => approval.revisionId === entry.id,
         ),
+        currentUi: manifest.currentUi?.revisionId === entry.id,
         open: revision.annotations.annotations.length - resolved,
         resolved,
         kind: revisionKindOf(entry),

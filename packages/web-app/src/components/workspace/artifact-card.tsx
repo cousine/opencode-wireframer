@@ -12,7 +12,6 @@ export interface ArtifactCardProps {
   revisionId: string;
   source: "fixture" | "artifact";
   isCurrentRevision: boolean;
-  boardStatus: "pending" | "attached" | "local";
   mode: "edit" | "review";
   canApprove: boolean;
   approving: boolean;
@@ -28,12 +27,6 @@ export interface ArtifactCardProps {
   onBuild: () => void;
 }
 
-const BOARD_LABEL: Record<ArtifactCardProps["boardStatus"], string> = {
-  pending: "board pending",
-  attached: "board attached",
-  local: "local only",
-};
-
 export function ArtifactCard({
   artifactId,
   artifacts,
@@ -41,7 +34,6 @@ export function ArtifactCard({
   revisionId,
   source,
   isCurrentRevision,
-  boardStatus,
   mode,
   canApprove,
   approving,
@@ -91,9 +83,6 @@ export function ArtifactCard({
           data-testid="artifact-current-state"
         >
           {stateLabel}
-        </Badge>
-        <Badge variant={boardStatus === "attached" ? "default" : "outline"}>
-          {BOARD_LABEL[boardStatus]}
         </Badge>
         <Button
           size="sm"

@@ -37,7 +37,6 @@ function renderCard(overrides: Partial<ArtifactCardProps> = {}) {
     revisionId: "rev-001",
     source: "artifact",
     isCurrentRevision: true,
-    boardStatus: "attached",
     mode: "edit",
     canApprove: true,
     approving: false,
@@ -61,13 +60,18 @@ describe("ArtifactCard", () => {
   it("selects another artifact", async () => {
     const props = renderCard();
 
-    expect(screen.getByLabelText("Artifact")).toHaveValue(
-      "settings-api-keys",
+    expect(
+      screen.getByRole("button", { name: "Artifact dropdown" }),
+    ).toHaveTextContent("settings-api-keys");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Artifact dropdown" }),
     );
-    await userEvent.selectOptions(
-      screen.getByLabelText("Artifact"),
-      "plugin-workspace",
+    await userEvent.type(screen.getByRole("textbox", { name: "Search Artifact" }), "plugin");
+    await userEvent.click(
+      screen.getByRole("option", { name: "plugin-workspace" }),
     );
+
     expect(props.onSelectArtifact).toHaveBeenCalledWith("plugin-workspace");
   });
 
@@ -80,7 +84,6 @@ describe("ArtifactCard", () => {
         revisionId="rev-001"
         source="artifact"
         isCurrentRevision={false}
-        boardStatus="attached"
         mode="edit"
         canApprove={false}
         approving={false}
@@ -118,14 +121,14 @@ describe("ArtifactCard", () => {
     expect(props.onToggleMode).toHaveBeenCalledOnce();
   });
 
-  it("shows review mode and the board state", () => {
+  it("shows review mode", () => {
     renderCard({ mode: "review" });
 
     expect(screen.getByRole("button", { name: "Review mode" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(screen.getByText("board attached")).toBeInTheDocument();
+    expect(screen.queryByText("board attached")).not.toBeInTheDocument();
   });
 
   it("approves and accepts a reviewer name", async () => {

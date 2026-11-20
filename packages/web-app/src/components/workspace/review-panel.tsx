@@ -34,7 +34,6 @@ export interface ReviewPanelProps {
   revisionId: string;
   source: "fixture" | "artifact";
   isCurrentRevision: boolean;
-  boardStatus: "pending" | "attached" | "local";
   mode: "edit" | "review";
   annotations: Annotation[];
   annotationCounts: { total: number; open: number; resolved: number };
@@ -65,9 +64,11 @@ export interface ReviewPanelProps {
   agentState: AgentState | null;
   agentCatalog: AgentCatalog | null;
   switchingAgent: boolean;
+  reconnectingAgent: boolean;
   interruptingAgent: boolean;
   onSwitchAgent: (agent: string) => void;
   onSwitchModel: (model: string) => void;
+  onReconnectAgent: () => void;
   onInterruptAgent: () => void;
   reviewer: string;
   onReviewerChange: (value: string) => void;
@@ -93,7 +94,6 @@ export function ReviewPanel({
   revisionId,
   source,
   isCurrentRevision,
-  boardStatus,
   mode,
   annotations,
   annotationCounts,
@@ -124,9 +124,11 @@ export function ReviewPanel({
   agentState,
   agentCatalog,
   switchingAgent,
+  reconnectingAgent,
   interruptingAgent,
   onSwitchAgent,
   onSwitchModel,
+  onReconnectAgent,
   onInterruptAgent,
   reviewer,
   onReviewerChange,
@@ -163,7 +165,6 @@ export function ReviewPanel({
         revisionId={revisionId}
         source={source}
         isCurrentRevision={isCurrentRevision}
-        boardStatus={boardStatus}
         mode={mode}
         canApprove={canApprove}
         approving={approving}
@@ -192,8 +193,10 @@ export function ReviewPanel({
         state={agentState}
         catalog={agentCatalog}
         switching={switchingAgent}
+        reconnecting={reconnectingAgent}
         onSwitchAgent={onSwitchAgent}
         onSwitchModel={onSwitchModel}
+        onReconnect={onReconnectAgent}
         interrupting={interruptingAgent}
         onInterrupt={onInterruptAgent}
         canSubmitReview={canSubmitReview}

@@ -455,6 +455,55 @@ describe("artifact store", () => {
     );
   });
 
+  it("marks an approved revision as the current UI and re-binds sessions", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createDocumentArtifact({
+      document,
+      createdBySession: "ses_old",
+    });
+    await store.attachBoard("settings-api-keys", "rev-001", {
+      board: boardPayload("settings-api-keys", "rev-001"),
+      mapping: mappingPayload("settings-api-keys", "rev-001"),
+    });
+
+    await expect(
+      store.markCurrentUi("settings-api-keys", "rev-001"),
+    ).rejects.toThrow(/not approved/);
+
+    await store.approveCurrentRevision("settings-api-keys", "reviewer");
+
+    const marked = await store.markCurrentUi(
+      "settings-api-keys",
+      "rev-001",
+      "build-agent",
+    );
+    expect(marked.currentUi).toMatchObject({
+      revisionId: "rev-001",
+      markedBy: "build-agent",
+    });
+
+    // A later revision keeps the built mark on the revision that shipped.
+    await store.addDocumentRevision("settings-api-keys", { document });
+    const reloaded = await store.readManifest("settings-api-keys");
+    expect(reloaded.currentRevision).toBe("rev-002");
+    expect(reloaded.currentUi?.revisionId).toBe("rev-001");
+
+    const rebound = await store.rebindRevisionSession(
+      "settings-api-keys",
+      "rev-001",
+      "ses_new",
+    );
+    expect(rebound.revisions[0]?.createdBySession).toBe("ses_new");
+    expect((await store.readRevision("settings-api-keys", "rev-001")).entry.createdBySession).toBe(
+      "ses_new",
+    );
+
+    await expect(
+      store.markCurrentUi("settings-api-keys", "rev-999"),
+    ).rejects.toThrow(/Unknown revision/);
+  });
+
   it("rejects boards attached to the wrong artifact or revision", async () => {
     const store = makeStore();
     const document = createSettingsApiKeysDocument();

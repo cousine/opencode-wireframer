@@ -51,6 +51,17 @@ export interface ReviewSubmission {
   deliveredAt?: string;
 }
 
+/**
+ * The revision the running app currently implements. It is marked by the
+ * agent after it finishes applying an approved revision, so `current` (the
+ * newest proposal) and `current-ui` (what users actually see) can differ.
+ */
+export interface CurrentUiRecord {
+  revisionId: string;
+  markedAt: string;
+  markedBy?: string;
+}
+
 export interface ArtifactManifest {
   schemaVersion: 1;
   artifactId: string;
@@ -61,6 +72,8 @@ export interface ArtifactManifest {
   revisions: RevisionEntry[];
   approvals: ApprovalRecord[];
   reviewSubmissions?: ReviewSubmission[];
+  /** Revision that has actually been implemented into the app. */
+  currentUi?: CurrentUiRecord;
 }
 
 export const RevisionEntrySchema: z.ZodType<RevisionEntry> = z.object({
@@ -91,6 +104,12 @@ export const ReviewSubmissionSchema: z.ZodType<ReviewSubmission> = z.object({
   deliveredAt: z.string().optional(),
 });
 
+export const CurrentUiRecordSchema: z.ZodType<CurrentUiRecord> = z.object({
+  revisionId: z.string().regex(REVISION_ID_PATTERN),
+  markedAt: z.string(),
+  markedBy: z.string().optional(),
+});
+
 export const ArtifactManifestSchema: z.ZodType<ArtifactManifest> = z.object({
   schemaVersion: z.literal(1),
   artifactId: z.string().min(1).max(120),
@@ -101,6 +120,7 @@ export const ArtifactManifestSchema: z.ZodType<ArtifactManifest> = z.object({
   revisions: z.array(RevisionEntrySchema).min(1),
   approvals: z.array(ApprovalRecordSchema),
   reviewSubmissions: z.array(ReviewSubmissionSchema).optional(),
+  currentUi: CurrentUiRecordSchema.optional(),
 });
 
 export function parseArtifactManifest(input: unknown): ArtifactManifest {

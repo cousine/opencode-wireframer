@@ -46,6 +46,12 @@ export interface ArtifactHttpHandlerOptions {
     sessionID: string | null,
     request: { artifactId: string; revisionId: string },
   ) => Promise<boolean>;
+  /** Re-attaches a disconnected revision to a live session. */
+  onSessionReconnect?: (request: {
+    artifactId: string;
+    revisionId: string;
+    sessionID: string | null;
+  }) => Promise<AgentState | null>;
 }
 
 /**
@@ -67,6 +73,7 @@ export function createArtifactHttpHandler(
     onAgentSwitch,
     onModelSwitch,
     onBuildRevision,
+    onSessionReconnect,
   } = options;
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
 
@@ -92,6 +99,7 @@ export function createArtifactHttpHandler(
         onAgentSwitch,
         onModelSwitch,
         onBuildRevision,
+        onSessionReconnect,
       );
     } catch (error) {
       sendJson(res, 500, {
@@ -116,6 +124,7 @@ async function route(
   onAgentSwitch?: ArtifactHttpHandlerOptions["onAgentSwitch"],
   onModelSwitch?: ArtifactHttpHandlerOptions["onModelSwitch"],
   onBuildRevision?: ArtifactHttpHandlerOptions["onBuildRevision"],
+  onSessionReconnect?: ArtifactHttpHandlerOptions["onSessionReconnect"],
 ): Promise<void> {
   const [, , artifactId, revisions, revisionId, resource, action] = segments;
 
@@ -191,6 +200,29 @@ async function route(
       revisionId,
     );
     const state = (await onSessionState?.(sessionID)) ?? {
+      connected: false,
+      sessionId: sessionID,
+      agent: null,
+      model: null,
+      status: "unknown" as const,
+    };
+    sendJson(res, 200, state);
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "agent" &&
+    action === "reconnect" &&
+    req.method === "POST"
+  ) {
+    const sessionID = await service.sessionForRevision(artifactId, revisionId);
+    const state = (await onSessionReconnect?.({
+      artifactId,
+      revisionId,
+      sessionID,
+    })) ?? {
       connected: false,
       sessionId: sessionID,
       agent: null,

@@ -27,8 +27,10 @@ function renderCard(
     state,
     catalog: null,
     switching: false,
+    reconnecting: false,
     onSwitchAgent: vi.fn(),
     onSwitchModel: vi.fn(),
+    onReconnect: vi.fn(),
     interrupting: false,
     onInterrupt: vi.fn(),
     canSubmitReview: true,
@@ -45,12 +47,12 @@ describe("AgentCard", () => {
   it("shows the selected agent, model and ready state", () => {
     renderCard(ready, { catalog });
 
-    expect(screen.getByRole("combobox", { name: "Agent" })).toHaveValue(
-      "build",
-    );
-    expect(screen.getByRole("combobox", { name: "Model" })).toHaveValue(
-      "anthropic/claude-sonnet",
-    );
+    expect(
+      screen.getByRole("button", { name: "Agent dropdown" }),
+    ).toHaveTextContent("build");
+    expect(
+      screen.getByRole("button", { name: "Model dropdown" }),
+    ).toHaveTextContent("anthropic/claude-sonnet");
     expect(screen.getByText("Ready")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Interrupt" })).toBeDisabled();
   });
@@ -58,15 +60,25 @@ describe("AgentCard", () => {
   it("switches the agent and the model", async () => {
     const props = renderCard(ready, { catalog });
 
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Agent" }),
-      "plan",
+    await userEvent.click(
+      screen.getByRole("button", { name: "Agent dropdown" }),
     );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Search Agent" }),
+      "pl",
+    );
+    await userEvent.click(screen.getByRole("option", { name: "plan" }));
     expect(props.onSwitchAgent).toHaveBeenCalledWith("plan");
 
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Model" }),
-      "anthropic/claude-haiku",
+    await userEvent.click(
+      screen.getByRole("button", { name: "Model dropdown" }),
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Search Model" }),
+      "haiku",
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: "anthropic/claude-haiku" }),
     );
     expect(props.onSwitchModel).toHaveBeenCalledWith(
       "anthropic/claude-haiku",
@@ -93,16 +105,51 @@ describe("AgentCard", () => {
     renderCard(null);
 
     expect(screen.getAllByText("No live session").length).toBeGreaterThan(0);
-    expect(screen.getByRole("combobox", { name: "Agent" })).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: "Model" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Agent dropdown" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Model dropdown" }),
+    ).toBeDisabled();
     expect(screen.getByRole("button", { name: "Interrupt" })).toBeDisabled();
+  });
+
+  it("offers to reconnect a disconnected session", async () => {
+    const props = renderCard(null);
+
+    const reconnect = screen.getByRole("button", {
+      name: "Reconnect session",
+    });
+    expect(reconnect).toBeEnabled();
+    await userEvent.click(reconnect);
+    expect(props.onReconnect).toHaveBeenCalledOnce();
+  });
+
+  it("shows the reconnecting state", () => {
+    renderCard(null, { reconnecting: true });
+
+    expect(
+      screen.getByRole("button", { name: "Reconnecting…" }),
+    ).toBeDisabled();
+  });
+
+  it("hides reconnect while the session is connected", () => {
+    renderCard(ready);
+
+    expect(
+      screen.queryByRole("button", { name: "Reconnect session" }),
+    ).not.toBeInTheDocument();
   });
 
   it("disables the selectors while a switch is in flight", () => {
     renderCard(ready, { catalog, switching: true });
 
-    expect(screen.getByRole("combobox", { name: "Agent" })).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: "Model" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Agent dropdown" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Model dropdown" }),
+    ).toBeDisabled();
   });
 
   it("hosts the review submission button", async () => {

@@ -34,15 +34,10 @@ describe("AppTopBar", () => {
   it("describes each action as a tooltip", () => {
     renderTopBar();
 
-    expect(
-      screen.getByRole("button", { name: "Reload revision" }),
-    ).toHaveAttribute("title", expect.stringContaining("re-render"));
-    expect(
-      screen.getByRole("button", { name: "Save snapshot" }),
-    ).toHaveAttribute("title", expect.stringContaining("persist"));
-    expect(
-      screen.getByRole("button", { name: "Restore snapshot" }),
-    ).toHaveAttribute("title", expect.stringContaining("saved board"));
+    expect(screen.getAllByRole("tooltip")).toHaveLength(3);
+    expect(screen.getByText(/re-render the current revision/)).toBeInTheDocument();
+    expect(screen.getByText(/persist the board/)).toBeInTheDocument();
+    expect(screen.getByText(/load the saved board/)).toBeInTheDocument();
   });
 
   it("invokes the matching callback for each action", async () => {

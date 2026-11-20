@@ -125,6 +125,7 @@ describe("workspace server", () => {
       revisionCount: 1,
       boardStatus: "pending",
       approvedRevisionId: null,
+      currentUiRevision: null,
       updatedAt: expect.any(String),
     });
 
@@ -206,14 +207,18 @@ describe("workspace server", () => {
     expect(updated.manifest.approvals[0]?.approvedBy).toBe("reviewer");
     expect(updated.annotations.annotations[0]?.status).toBe("resolved");
 
+    await store.markCurrentUi("settings-api-keys", "rev-001", "build-agent");
+
     const state = (await fetch(
       `${server.url}/api/wireframes/settings-api-keys/state`,
     ).then((response) => response.json())) as {
       boardStatus: string;
       approvedRevisionId: string | null;
+      currentUiRevision: string | null;
     };
     expect(state.boardStatus).toBe("attached");
     expect(state.approvedRevisionId).toBe("rev-001");
+    expect(state.currentUiRevision).toBe("rev-001");
 
     const submitted = await fetch(
       `${server.url}/api/wireframes/settings-api-keys/revisions/rev-001/submit-review`,
@@ -272,6 +277,16 @@ describe("workspace server", () => {
         calls.push({ build: sessionID, request });
         return true;
       },
+      onSessionReconnect: async (request) => {
+        calls.push({ reconnect: request });
+        return {
+          connected: true,
+          sessionId: "ses_live",
+          agent: "build",
+          model: "provider/model",
+          status: "ready",
+        };
+      },
     });
 
     try {
@@ -306,6 +321,16 @@ describe("workspace server", () => {
       }).then((response) => response.json())) as { delivered: boolean };
       expect(build).toEqual({ ok: true, delivered: true });
 
+      const reconnected = (await fetch(`${base}/reconnect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }).then((response) => response.json())) as { connected: boolean };
+      expect(reconnected).toMatchObject({
+        connected: true,
+        sessionId: "ses_live",
+      });
+
       expect(calls).toEqual([
         { catalog: "ses_creator" },
         { switchAgent: "ses_creator", agent: "build" },
@@ -315,6 +340,13 @@ describe("workspace server", () => {
           request: {
             artifactId: "settings-api-keys",
             revisionId: "rev-001",
+          },
+        },
+        {
+          reconnect: {
+            artifactId: "settings-api-keys",
+            revisionId: "rev-001",
+            sessionID: "ses_creator",
           },
         },
       ]);

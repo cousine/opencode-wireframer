@@ -50,12 +50,12 @@ test("renders a pending revision, attaches the board and persists annotations", 
   // The workspace loads the artifact and renders it in the browser.
   await expect(page.locator(".excalidraw")).toBeVisible();
   await expect(
-    page.getByRole("combobox", { name: "Artifact" }),
-  ).toHaveValue("settings-api-keys");
+    page.getByRole("button", { name: "Artifact dropdown" }),
+  ).toContainText("settings-api-keys");
 
   // The pending board is attached by the worker, enabling approval later.
   await expect(
-    page.getByText("board attached", { exact: true }),
+    page.getByText(/Rendered and attached the board for rev-001/),
   ).toBeVisible({
     timeout: 15_000,
   });

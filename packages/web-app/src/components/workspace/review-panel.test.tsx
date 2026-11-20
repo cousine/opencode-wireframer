@@ -27,7 +27,6 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     revisionId: "rev-001",
     source: "fixture",
     isCurrentRevision: false,
-    boardStatus: "local",
     mode: "edit",
     annotations: [],
     annotationCounts: { total: 0, open: 0, resolved: 0 },
@@ -58,9 +57,11 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     agentState: null,
     agentCatalog: null,
     switchingAgent: false,
+    reconnectingAgent: false,
     interruptingAgent: false,
     onSwitchAgent: () => {},
     onSwitchModel: () => {},
+    onReconnectAgent: () => {},
     onInterruptAgent: () => {},
     reviewer: "",
     onReviewerChange: () => {},
@@ -161,7 +162,7 @@ describe("ReviewPanel", () => {
 
     expect(screen.getByText("API Key Management")).toBeInTheDocument();
     expect(
-      screen.getByRole("combobox", { name: "Artifact" }),
+      screen.getByRole("button", { name: "Artifact dropdown" }),
     ).toBeInTheDocument();
     expect(screen.queryByText("page-header")).not.toBeInTheDocument();
 
@@ -172,7 +173,7 @@ describe("ReviewPanel", () => {
       screen.getByText('{"type":"wireframer-board"}'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("combobox", { name: "Artifact" }),
+      screen.getByRole("button", { name: "Artifact dropdown" }),
     ).toBeInTheDocument();
   });
 
@@ -205,7 +206,6 @@ describe("ReviewPanel", () => {
     renderPanel({
       source: "artifact",
       isCurrentRevision: true,
-      boardStatus: "attached",
       canApprove: true,
       approvalHint: null,
       canBuild: false,
@@ -270,6 +270,7 @@ describe("ReviewPanel", () => {
           boardStatus: "attached",
           current: true,
           approved: false,
+          currentUi: false,
           open: 2,
           resolved: 0,
           kind: "proposal",

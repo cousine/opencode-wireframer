@@ -1,5 +1,6 @@
 import { History, RotateCcw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 
 export interface AppTopBarProps {
   canRestore: boolean;
@@ -30,34 +31,33 @@ export function AppTopBar({
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
-          title={HINTS.reload}
-          onClick={onReloadRevision}
-        >
-          <RotateCcw />
-          Reload revision
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          title={HINTS.save}
-          onClick={onSaveSnapshot}
-        >
-          <Save />
-          Save snapshot
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          title={HINTS.restore}
-          onClick={onRestoreSnapshot}
-          disabled={!canRestore}
-        >
-          <History />
-          Restore snapshot
-        </Button>
+        <Tooltip content={HINTS.reload}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={onReloadRevision}
+          >
+            <RotateCcw />
+            Reload revision
+          </Button>
+        </Tooltip>
+        <Tooltip content={HINTS.save}>
+          <Button size="sm" variant="outline" onClick={onSaveSnapshot}>
+            <Save />
+            Save snapshot
+          </Button>
+        </Tooltip>
+        <Tooltip content={HINTS.restore} align="end">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onRestoreSnapshot}
+            disabled={!canRestore}
+          >
+            <History />
+            Restore snapshot
+          </Button>
+        </Tooltip>
       </div>
     </header>
   );

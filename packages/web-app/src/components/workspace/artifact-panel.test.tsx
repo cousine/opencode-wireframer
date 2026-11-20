@@ -23,7 +23,6 @@ function renderPanel(overrides: Partial<ArtifactPanelProps> = {}) {
     revisionId: "rev-001",
     source: "artifact",
     isCurrentRevision: true,
-    boardStatus: "attached",
     mode: "edit",
     canApprove: true,
     approving: false,
@@ -44,6 +43,7 @@ function renderPanel(overrides: Partial<ArtifactPanelProps> = {}) {
         boardStatus: "attached",
         current: true,
         approved: false,
+        currentUi: false,
         open: 0,
         resolved: 0,
         kind: "proposal",
@@ -69,7 +69,7 @@ describe("ArtifactPanel", () => {
     renderPanel();
 
     expect(
-      screen.getByRole("combobox", { name: "Artifact" }),
+      screen.getByRole("button", { name: "Artifact dropdown" }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("revision-diff")).not.toBeInTheDocument();
 

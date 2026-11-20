@@ -37,17 +37,22 @@ implementation plan.
 - Icon-led UI: section headings, revision badges, actions and the live
   indicator use lucide icons consistently.
 - Two-level sidebar: an artifact panel with Artifact/Revisions tabs (selector,
-  current/historical badge, mode toggle, approval, Build, history and diff),
-  an agent card, and Review/Mapping tabs below, with a tinted sidebar and white
-  panels that separate from the light-gray canvas.
+  current/historical badge, mode toggle, approval, Build, fixed-height history
+  and diff), an agent card, and Review/Mapping tabs below, with a tinted
+  sidebar and white panels that separate from the light-gray canvas.
+- Searchable dropdowns for artifacts, agents and models, plus hover/focus
+  tooltips on the top-bar actions.
 - Mapping tree: semantic ids nest under their screen/containers with +/- nodes;
   hover a row to outline its board objects, click anywhere on the row to select
   and centre them.
 - Pin or area notes: annotate selected elements with a numbered pin or a dashed
   area around the whole selection.
-- Agent card: switch agent and model, see ready or working state, interrupt the
-  run, and submit the review. Build sits in the artifact card and is enabled
-  only for the approved current revision.
+- Agent card: switch agent and model, see ready or working state, reconnect a
+  closed session, interrupt the run, and submit the review. Build sits in the
+  artifact card and is enabled only for the approved current revision.
+- Build status: a revision is marked `current-ui` only after the agent calls
+  `wireframe_complete`, so the newest proposal and the implemented UI are
+  tracked separately.
 - Submit review: send the open notes to the session that created the revision
   (falling back to the last tool session), or save them for `wireframe_review`
   when no live session is known.
@@ -62,7 +67,7 @@ implementation plan.
 - OpenCode V2 plugin tools: `wireframe_workspace`, `wireframe_status`,
   `wireframe_review`, `wireframe_capture`, `wireframe_generate`,
   `wireframe_revise`, `wireframe_approve`, `wireframe_discard`,
-  `wireframe_implement`.
+  `wireframe_implement`, `wireframe_complete`.
 - Unit, component, plugin and two-host Playwright coverage.
 
 See [docs/m8-live-updates.md](docs/m8-live-updates.md) for the current record,
@@ -171,7 +176,8 @@ Then:
    without deleting its history. When the agent publishes a new revision, the
    board updates automatically.
 6. Call `wireframe_implement` for the change set, or `wireframe_review` to read
-   notes for another pass.
+   notes for another pass. After implementing and verifying, call
+   `wireframe_complete` so the revision is marked `current-ui`.
 
 The plugin-hosted workspace derives a stable port per project location (4319
 plus a location hash, with the next nine ports as fallback). Use

@@ -25,10 +25,10 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
 
   await expect(page.locator(".excalidraw")).toBeVisible();
   await expect(
-    page.getByRole("combobox", { name: "Artifact" }),
-  ).toHaveValue("packaged-api-keys");
+    page.getByRole("button", { name: "Artifact dropdown" }),
+  ).toContainText("packaged-api-keys");
   await expect(
-    page.getByText("board attached", { exact: true }),
+    page.getByText(/Rendered and attached the board for rev-001/),
   ).toBeVisible({ timeout: 15_000 });
 
   await expect(page.getByTestId("annotation-stats")).toHaveText(

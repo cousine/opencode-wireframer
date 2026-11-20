@@ -84,6 +84,7 @@ describe("wireframer plugin definition", () => {
       "approve",
       "discard",
       "implement",
+      "complete",
     ]);
     expect(added.every((tool) => tool.description.length > 20)).toBe(true);
 
@@ -238,6 +239,17 @@ describe("wireframer plugin definition", () => {
         body: JSON.stringify({ model: "provider/model" }),
       }).then((response) => response.json());
       expect(switchedModel).toEqual({ ok: true, switched: true });
+
+      const reconnected = await fetch(`${base}/agent/reconnect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }).then((response) => response.json());
+      expect(reconnected).toMatchObject({
+        connected: true,
+        sessionId: "ses_agent",
+        status: "ready",
+      });
       expect(switchAgent).toHaveBeenCalledWith({
         sessionID: "ses_agent",
         agent: "build",

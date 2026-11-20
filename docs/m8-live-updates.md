@@ -276,42 +276,45 @@ invisible to the no-op guard.
 - Tested routes: agent catalog, agent switch, model switch and build (including
   the approval refusal).
 
-## Revision 9 (pending review)
+## Revision 9 implemented
 
-A follow-up review asked for six changes; they are proposed in
-`plugin-workspace` rev-009 and are **not implemented** until the revision is
-approved:
+The follow-up review was approved as `plugin-workspace` rev-009 and applied:
 
-- All dropdowns become searchable comboboxes (artifact, agent and model);
-  the wireframe marks them with a search affordance and records the filtering
-  behaviour in the screen notes.
-- The top-bar actions get real hover tooltips with explanatory text instead of
-  relying on the browser's native `title` delay. The wireframe shows one
-  tooltip state below the actions.
-- The `board attached` chip is removed from the artifact card; board state is
-  still enforced for approval, but it no longer consumes a badge.
-- A revision that has actually been built is marked **current-ui**, separate
-  from `approved` and `current`. The history card shows the badge. The plugin
-  will track a `current-ui` revision and the skill will instruct agents to mark
-  it after implementation, so the board no longer drifts from the built app.
-- The revision history card has a fixed height and scrolls internally, so the
-  agent card and lower tabs no longer move as revisions accumulate. A second
-  wireframe screen shows the Revisions tab with the fixed-height card.
-- The agent card gains **Reconnect session** for when the stored session can no
-  longer be reached; it retries the active session and refreshes state.
+- **Searchable dropdowns** — `SelectField` is now a combobox: the trigger opens
+  a popover with a filter input, options filter by label/value, and arrows,
+  Enter, Escape and click-outside work. Artifact, agent and model all use it.
+- **Real tooltips** — a small `Tooltip` component shows explanatory text on
+  hover and keyboard focus. The native `title` attributes are gone; the top-bar
+  actions explain re-rendering, persisting the board and restoring a snapshot.
+- **Board chip removed** — `board attached` no longer occupies a badge. Board
+  state still gates approval and is still returned by the API.
+- **Built status** — `wireframe_complete` records `currentUi` in the manifest
+  after an approved revision is implemented. Revision summaries expose
+  `currentUi`, history shows a `current-ui` badge, and workspace state exposes
+  `currentUiRevision`. The skill now tells agents to call the tool only after
+  the change is applied and verified, so `current` (newest proposal) and
+  `current-ui` (what users see) cannot silently drift.
+- **Fixed-height history** — the revision history card is `22rem` tall, clips
+  and scrolls its list internally; the agent card and lower tabs stay in place
+  as revisions accumulate.
+- **Reconnect session** — a disconnected agent card shows **Reconnect session**.
+  `POST …/agent/reconnect` retries the last active tool session and re-binds
+  the revision's `createdBySession` when it finds one, so later state polls use
+  the live session. If nothing is available the status explains it.
 
-The second screen is titled **Revisions tab** and uses prefixed semantic ids so
-annotations stay unambiguous across screens.
+The semantic wireframe gained two small primitives: `tooltip` (text bubble) and
+`searchable` on `select` (renders a search affordance), so future screens can
+express the same patterns.
 
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 177 tests across 27 files |
+| `bun run test` | 183 tests across 27 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 2 Playwright tests pass, including auto-reload and the artifact-card approval flow |
-| Visual check | merged top bar, artifact selector, mode toggle, agent selects and approval-gated Build |
+| Visual check | searchable selects, top-bar tooltips, current-ui badge, fixed-height history and reconnect action |
 
 ## Deliberate limitations
 
