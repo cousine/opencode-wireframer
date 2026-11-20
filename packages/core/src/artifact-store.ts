@@ -79,6 +79,7 @@ export interface CreateDocumentArtifactInput {
   document: WireframeDocument;
   title?: string;
   revisionKind?: "baseline" | "proposal";
+  createdBySession?: string;
 }
 
 export interface AddDocumentRevisionInput {
@@ -86,6 +87,7 @@ export interface AddDocumentRevisionInput {
   /** Defaults to the artifact's current revision. */
   basedOn?: string;
   revisionKind?: "baseline" | "proposal";
+  createdBySession?: string;
 }
 
 export interface AttachBoardInput {
@@ -385,6 +387,7 @@ export class ArtifactStore {
       document,
       title: input.title,
       revisionKind: input.revisionKind,
+      createdBySession: input.createdBySession,
     });
   }
 
@@ -411,6 +414,7 @@ export class ArtifactStore {
       document,
       basedOn: input.basedOn,
       revisionKind: input.revisionKind,
+      createdBySession: input.createdBySession,
     });
   }
 
@@ -764,6 +768,7 @@ export class ArtifactStore {
       document: WireframeDocument;
       title?: string;
       revisionKind?: "baseline" | "proposal";
+      createdBySession?: string;
       board?: string;
       mapping?: SemanticObjectMapping;
     },
@@ -788,6 +793,9 @@ export class ArtifactStore {
         document: input.document,
         timestamp,
         ...(input.revisionKind ? { revisionKind: input.revisionKind } : {}),
+        ...(input.createdBySession
+          ? { createdBySession: input.createdBySession }
+          : {}),
         ...(input.board && input.mapping
           ? { board: input.board, mapping: input.mapping }
           : {}),
@@ -819,6 +827,7 @@ export class ArtifactStore {
       mapping?: SemanticObjectMapping;
       basedOn?: string;
       revisionKind?: "baseline" | "proposal";
+      createdBySession?: string;
     },
   ): Promise<AddedRevision> {
     assertDocumentBelongsTo(input.document, artifactId);
@@ -842,6 +851,9 @@ export class ArtifactStore {
         timestamp,
         basedOn,
         ...(input.revisionKind ? { revisionKind: input.revisionKind } : {}),
+        ...(input.createdBySession
+          ? { createdBySession: input.createdBySession }
+          : {}),
         ...(input.board && input.mapping
           ? { board: input.board, mapping: input.mapping }
           : {}),
@@ -884,6 +896,7 @@ export class ArtifactStore {
     timestamp: string;
     basedOn?: string;
     revisionKind?: "baseline" | "proposal";
+    createdBySession?: string;
     board?: string;
     mapping?: SemanticObjectMapping;
   }): Promise<RevisionEntry> {
@@ -902,6 +915,9 @@ export class ArtifactStore {
         : {}),
       ...(input.basedOn ? { basedOn: input.basedOn } : {}),
       ...(input.revisionKind ? { revisionKind: input.revisionKind } : {}),
+      ...(input.createdBySession
+        ? { createdBySession: input.createdBySession }
+        : {}),
     };
 
     const directory = this.artifactDir(artifactId);

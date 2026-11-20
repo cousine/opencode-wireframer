@@ -51,6 +51,7 @@ export class ArtifactService {
         approved: manifest.approvals.some(
           (approval) => approval.revisionId === manifest.currentRevision,
         ),
+        updatedAt: manifest.updatedAt,
       });
     }
     return summaries;
@@ -155,6 +156,7 @@ export class ArtifactService {
     prompt: string;
     submittedAt: string;
     submittedBy?: string;
+    createdBySession?: string;
   }> {
     const revision = await this.store.readRevision(artifactId, revisionId);
     const prompt = formatAnnotationsForPrompt(revision.annotations, {
@@ -169,6 +171,9 @@ export class ArtifactService {
       prompt,
       submittedAt,
       ...(submittedBy ? { submittedBy } : {}),
+      ...(revision.entry.createdBySession
+        ? { createdBySession: revision.entry.createdBySession }
+        : {}),
     };
   }
 

@@ -9,6 +9,8 @@ export interface ReviewSubmissionRequest {
   prompt: string;
   submittedAt: string;
   submittedBy?: string;
+  /** Session that generated the revision, when known. */
+  createdBySession?: string;
 }
 
 export interface ArtifactHttpHandlerOptions {
@@ -159,6 +161,9 @@ async function route(
           submittedAt: submission.submittedAt,
           ...(submission.submittedBy
             ? { submittedBy: submission.submittedBy }
+            : {}),
+          ...(submission.createdBySession
+            ? { createdBySession: submission.createdBySession }
             : {}),
         });
       } catch {

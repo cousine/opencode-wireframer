@@ -16,6 +16,7 @@ export interface ArtifactSummary {
   open: number;
   resolved: number;
   approved: boolean;
+  updatedAt: string;
 }
 
 /** One row in the revision history panel. */

@@ -123,7 +123,7 @@ function registerTools(
         if (context?.sessionID) {
           onSession(context.sessionID);
         }
-        return tool.execute(input);
+        return tool.execute(input, context);
       },
     };
     editor.add(wrapped as Parameters<ToolEditor["add"]>[0]);
@@ -239,12 +239,13 @@ export function createWireframerPlugin(
           store,
           options.workspace,
           async (request) => {
-            if (!lastSessionID) {
+            const sessionID = request.createdBySession ?? lastSessionID;
+            if (!sessionID) {
               return false;
             }
             try {
               await ctx.session.prompt({
-                sessionID: lastSessionID,
+                sessionID,
                 delivery: "queue",
                 text: reviewDeliveryText(request),
               });
@@ -303,12 +304,13 @@ export default Plugin.define({
           : DEFAULT_WORKSPACE_PORT,
       },
       async (request) => {
-        if (!lastSessionID) {
+        const sessionID = request.createdBySession ?? lastSessionID;
+        if (!sessionID) {
           return false;
         }
         try {
           await ctx.session.prompt({
-            sessionID: lastSessionID,
+            sessionID,
             delivery: "queue",
             text: reviewDeliveryText(request),
           });

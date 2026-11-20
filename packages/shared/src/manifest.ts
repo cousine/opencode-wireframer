@@ -33,6 +33,8 @@ export interface RevisionEntry {
   discardedAt?: string;
   /** Revision this one was derived from, when it is a revision. */
   basedOn?: string;
+  /** OpenCode session that generated the revision, when known. */
+  createdBySession?: string;
 }
 
 export interface ApprovalRecord {
@@ -73,6 +75,7 @@ export const RevisionEntrySchema: z.ZodType<RevisionEntry> = z.object({
   discarded: z.boolean().optional(),
   discardedAt: z.string().optional(),
   basedOn: z.string().regex(REVISION_ID_PATTERN).optional(),
+  createdBySession: z.string().min(1).max(200).optional(),
 });
 
 export const ApprovalRecordSchema: z.ZodType<ApprovalRecord> = z.object({

@@ -22,12 +22,19 @@ export interface WireframeToolResult {
   metadata?: Record<string, unknown>;
 }
 
+export interface ToolExecutionContext {
+  sessionID?: string;
+}
+
 export interface WireframeToolDefinition {
   name: string;
   description: string;
   input: Record<string, unknown>;
   options: { namespace: string; codemode: boolean };
-  execute: (input: Record<string, unknown>) => Promise<WireframeToolResult>;
+  execute: (
+    input: Record<string, unknown>,
+    context?: ToolExecutionContext,
+  ) => Promise<WireframeToolResult>;
 }
 
 export const WIREFRAME_NAMESPACE = "wireframe";
@@ -154,10 +161,20 @@ export function createWireframeTools(
     {
       name: "workspace",
       description:
-        "Return the local review workspace URL where humans inspect and annotate wireframes.",
-      input: EMPTY_INPUT as unknown as Record<string, unknown>,
+        "Return the local review workspace URL where humans inspect and annotate wireframes. Pass an artifact id to open that board.",
+      input: {
+        type: "object",
+        properties: {
+          artifactId: {
+            type: "string",
+            description:
+              "Optional artifact to open. Defaults to the first artifact.",
+          },
+        },
+        additionalProperties: false,
+      },
       options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
-      async execute() {
+      async execute(input) {
         const url = options.workspaceUrl?.() ?? null;
         if (!url) {
           return {
@@ -168,13 +185,25 @@ export function createWireframeTools(
         }
 
         const artifactIds = await store.listArtifacts();
-        const first = artifactIds[0];
+        const requested = stringInput(input, "artifactId");
+        let artifactId =
+          requested && artifactIds.includes(requested) ? requested : undefined;
+        if (!artifactId && artifactIds.length > 0) {
+          let latest: { id: string; updatedAt: string } | null = null;
+          for (const id of artifactIds) {
+            const manifest = await store.readManifest(id);
+            if (!latest || manifest.updatedAt >= latest.updatedAt) {
+              latest = { id, updatedAt: manifest.updatedAt };
+            }
+          }
+          artifactId = latest?.id;
+        }
         options.openWorkspace?.(url);
         return {
           content: [
             "## Wireframe workspace",
             "",
-            `Open ${url}${first ? `/?artifact=${first}` : ""}`,
+            `Open ${url}${artifactId ? `/?artifact=${artifactId}` : ""}`,
             "",
             "Review and annotate the current revision in the browser. Boards are rendered and attached there.",
             "",
@@ -182,7 +211,12 @@ export function createWireframeTools(
               ? `Artifacts: ${artifactIds.join(", ")}`
               : "No artifacts yet. Generate one with wireframe_generate.",
           ].join("\n"),
-          metadata: { ok: true, url, artifacts: artifactIds },
+          metadata: {
+            ok: true,
+            url,
+            artifacts: artifactIds,
+            artifactId: artifactId ?? null,
+          },
         };
       },
     },
@@ -310,7 +344,7 @@ export function createWireframeTools(
         },
       }),
       options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
-      async execute(input) {
+      async execute(input, context) {
         const parsed = parseDocumentInput(input.document);
         if (!parsed.ok) {
           return {
@@ -332,6 +366,9 @@ export function createWireframeTools(
           const manifest = await store.createDocumentArtifact({
             document,
             revisionKind: "baseline",
+            ...(context?.sessionID
+              ? { createdBySession: context.sessionID }
+              : {}),
           });
           const revisionId = manifest.currentRevision;
           return {
@@ -369,6 +406,9 @@ export function createWireframeTools(
           document,
           basedOn: previous.entry.id,
           revisionKind: "baseline",
+          ...(context?.sessionID
+            ? { createdBySession: context.sessionID }
+            : {}),
         });
 
         return {
@@ -401,7 +441,7 @@ export function createWireframeTools(
         },
       }),
       options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
-      async execute(input) {
+      async execute(input, context) {
         const parsed = parseDocumentInput(input.document);
         if (!parsed.ok) {
           return {
@@ -426,6 +466,9 @@ export function createWireframeTools(
         const manifest = await store.createDocumentArtifact({
           document,
           ...(title ? { title } : {}),
+          ...(context?.sessionID
+            ? { createdBySession: context.sessionID }
+            : {}),
         });
         const revisionId = manifest.currentRevision;
 
@@ -461,7 +504,7 @@ export function createWireframeTools(
         },
       }),
       options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
-      async execute(input) {
+      async execute(input, context) {
         const parsed = parseDocumentInput(input.document);
         if (!parsed.ok) {
           return {
@@ -502,7 +545,13 @@ export function createWireframeTools(
 
         const { manifest, revision } = await store.addDocumentRevision(
           artifactId,
-          { document, basedOn: previous.entry.id },
+          {
+            document,
+            basedOn: previous.entry.id,
+            ...(context?.sessionID
+              ? { createdBySession: context.sessionID }
+              : {}),
+          },
         );
         const previousStats = annotationStats(previous.annotations);
 

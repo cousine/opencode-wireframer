@@ -139,6 +139,7 @@ describe("wireframe_workspace", () => {
       ok: true,
       url: "http://127.0.0.1:4319",
       artifacts: ["settings-api-keys"],
+      artifactId: "settings-api-keys",
     });
     expect(result.content).toContain(
       "http://127.0.0.1:4319/?artifact=settings-api-keys",
@@ -154,6 +155,25 @@ describe("wireframe_workspace", () => {
 
     await workspace.execute({});
     expect(opened).toEqual(["http://127.0.0.1:4319"]);
+  });
+
+  it("opens the most recently updated artifact by default", async () => {
+    await seedAttachedArtifact();
+    await tool("generate").execute({
+      document: {
+        ...createSettingsApiKeysDocument(),
+        id: "another-view",
+        title: "Another view",
+      },
+    });
+
+    const workspace = createWireframeTools(store, {
+      workspaceUrl: () => "http://127.0.0.1:4319",
+    }).find((item) => item.name === "workspace")!;
+
+    const result = await workspace.execute({});
+    expect(result.metadata).toMatchObject({ artifactId: "another-view" });
+    expect(result.content).toContain("?artifact=another-view");
   });
 
   it("explains when the server is not running", async () => {
@@ -305,6 +325,24 @@ describe("wireframe_generate", () => {
     expect(result.content).toContain("The semantic document is invalid:");
     expect(result.content).toContain("screens");
     expect(await store.listArtifacts()).toEqual([]);
+  });
+
+  it("records the generating session on the revision", async () => {
+    const generate = tool("generate");
+    await generate.execute(
+      { document: createSettingsApiKeysDocument() },
+      { sessionID: "ses_creator" },
+    );
+
+    const revision = await store.readRevision("settings-api-keys", "rev-001");
+    expect(revision.entry.createdBySession).toBe("ses_creator");
+
+    const submitted = await store.submitReview(
+      "settings-api-keys",
+      "rev-001",
+      "Ada",
+    );
+    expect(submitted.manifest.reviewSubmissions?.[0]?.submittedBy).toBe("Ada");
   });
 
   it("accepts a JSON string document", async () => {

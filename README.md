@@ -44,8 +44,9 @@ implementation plan.
   and centre them.
 - Pin or area notes: annotate selected elements with a numbered pin or a dashed
   area around the whole selection.
-- Submit review: send the open notes back to the agent session, or save them for
-  `wireframe_review` when no live session is known.
+- Submit review: send the open notes to the session that created the revision
+  (falling back to the last tool session), or save them for `wireframe_review`
+  when no live session is known.
 - Mapping tree: expand/collapse individual nodes or all of them.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make
   "wireframe it before implementing" the default for visual work.
@@ -222,8 +223,9 @@ engine replaceable: semantic ids never depend on Excalidraw object ids.
   the monorepo build resolves `packages/web-app/dist`.
 - Autosave is last-write-wins for the board, suitable for one reviewer.
 - `wireframe_implement` returns a brief but does not track implementation state.
-- Review submission targets the most recent session that used a wireframe tool;
-  there is no session picker.
+- The workspace is shared by sessions in the same project; boards and artifacts
+  are project-scoped. Review delivery is session-aware via the revision's
+  creator session, with a last-tool-session fallback and no manual picker.
 - Discarded revisions are kept for audit and cannot be restored or compacted
   from the workspace.
 - Multi-select notes have one marker at the group's top-left; there is no

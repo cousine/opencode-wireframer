@@ -47,7 +47,10 @@ beforeEach(async () => {
 
   store = new ArtifactStore({ rootDir });
   const document = createSettingsApiKeysDocument();
-  await store.createDocumentArtifact({ document });
+  await store.createDocumentArtifact({
+    document,
+    createdBySession: "ses_creator",
+  });
 
   let annotations = createAnnotationDocument({
     artifactId: document.id,
@@ -253,12 +256,14 @@ describe("workspace server", () => {
 
   it("delivers a submitted review through the session callback", async () => {
     let delivered = 0;
+    let creator: string | undefined;
     const deliveringServer = await startWorkspaceServer({
       store,
       assetsDir,
       port: 0,
-      onReviewSubmitted: async () => {
+      onReviewSubmitted: async (request) => {
         delivered += 1;
+        creator = request.createdBySession;
         return true;
       },
     });
@@ -277,6 +282,7 @@ describe("workspace server", () => {
         delivered: true,
       });
       expect(delivered).toBe(1);
+      expect(creator).toBe("ses_creator");
 
       const payload = (await fetch(
         `${deliveringServer.url}/api/wireframes/settings-api-keys`,

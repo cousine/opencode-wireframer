@@ -135,10 +135,11 @@ has open notes):
 1. The workspace posts the submission with the reviewer name.
 2. The manifest records a `reviewSubmissions` entry (revision, timestamp,
    reviewer, optional `deliveredAt`).
-3. If the plugin knows a live session — the most recent session that used a
-   wireframe tool — it queues a prompt containing the formatted annotations and
-   the instruction to address them with `wireframe_revise`. The submission is
-   marked delivered.
+3. Revisions record the generating `createdBySession`. Delivery prefers that
+   session, then falls back to the most recent session that used a wireframe
+   tool, then to saved-only. A prompt with the formatted annotations and the
+   instruction to use `wireframe_revise` is queued and the submission is marked
+   delivered.
 4. Without a live session (development bridge, no tool call in this process),
    the review is saved; the status explains that the agent can read it with
    `wireframe_review`. That tool includes “Review submitted by …” and marks the
@@ -147,6 +148,12 @@ has open notes):
 Submissions are revision-scoped, so notes from a historical revision can still
 be handed back; the prompt names the revision. Submissions do not bypass
 approval: implementation still requires the current revision to be approved.
+
+The workspace server is **per project location**, and sessions in the same
+project share it and the artifact store by design. What is session-aware is
+delivery: each revision remembers its creator session. `wireframe_workspace`
+also accepts an `artifactId`; without one it opens the most recently updated
+artifact, so a session does not land on another session's old board.
 
 ## Verification results
 
