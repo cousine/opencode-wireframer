@@ -232,6 +232,12 @@ revision; historical revisions render the same slot as `historical`. The mock
 shows `rev-NNN` as a placeholder for the live id, so it does not go stale as
 revisions advance.
 
+Another note asked for an artifact selector. The card now starts with an
+`Artifact` select listing the available boards; choosing one switches the
+workspace (the real implementation will load the artifact and update the
+`?artifact=` URL). The duplicate artifact-id line was removed because the
+selector shows it.
+
 ## Verification results
 
 | Check | Result |

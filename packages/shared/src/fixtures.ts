@@ -256,6 +256,14 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         padding: 10,
         gap: 6,
         children: [
+          {
+            id: "artifact-select",
+            type: "select" as const,
+            label: "Artifact",
+            placeholder: "plugin-workspace",
+            options: ["plugin-workspace", "settings-api-keys"],
+            height: 30,
+          },
           row(
             "artifact-badges",
             [
@@ -285,7 +293,6 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
             { gap: 6 },
           ),
           text("artifact-title", "Wireframer review workspace", { height: 20 }),
-          text("artifact-id", "plugin-workspace", { muted: true }),
           button("approve-revision", "Approve revision", {
             height: 28,
             variant: "primary",
@@ -431,7 +438,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Default Review tab. One top bar holds identity and actions. The artifact card marks the viewed revision as current or historical. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, approval, discard and diff. Agent and model can be switched; Build switches to the build agent and builds the approved revision. Hover tooltips: Reload revision — re-render; Save snapshot — persist the board; Restore snapshot — load it.",
+          "Default Review tab. One top bar holds identity and actions. The artifact card has an artifact selector and marks the viewed revision as current or historical. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, approval, discard and diff. Agent and model can be switched; Build switches to the build agent and builds the approved revision. Hover tooltips: Reload revision — re-render; Save snapshot — persist the board; Restore snapshot — load it.",
         layout: {
           type: "column",
           gap: 0,
