@@ -185,12 +185,33 @@ The packaged Playwright suite uses an isolated port (4399) and never reuses a
 live plugin server, so tests cannot accidentally assert against another
 location.
 
+## Self-wireframe
+
+`bun run demo:seed` now also creates `plugin-workspace`: a wireframe of the
+plugin's own review workspace, authored as `createPluginWorkspaceDocument()` in
+`@wireframer/shared`.
+
+- One 1440×1000 desktop screen mirroring the real layout: app header, toolbar,
+  board canvas, artifact card, agent card, tab bar, selected target, annotation
+  composer/list and revision prompt.
+- Semantic ids mirror the components (`agent-card`, `annotation-composer`,
+  `tab-review`, …), so annotations made on the self-wireframe map back to the
+  plugin UI.
+- Metadata marks it `kind: "self"`; it carries no seed annotations so the first
+  review starts clean.
+- `wireframe_workspace` defaults to the most recently updated artifact, so after
+  seeding it opens the plugin's own wireframe; pass `artifactId:
+  "plugin-workspace"` to be explicit.
+
+The fixture is a maintained reference: when the workspace UI changes, update
+the document so annotations keep pointing at real components.
+
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 168 tests across 26 files |
+| `bun run test` | 169 tests across 26 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 2 Playwright tests pass, including auto-reload |
 | Visual check | panel headings, badges, buttons and the live indicator with icons |

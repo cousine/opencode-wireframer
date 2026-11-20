@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   collectLayoutIds,
+  createPluginWorkspaceDocument,
   createSettingsApiKeysDocument,
   parseWireframeDocument,
   safeParseWireframeDocument,
@@ -96,6 +97,31 @@ describe("semantic wireframe schema", () => {
     const parsed = parseWireframeDocument(JSON.parse(json));
 
     expect(parsed).toEqual(document);
+  });
+
+  it("validates the plugin workspace self-wireframe", () => {
+    const document = parseWireframeDocument(createPluginWorkspaceDocument());
+
+    expect(document.id).toBe("plugin-workspace");
+    expect(document.metadata?.kind).toBe("self");
+    expect(document.screens).toHaveLength(1);
+
+    const ids = collectLayoutIds(document.screens[0]!.layout);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const id of [
+      "app-header",
+      "app-toolbar",
+      "board-canvas",
+      "workspace-sidebar",
+      "artifact-card",
+      "agent-card",
+      "tab-review",
+      "annotation-composer",
+      "annotation-card",
+      "revision-prompt",
+    ]) {
+      expect(ids).toContain(id);
+    }
   });
 
   it("collects every stable id exactly once in the fixture", () => {

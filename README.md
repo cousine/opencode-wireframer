@@ -49,6 +49,8 @@ implementation plan.
 - Submit review: send the open notes to the session that created the revision
   (falling back to the last tool session), or save them for `wireframe_review`
   when no live session is known.
+- Self-wireframe: `plugin-workspace` models the review UI itself, so the plugin
+  can be reviewed and annotated in its own workspace.
 - Mapping tree: expand/collapse individual nodes or all of them.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make
   "wireframe it before implementing" the default for visual work.
@@ -141,6 +143,10 @@ bun run demo:seed
 bun run build
 bun run dev
 ```
+
+`demo:seed` creates two artifacts: `settings-api-keys` (the reference fixture)
+and `plugin-workspace` — a wireframe of the plugin's own review UI for
+dogfooding. Open `?artifact=plugin-workspace` to annotate the plugin itself.
 
 Open <http://127.0.0.1:4317/?artifact=settings-api-keys>. The workspace renders
 the pending board and attaches it.
