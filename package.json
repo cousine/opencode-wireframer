@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
+    "demo:seed": "bun scripts/seed-demo.ts",
     "verify": "bun run typecheck:all && bun run test && bun run build"
   },
   "devDependencies": {

@@ -186,6 +186,7 @@ Load the plugin from a workspace with:
 | `bun run build` | pass |
 | `bun run test:browser` | 1 Playwright test passes |
 | Browser flow | fixture → annotations panel → open prompt → resolve → prompt shrinks → save → lock → restore |
+| Live plugin check | `opencode.json` loaded the plugin; `wireframe_status` and `wireframe_review` returned the seeded annotations in this repository |
 | Visual check | numbered pin with comment bubble on the desktop action row; dashed area over the mobile table |
 
 Screenshots were inspection-only and are not committed.

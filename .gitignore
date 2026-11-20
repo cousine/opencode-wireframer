@@ -6,6 +6,7 @@ test-results/
 playwright-report/
 coverage/
 .wireframe-tmp/
+.opencode/wireframes/
 
 # transient verification artifacts
 docs/assets/

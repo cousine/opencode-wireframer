@@ -36,6 +36,32 @@ verification record, [docs/m1-wireframe.md](docs/m1-wireframe.md) for the
 semantic renderer and [docs/m0-poc.md](docs/m0-poc.md) for the board-engine
 decision.
 
+## Try it
+
+```sh
+bun install
+bun run demo:seed    # writes .opencode/wireframes/settings-api-keys (gitignored)
+bun run dev          # http://127.0.0.1:4317
+```
+
+In the workspace:
+
+- The fixture renders both screens with two seeded annotations on the board.
+- The right panel lists them; **Resolve** removes the note from the revision
+  prompt preview and greys it out on the canvas.
+- **Revision prompt** shows exactly what the agent receives.
+- **Lock wireframe** protects the wireframe while leaving notes editable.
+- **Save snapshot** / **Restore snapshot** exercise the board pipeline.
+
+In OpenCode, this repository's `opencode.json` already loads
+`./packages/plugin`. If the tools are not visible yet, run `/reload`, then ask:
+
+- `Call wireframe_status`
+- `Call wireframe_review for settings-api-keys`
+
+`bun run demo:seed` is idempotent: it replaces the demo artifact and its two
+annotations. Artifacts live under `.opencode/wireframes/`.
+
 ## Repository layout
 
 ```
