@@ -191,9 +191,13 @@ location.
 plugin's own review workspace, authored as `createPluginWorkspaceDocument()` in
 `@wireframer/shared`.
 
-- One 1440×1000 desktop screen mirroring the real layout: app header, toolbar,
-  board canvas, artifact card, agent card, tab bar, selected target, annotation
-  composer/list and revision prompt.
+- One 1440×1000 desktop screen mirroring the real layout: a merged top bar
+  (identity + actions), board canvas, artifact card with the edit/review mode
+  toggle, agent card, tab bar, selected target, annotation composer/list and
+  revision prompt.
+- `bun run self:revise` applies the fixture as a new revision through the real
+  `wireframe_revise` handler, so proposals get validation, a no-op guard and a
+  semantic diff just like agent revisions.
 - Semantic ids mirror the components (`agent-card`, `annotation-composer`,
   `tab-review`, …), so annotations made on the self-wireframe map back to the
   plugin UI.
@@ -205,6 +209,13 @@ plugin's own review workspace, authored as `createPluginWorkspaceDocument()` in
 
 The fixture is a maintained reference: when the workspace UI changes, update
 the document so annotations keep pointing at real components.
+
+Revision 2 (`rev-002`) was proposed from a real review of the self-wireframe:
+the milestone and context labels are removed, the header and toolbar are
+merged, the lock button is gone and the edit-mode chip becomes a toggle.
+Toolbar hover tooltips are recorded in the screen notes because they are
+behaviour, not structure; they are implemented with the UI change after
+approval.
 
 ## Verification results
 

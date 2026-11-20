@@ -50,7 +50,8 @@ implementation plan.
   (falling back to the last tool session), or save them for `wireframe_review`
   when no live session is known.
 - Self-wireframe: `plugin-workspace` models the review UI itself, so the plugin
-  can be reviewed and annotated in its own workspace.
+  can be reviewed and annotated in its own workspace; `self:revise` proposes
+  edits to it through the real revise path.
 - Mapping tree: expand/collapse individual nodes or all of them.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make
   "wireframe it before implementing" the default for visual work.
@@ -90,6 +91,7 @@ bun run dev           # dev bridge + Vite workspace on http://127.0.0.1:4317
 bun run build         # plugin bundle + production web build
 bun run build:plugin  # rebuild dist/index.js after workspace package changes
 bun run workspace:serve # serve the built workspace + API on 4319
+bun run self:revise    # apply the plugin self-wireframe fixture as a new revision
 bun run test          # unit + component + plugin tests (Vitest)
 bun run test:browser  # Playwright (starts both hosts, seeds artifacts)
 bun run typecheck:all

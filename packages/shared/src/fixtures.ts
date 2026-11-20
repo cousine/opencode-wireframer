@@ -238,7 +238,11 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
       row("artifact-badges", [
         text("artifact-revision", "rev-001", { width: 56 }),
         text("artifact-board", "board attached", { width: 100 }),
-        text("artifact-mode", "edit mode", { width: 74 }),
+        button("artifact-mode", "Edit mode", {
+          width: 84,
+          height: 20,
+          variant: "secondary",
+        }),
       ]),
       text("artifact-title", "Wireframer review workspace", { height: 20 }),
       text("artifact-id", "plugin-workspace", { muted: true }),
@@ -363,40 +367,27 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Default Review tab. Revisions and Mapping share the tab bar; the sidebar scrolls.",
+          "Default Review tab. Header and toolbar are merged into one top bar. The artifact mode chip toggles edit/review. Hover tooltips: Reload revision — re-render the current revision; Save snapshot — persist the board; Restore snapshot — load the saved board.",
         layout: {
           type: "column",
           gap: 0,
           padding: 0,
           children: [
             {
-              id: "app-header",
+              id: "app-topbar",
               type: "container",
-              height: 48,
+              height: 52,
               padding: 12,
               gap: 0,
               children: [
-                row("app-header-row", [
+                row("app-topbar-row", [
                   { id: "logo", type: "avatar", initials: "W", width: 24, height: 24 },
                   text("app-name", "Wireframer", { width: 100, typography: { fontWeight: 600 } }),
-                  text("app-milestone", "Milestone 8 · live review workspace", { width: 260, height: 16, muted: true, typography: { fontSize: 12 } }),
-                  text("app-context", "plugin-workspace · Review tab", { width: 300, height: 16, muted: true, typography: { fontSize: 12 } }),
-                ], { gap: 12 }),
-              ],
-            },
-            {
-              id: "app-toolbar",
-              type: "container",
-              height: 48,
-              padding: 10,
-              gap: 0,
-              children: [
-                row("toolbar-actions", [
+                  text("app-spacer", " ", { height: 1 }),
                   button("reload-revision", "Reload revision", { width: 130 }),
                   button("save-snapshot", "Save snapshot", { width: 120 }),
                   button("restore-snapshot", "Restore snapshot", { width: 140 }),
-                  button("lock-wireframe", "Lock wireframe", { width: 160 }),
-                ], { gap: 8 }),
+                ], { gap: 12 }),
               ],
             },
             {
@@ -410,7 +401,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   type: "card",
                   title: "Board canvas",
                   width: 1096,
-                  height: 904,
+                  height: 948,
                   padding: 16,
                   gap: 12,
                   children: [
@@ -418,7 +409,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                     {
                       id: "canvas-area",
                       type: "container",
-                      height: 780,
+                      height: 824,
                       padding: 16,
                       gap: 10,
                       children: [
@@ -442,7 +433,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   id: "workspace-sidebar",
                   type: "container",
                   width: 344,
-                  height: 904,
+                  height: 948,
                   padding: 12,
                   gap: 8,
                   children: [

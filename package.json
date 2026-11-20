@@ -18,7 +18,8 @@
     "verify": "bun run typecheck:all && bun run test && bun run build",
     "workspace:serve": "bun scripts/serve-workspace.ts",
     "build:plugin": "bun run --cwd packages/plugin build",
-    "postinstall": "bun run build:plugin"
+    "postinstall": "bun run build:plugin",
+    "self:revise": "bun scripts/revise-self.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",

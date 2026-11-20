@@ -109,8 +109,7 @@ describe("semantic wireframe schema", () => {
     const ids = collectLayoutIds(document.screens[0]!.layout);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of [
-      "app-header",
-      "app-toolbar",
+      "app-topbar",
       "board-canvas",
       "workspace-sidebar",
       "artifact-card",
@@ -121,6 +120,15 @@ describe("semantic wireframe schema", () => {
       "revision-prompt",
     ]) {
       expect(ids).toContain(id);
+    }
+    for (const removed of [
+      "app-header",
+      "app-toolbar",
+      "app-milestone",
+      "app-context",
+      "lock-wireframe",
+    ]) {
+      expect(ids).not.toContain(removed);
     }
   });
 
