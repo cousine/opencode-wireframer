@@ -36,6 +36,37 @@ describe("AnnotationsPanel", () => {
     expect(screen.getByTestId("annotation-prompt")).toHaveTextContent(prompt);
   });
 
+  it("separates agent feedback from reviewer annotations", () => {
+    render(
+      <AnnotationsPanel
+        annotations={[
+          annotation,
+          {
+            ...annotation,
+            id: "ann-002",
+            source: "agent",
+            author: "agent",
+            body: "Should the empty state keep this copy?",
+          },
+        ]}
+        stats={{ total: 1, open: 1, resolved: 0 }}
+        prompt={prompt}
+        onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
+        onCopyPrompt={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Agent feedback · 1 open")).toBeInTheDocument();
+    expect(
+      screen.getByText("Should the empty state keep this copy?"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("ann-001")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resolve" })).toBeInTheDocument();
+  });
+
   it("renders an empty state", () => {
     render(
       <AnnotationsPanel

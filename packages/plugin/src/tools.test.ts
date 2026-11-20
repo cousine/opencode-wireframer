@@ -30,6 +30,45 @@ function boardPayload(artifactId: string, revisionId: string): string {
   });
 }
 
+function feedbackBoard(artifactId: string, revisionId: string): string {
+  const ref = {
+    wireframeElementId: "create-key",
+    screenId: "api-keys",
+    revisionId,
+    role: "wireframe",
+    primitive: "button",
+  };
+  return JSON.stringify({
+    type: "wireframer-board",
+    version: 1,
+    createdAt: "2026-11-20T10:00:00.000Z",
+    artifactId,
+    revisionId,
+    appState: {},
+    files: {},
+    elements: [
+      {
+        id: "wf-button-create-key",
+        type: "rectangle",
+        x: 100,
+        y: 200,
+        width: 120,
+        height: 44,
+        customData: { wireframer: ref },
+      },
+      {
+        id: "wf-text-create-key",
+        type: "text",
+        x: 120,
+        y: 212,
+        width: 80,
+        height: 20,
+        customData: { wireframer: ref },
+      },
+    ],
+  });
+}
+
 function mappingPayload(artifactId: string, revisionId: string) {
   return {
     schemaVersion: 1 as const,
@@ -198,7 +237,7 @@ describe("wireframe_status", () => {
 
     expect(result.content).toContain("## Wireframe artifacts");
     expect(result.content).toContain(
-      "- settings-api-keys · rev-001 · board attached · current-ui none · 1 open / 1 resolved annotation · not approved",
+      "- settings-api-keys · rev-001 · board attached · current-ui none · 1 open / 1 resolved annotation · 0 agent feedback · not approved",
     );
     expect(result.metadata).toMatchObject({
       artifacts: [
@@ -663,6 +702,111 @@ describe("wireframe_implement", () => {
     expect(missing.metadata).toEqual({
       ok: false,
       reason: "missing-artifact-id",
+    });
+  });
+});
+
+describe("wireframe_feedback", () => {
+  it("adds, lists and resolves agent feedback without blocking implementation", async () => {
+    const document = createSettingsApiKeysDocument();
+    await store.createArtifact({
+      document,
+      board: feedbackBoard(document.id, "rev-001"),
+      mapping: mappingPayload(document.id, "rev-001"),
+    });
+
+    const added = await tool("feedback").execute({
+      artifactId: document.id,
+      elementIds: ["create-key"],
+      kind: "pin",
+      body: "Should this stay destructive?",
+      author: "review agent",
+    });
+    expect(added.metadata).toMatchObject({
+      ok: true,
+      artifactId: document.id,
+      revisionId: "rev-001",
+      feedbackId: "ann-001",
+      kind: "pin",
+      screenId: "api-keys",
+      elementIds: ["create-key"],
+      rect: { x: 100, y: 200, width: 24, height: 24 },
+      source: "agent",
+    });
+    expect(added.content).toContain("blue marker");
+
+    const stored = await store.readCurrentRevision(document.id);
+    expect(stored.annotations.annotations[0]).toMatchObject({
+      id: "ann-001",
+      source: "agent",
+      author: "review agent",
+      status: "open",
+      target: {
+        screenId: "api-keys",
+        wireframeElementIds: ["create-key"],
+      },
+    });
+
+    const listed = await tool("feedback").execute({
+      artifactId: document.id,
+      action: "list",
+    });
+    expect(listed.content).toContain("ann-001");
+    expect(listed.content).toContain("Should this stay destructive?");
+
+    // Agent feedback is not a reviewer note, so it does not block the review
+    // prompt or implementation.
+    const review = await tool("review").execute({
+      artifactId: document.id,
+    });
+    expect(review.metadata).toMatchObject({ open: 0, resolved: 0 });
+    await store.approveCurrentRevision(document.id);
+    const implemented = await tool("implement").execute({
+      artifactId: document.id,
+    });
+    expect(implemented.metadata).toMatchObject({ ok: true });
+
+    const resolved = await tool("feedback").execute({
+      artifactId: document.id,
+      action: "resolve",
+      feedbackId: "ann-001",
+    });
+    expect(resolved.metadata).toMatchObject({
+      ok: true,
+      status: "resolved",
+    });
+    const after = await store.readCurrentRevision(document.id);
+    expect(after.annotations.annotations[0]?.status).toBe("resolved");
+  });
+
+  it("requires a known target and a body", async () => {
+    const document = await seedAttachedArtifact();
+    const missingTarget = await tool("feedback").execute({
+      artifactId: document.id,
+      body: "Question?",
+    });
+    expect(missingTarget.metadata).toMatchObject({
+      ok: false,
+      reason: "missing-target",
+    });
+
+    const missingBody = await tool("feedback").execute({
+      artifactId: document.id,
+      elementIds: ["create-key"],
+    });
+    expect(missingBody.metadata).toMatchObject({
+      ok: false,
+      reason: "missing-body",
+    });
+
+    const unknown = await tool("feedback").execute({
+      artifactId: document.id,
+      elementIds: ["not-on-board"],
+      body: "Question?",
+    });
+    expect(unknown.metadata).toMatchObject({
+      ok: false,
+      reason: "unknown-elements",
     });
   });
 });

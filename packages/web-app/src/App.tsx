@@ -30,7 +30,9 @@ export function App() {
           ? "Switch to the current revision to build it."
           : !workspace.approved
             ? "Approve this revision before building."
-            : null;
+            : workspace.agentState?.status === "working"
+              ? "Wait for the agent to finish its current run before building."
+              : null;
 
   const reviewSubmitHint =
     workspace.source === "fixture"

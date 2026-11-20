@@ -49,7 +49,11 @@ implementation plan.
   area around the whole selection.
 - Agent card: switch agent and model, see ready or working state, reconnect a
   closed session, interrupt the run, and submit the review. Build sits in the
-  artifact card and is enabled only for the approved current revision.
+  artifact card and is enabled only for the approved current revision while the
+  agent is idle.
+- Agent feedback: `wireframe_feedback` adds/list/resolves blue agent notes on
+  the board; they inform the reviewer without counting as review notes or
+  blocking approval.
 - Build status: a revision is marked `current-ui` only after the agent calls
   `wireframe_complete`, so the newest proposal and the implemented UI are
   tracked separately.
@@ -67,7 +71,7 @@ implementation plan.
 - OpenCode V2 plugin tools: `wireframe_workspace`, `wireframe_status`,
   `wireframe_review`, `wireframe_capture`, `wireframe_generate`,
   `wireframe_revise`, `wireframe_approve`, `wireframe_discard`,
-  `wireframe_implement`, `wireframe_complete`.
+  `wireframe_implement`, `wireframe_complete`, `wireframe_feedback`.
 - Unit, component, plugin and two-host Playwright coverage.
 
 See [docs/m8-live-updates.md](docs/m8-live-updates.md) for the current record,

@@ -17,4 +17,7 @@ export const WIREFRAME_PALETTE = {
   annotation: "#b45309",
   annotationFill: "#fef3c7",
   annotationMuted: "#9ca3af",
+  /** Agent feedback uses a distinct blue so it reads apart from review notes. */
+  agentAnnotation: "#2563eb",
+  agentAnnotationFill: "#dbeafe",
 } as const;

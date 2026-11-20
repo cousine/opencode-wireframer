@@ -1,7 +1,10 @@
 import { convertToExcalidrawElements } from "@excalidraw/excalidraw";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { Annotation } from "@wireframer/annotation-engine";
+import {
+  annotationSource,
+  type Annotation,
+} from "@wireframer/annotation-engine";
 import { getAnnotationRef, withAnnotationRef } from "./annotation-ref";
 import { WIREFRAME_PALETTE as PALETTE } from "./palette";
 
@@ -160,8 +163,17 @@ function annotationSkeletons(
   locked: boolean,
 ): ExcalidrawElementSkeleton[] {
   const resolved = annotation.status === "resolved";
-  const color = resolved ? PALETTE.annotationMuted : PALETTE.annotation;
-  const fill = resolved ? PALETTE.surfaceMuted : PALETTE.annotationFill;
+  const agent = annotationSource(annotation) === "agent";
+  const color = resolved
+    ? PALETTE.annotationMuted
+    : agent
+      ? PALETTE.agentAnnotation
+      : PALETTE.annotation;
+  const fill = resolved
+    ? PALETTE.surfaceMuted
+    : agent
+      ? PALETTE.agentAnnotationFill
+      : PALETTE.annotationFill;
   const groupId = `wf-group-annotation-${annotation.id}`;
   const base = {
     groupIds: [groupId],

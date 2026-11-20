@@ -52,6 +52,28 @@ describe("AnnotationCard", () => {
     expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
   });
 
+  it("labels agent feedback and dismisses it", async () => {
+    const onToggleStatus = vi.fn();
+    render(
+      <AnnotationCard
+        annotation={{
+          ...annotation,
+          source: "agent",
+          author: "agent",
+          body: "Should this keep the destructive style?",
+        }}
+        index={2}
+        onToggleStatus={onToggleStatus}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("agent")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
+  });
+
   it("shows a multi-element target", () => {
     render(
       <AnnotationCard

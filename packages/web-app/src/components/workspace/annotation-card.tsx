@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Bot,
   Check,
   Pencil,
   RotateCcw,
@@ -9,7 +10,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import type { Annotation } from "@wireframer/annotation-engine";
+import {
+  annotationSource,
+  type Annotation,
+} from "@wireframer/annotation-engine";
 
 export interface AnnotationCardProps {
   annotation: Annotation;
@@ -42,6 +46,7 @@ export function AnnotationCard({
         ? `on ${targetIds.join(", ")}`
         : `on ${targetIds.length} elements`;
   const resolved = annotation.status === "resolved";
+  const isAgent = annotationSource(annotation) === "agent";
 
   return (
     <article
@@ -49,11 +54,29 @@ export function AnnotationCard({
       data-annotation-id={annotation.id}
     >
       <div className="flex items-center gap-2">
-        <span className="flex size-5 shrink-0 items-center justify-center rounded-full border bg-amber-100 text-[10px] font-semibold text-amber-900">
+        <span
+          className={
+            isAgent
+              ? "flex size-5 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-blue-100 text-[10px] font-semibold text-blue-900"
+              : "flex size-5 shrink-0 items-center justify-center rounded-full border bg-amber-100 text-[10px] font-semibold text-amber-900"
+          }
+        >
           {index}
         </span>
         <code className="truncate font-mono text-[11px]">{annotation.id}</code>
-        <Badge variant="outline" className="ml-auto shrink-0">
+        {isAgent ? (
+          <Badge
+            variant="outline"
+            className="ml-auto shrink-0 border-blue-300 text-blue-700"
+          >
+            <Bot aria-hidden />
+            agent
+          </Badge>
+        ) : null}
+        <Badge
+          variant="outline"
+          className={isAgent ? "shrink-0" : "ml-auto shrink-0"}
+        >
           {annotation.kind}
         </Badge>
       </div>
@@ -111,7 +134,7 @@ export function AnnotationCard({
           onClick={() => onToggleStatus(annotation.id)}
         >
           {resolved ? <RotateCcw /> : <Check />}
-          {resolved ? "Reopen" : "Resolve"}
+          {resolved ? "Reopen" : isAgent ? "Dismiss" : "Resolve"}
         </Button>
         <Button
           size="sm"

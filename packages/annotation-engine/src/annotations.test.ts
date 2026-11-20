@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { createSettingsApiKeysDocument } from "@wireframer/shared";
 import {
   addAnnotation,
+  agentFeedback,
+  annotationSource,
   annotationStats,
   createAnnotationDocument,
   formatAnnotationsForPrompt,
@@ -96,6 +98,33 @@ describe("annotation document", () => {
     expect(reopened.annotations[0]?.status).toBe("open");
     expect(reopened.annotations[0]?.resolvedAt).toBeUndefined();
     expect(openAnnotations(reopened)).toHaveLength(2);
+  });
+
+  it("separates agent feedback from reviewer notes", () => {
+    const annotations = withAnnotations(buttonAnnotation, {
+      kind: "pin",
+      target: { screenId: "api-keys", wireframeElementId: "create-key" },
+      rect: { x: 132, y: 296, width: 24, height: 24 },
+      body: "Should this keep the destructive style?",
+      source: "agent",
+      author: "agent",
+    });
+
+    expect(annotationSource(annotations.annotations[0]!)).toBe("reviewer");
+    expect(annotationSource(annotations.annotations[1]!)).toBe("agent");
+    expect(agentFeedback(annotations).map((item) => item.id)).toEqual([
+      "ann-002",
+    ]);
+    expect(
+      annotationStats(annotations, { source: "reviewer" }),
+    ).toMatchObject({ total: 1, open: 1, resolved: 0 });
+    expect(
+      annotationStats(annotations, { source: "agent" }),
+    ).toMatchObject({ total: 1, open: 1, resolved: 0 });
+
+    const prompt = formatAnnotationsForPrompt(annotations);
+    expect(prompt).toContain("1 annotation to address.");
+    expect(prompt).not.toContain("Should this keep the destructive style?");
   });
 
   it("supports multi-element targets", () => {

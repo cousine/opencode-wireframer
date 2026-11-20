@@ -407,6 +407,9 @@ function agentHooks(
       if (!id) {
         return false;
       }
+      if ((await readState(id))?.status === "working") {
+        return false;
+      }
 
       let approved = false;
       try {

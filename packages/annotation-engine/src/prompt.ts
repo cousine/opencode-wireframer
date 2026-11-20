@@ -8,6 +8,7 @@ import {
 import {
   annotationStats,
   openAnnotations,
+  reviewerAnnotations,
   targetElementIds,
   type Annotation,
   type AnnotationDocument,
@@ -33,13 +34,13 @@ export function formatAnnotationsForPrompt(
 ): string {
   const annotations = (
     options.includeResolved
-      ? annotationDocument.annotations
-      : openAnnotations(annotationDocument)
+      ? reviewerAnnotations(annotationDocument)
+      : openAnnotations(annotationDocument, { source: "reviewer" })
   )
     .slice()
     .sort((a, b) => a.id.localeCompare(b.id));
 
-  const stats = annotationStats(annotationDocument);
+  const stats = annotationStats(annotationDocument, { source: "reviewer" });
   const header = `## Wireframe review — ${annotationDocument.artifactId} @ ${annotationDocument.revisionId}`;
 
   if (annotations.length === 0) {

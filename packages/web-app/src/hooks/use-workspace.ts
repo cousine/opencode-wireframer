@@ -4,6 +4,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import {
   addAnnotation,
+  agentFeedback,
   annotationStats,
   formatAnnotationsForPrompt,
   removeAnnotation,
@@ -236,7 +237,15 @@ export function useWorkspaceBoard() {
     [annotationDocument.annotations],
   );
   const annotationCounts = useMemo(
-    () => annotationStats(annotationDocument),
+    () => annotationStats(annotationDocument, { source: "reviewer" }),
+    [annotationDocument],
+  );
+  const feedbackAnnotations = useMemo(
+    () => agentFeedback(annotationDocument),
+    [annotationDocument],
+  );
+  const feedbackCounts = useMemo(
+    () => annotationStats(annotationDocument, { source: "agent" }),
     [annotationDocument],
   );
   const promptPreview = useMemo(
@@ -267,6 +276,7 @@ export function useWorkspaceBoard() {
     isCurrentRevision &&
     approved &&
     !viewedDiscarded &&
+    agentState?.status !== "working" &&
     !building;
   const activeRevisionCount = history.filter(
     (revision) => !revision.discarded,
@@ -1467,6 +1477,8 @@ export function useWorkspaceBoard() {
     copyPrompt,
     annotations,
     annotationCounts,
+    feedbackAnnotations,
+    feedbackCounts,
     promptPreview,
     status,
     statusVariant,

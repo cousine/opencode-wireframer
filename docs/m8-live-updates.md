@@ -306,36 +306,38 @@ The semantic wireframe gained two small primitives: `tooltip` (text bubble) and
 `searchable` on `select` (renders a search affordance), so future screens can
 express the same patterns.
 
-## Revision 11 (pending review)
+## Revision 11 implemented
 
-Two follow-up requests are proposed in `plugin-workspace` rev-011; they are not
-implemented until the revision is approved:
+The follow-up review was approved as `plugin-workspace` rev-011 and applied:
 
-- **Build waits for the agent.** The Build button is disabled while the agent
-  state is `working`, with a hint explaining why. The build callback repeats
-  the check server-side so a busy session cannot be interrupted by a raced
-  click.
-- **Agent feedback on the board.** A new `wireframe_feedback` tool lets the
-  agent add, list and resolve notes targeted at semantic elements. Feedback is
-  stored as annotations with `source: "agent"`, rendered as blue markers on the
-  board and shown in a separate **Agent feedback** section. It is excluded from
-  the reviewer prompt, annotation counts, approval and implementation gates, so
-  it informs the reviewer without blocking the review loop.
+- **Build waits for the agent.** The Build button is disabled while session
+  state is `working`, with a hint explaining why. `onBuildRevision` repeats the
+  state check before switching agents, so a raced click cannot interrupt a
+  running turn.
+- **Agent feedback on the board.** `wireframe_feedback` supports:
+  - `add` — a pin or area note on semantic element ids, or a screen-level note;
+  - `list` — agent-authored notes and their status;
+  - `resolve` — close a note when it has been answered.
 
-The wireframe shows the disabled Build state, a blue agent marker and an agent
-feedback card with a dismiss action. Reconnect remains available when the
-session is disconnected; the busy state hides it because there is a live
-session.
+  Notes are stored as annotations with `source: "agent"`, drawn with a blue
+  marker and separate **Agent feedback** section, and labelled `agent` in the
+  card. Reviewer counts, the revise prompt, approval and implementation ignore
+  them, so feedback cannot block the review loop. The tool computes marker
+  geometry from the attached board snapshot and rejects unknown ids or an
+  unrendered board.
+
+The skill and build prompt now explain agent feedback and the busy Build gate.
+`current-ui` remains a per-revision mark: rev-011 was marked after verification.
 
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 183 tests across 27 files |
+| `bun run test` | 189 tests across 27 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 2 Playwright tests pass, including auto-reload and the artifact-card approval flow |
-| Visual check | searchable selects, top-bar tooltips, current-ui badge, fixed-height history and reconnect action |
+| Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
 
 ## Deliberate limitations
 

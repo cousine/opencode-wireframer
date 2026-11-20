@@ -1,4 +1,5 @@
 import {
+  annotationSource,
   formatAnnotationsForPrompt,
   parseAnnotationDocument,
 } from "@wireframer/annotation-engine";
@@ -37,7 +38,10 @@ export class ArtifactService {
     for (const artifactId of await this.store.listArtifacts()) {
       const manifest = await this.store.readManifest(artifactId);
       const revision = await this.store.readCurrentRevision(artifactId);
-      const resolved = revision.annotations.annotations.filter(
+      const reviewAnnotations = revision.annotations.annotations.filter(
+        (annotation) => annotationSource(annotation) === "reviewer",
+      );
+      const resolved = reviewAnnotations.filter(
         (annotation) => annotation.status === "resolved",
       ).length;
       summaries.push({
@@ -46,7 +50,7 @@ export class ArtifactService {
         currentRevision: manifest.currentRevision,
         revisions: manifest.revisions.length,
         boardStatus: revision.boardStatus,
-        open: revision.annotations.annotations.length - resolved,
+        open: reviewAnnotations.length - resolved,
         resolved,
         approved: manifest.approvals.some(
           (approval) => approval.revisionId === manifest.currentRevision,
@@ -102,7 +106,10 @@ export class ArtifactService {
 
     for (const entry of manifest.revisions) {
       const revision = await this.store.readRevision(artifactId, entry.id);
-      const resolved = revision.annotations.annotations.filter(
+      const reviewAnnotations = revision.annotations.annotations.filter(
+        (annotation) => annotationSource(annotation) === "reviewer",
+      );
+      const resolved = reviewAnnotations.filter(
         (annotation) => annotation.status === "resolved",
       ).length;
       summaries.push({
@@ -115,7 +122,7 @@ export class ArtifactService {
           (approval) => approval.revisionId === entry.id,
         ),
         currentUi: manifest.currentUi?.revisionId === entry.id,
-        open: revision.annotations.annotations.length - resolved,
+        open: reviewAnnotations.length - resolved,
         resolved,
         kind: revisionKindOf(entry),
         discarded: entry.discarded === true,

@@ -134,6 +134,20 @@ describe("annotation rendering", () => {
     expect(body.strokeColor).toBe("#6b7280");
   });
 
+  it("renders agent feedback with a distinct blue marker", () => {
+    const annotations = annotationDocument([
+      { ...pinInput, source: "agent", author: "agent" },
+    ]);
+    const { elements } = renderAnnotations(annotations.annotations);
+
+    const marker = elements.find((element) =>
+      element.id.endsWith("--badge"),
+    )!;
+    expect(marker.strokeColor).toBe("#2563eb");
+    expect(marker.backgroundColor).toBe("#dbeafe");
+    expect(getAnnotationRef(marker)?.annotation.source).toBe("agent");
+  });
+
   it("numbers annotations in the given order", () => {
     const annotations = annotationDocument([pinInput, areaInput]);
     const { elements } = renderAnnotations(

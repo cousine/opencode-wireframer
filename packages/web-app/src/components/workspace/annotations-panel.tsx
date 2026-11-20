@@ -1,6 +1,9 @@
-import { ClipboardCopy, FileText } from "lucide-react";
+import { Bot, ClipboardCopy, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Annotation } from "@wireframer/annotation-engine";
+import {
+  annotationSource,
+  type Annotation,
+} from "@wireframer/annotation-engine";
 import { AnnotationCard } from "./annotation-card";
 
 export interface AnnotationsPanelProps {
@@ -22,6 +25,18 @@ export function AnnotationsPanel({
   onDelete,
   onCopyPrompt,
 }: AnnotationsPanelProps) {
+  const agentNotes = annotations.filter(
+    (annotation) => annotationSource(annotation) === "agent",
+  );
+  const reviewNotes = annotations.filter(
+    (annotation) => annotationSource(annotation) !== "agent",
+  );
+  const agentOpen = agentNotes.filter(
+    (annotation) => annotation.status === "open",
+  ).length;
+  const indexOf = (annotationId: string) =>
+    annotations.findIndex((annotation) => annotation.id === annotationId) + 1;
+
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
@@ -40,17 +55,36 @@ export function AnnotationsPanel({
         </Button>
       </div>
 
-      {annotations.length === 0 ? (
+      {agentNotes.length > 0 ? (
+        <section className="space-y-2">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-blue-700">
+            <Bot className="size-3" aria-hidden />
+            Agent feedback · {agentOpen} open
+          </div>
+          {agentNotes.map((annotation) => (
+            <AnnotationCard
+              key={annotation.id}
+              annotation={annotation}
+              index={indexOf(annotation.id)}
+              onToggleStatus={onToggleStatus}
+              onUpdateBody={onUpdateBody}
+              onDelete={onDelete}
+            />
+          ))}
+        </section>
+      ) : null}
+
+      {reviewNotes.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           No annotations for this revision yet.
         </p>
       ) : (
         <div className="space-y-2">
-          {annotations.map((annotation, index) => (
+          {reviewNotes.map((annotation) => (
             <AnnotationCard
               key={annotation.id}
               annotation={annotation}
-              index={index + 1}
+              index={indexOf(annotation.id)}
               onToggleStatus={onToggleStatus}
               onUpdateBody={onUpdateBody}
               onDelete={onDelete}

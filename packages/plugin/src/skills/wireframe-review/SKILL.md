@@ -22,7 +22,9 @@ or empty screens. Skip them for pure backend, data or logic changes.
    URL. Do not implement before the revision is approved.
 4. **Wait for review.** The user annotates the board; call `wireframe_review`
    to read the notes, address them with another `wireframe_revise`, and let the
-   user approve the current revision.
+   user approve the current revision. If you need to point something out or ask
+   a question, call `wireframe_feedback` instead of a revision; its blue notes
+   are for the reviewer and do not count as review annotations.
 5. **Implement only after approval**: call `wireframe_implement`; it returns the
    approved document path and, for a baseline-based proposal, the change set to
    implement. Do not apply unreviewed visual changes.
@@ -93,6 +95,19 @@ and `responsive.hideBelow` for elements hidden on mobile.
 Ids must be unique across the document and stable between revisions. Use the
 reference fixture (`packages/shared/src/fixtures.ts`) as a complete example.
 
+## Agent feedback
+
+Use `wireframe_feedback` to talk to the reviewer on the board:
+
+- `add` attaches a pin or area note to semantic element ids. It needs a
+  rendered board; call `wireframe_workspace` first if the board is pending.
+- `list` shows the agent-authored notes and their status.
+- `resolve` closes one when it has been answered.
+
+Feedback is stored with `source: "agent"`, rendered blue, and excluded from
+reviewer counts, the revision prompt, approval and implementation. Use it for
+questions and clarifications; put requested changes in a normal revision.
+
 ## Build status
 
 - `current` is the newest revision. `current-ui` is the revision the running app
@@ -102,6 +117,9 @@ reference fixture (`packages/shared/src/fixtures.ts`) as a complete example.
   the build was requested.
 - If the UI changes outside the wireframe loop, capture the new screen as a new
   baseline before proposing further changes.
+- The reviewer's Build action is disabled while your session is `working`.
+  Finish the current run (or mark the revision complete) before expecting a
+  build to start.
 
 ## Approval rules
 

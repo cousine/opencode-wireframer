@@ -1,7 +1,11 @@
 import { join } from "node:path";
 import {
+  addAnnotation,
+  agentFeedback,
+  annotationSource,
   annotationStats,
   formatAnnotationsForPrompt,
+  resolveAnnotation,
 } from "@wireframer/annotation-engine";
 import {
   ArtifactStore,
@@ -99,6 +103,121 @@ function stringInput(
     : undefined;
 }
 
+function stringArrayInput(
+  input: Record<string, unknown>,
+  key: string,
+): string[] {
+  const value = input[key];
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return [
+    ...new Set(
+      value.filter(
+        (item): item is string =>
+          typeof item === "string" && item.trim().length > 0,
+      ).map((item) => item.trim()),
+    ),
+  ];
+}
+
+const FEEDBACK_BADGE_SIZE = 24;
+const FEEDBACK_AREA_PADDING = 8;
+
+interface BoardGeometryElement {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  wireframeElementId?: string;
+  screenId?: string;
+  primitive?: string;
+}
+
+/** Reads the semantic geometry a feedback tool needs from a board snapshot. */
+function boardGeometry(board: string | null): BoardGeometryElement[] {
+  if (!board) {
+    return [];
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(board);
+  } catch {
+    return [];
+  }
+  const elements = (parsed as { elements?: unknown }).elements;
+  if (!Array.isArray(elements)) {
+    return [];
+  }
+
+  const geometry: BoardGeometryElement[] = [];
+  for (const value of elements) {
+    if (!value || typeof value !== "object") {
+      continue;
+    }
+    const element = value as {
+      x?: unknown;
+      y?: unknown;
+      width?: unknown;
+      height?: unknown;
+      customData?: unknown;
+    };
+    const ref = (
+      element.customData as
+        | { wireframer?: Record<string, unknown> }
+        | undefined
+    )?.wireframer;
+    if (
+      !ref ||
+      typeof element.x !== "number" ||
+      typeof element.y !== "number" ||
+      typeof element.width !== "number" ||
+      typeof element.height !== "number"
+    ) {
+      continue;
+    }
+    geometry.push({
+      x: element.x,
+      y: element.y,
+      width: element.width,
+      height: element.height,
+      ...(typeof ref.wireframeElementId === "string"
+        ? { wireframeElementId: ref.wireframeElementId }
+        : {}),
+      ...(typeof ref.screenId === "string" ? { screenId: ref.screenId } : {}),
+      ...(typeof ref.primitive === "string" ? { primitive: ref.primitive } : {}),
+    });
+  }
+  return geometry;
+}
+
+function unionBounds(elements: readonly BoardGeometryElement[]): {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+} | null {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const element of elements) {
+    minX = Math.min(minX, element.x);
+    minY = Math.min(minY, element.y);
+    maxX = Math.max(maxX, element.x + element.width);
+    maxY = Math.max(maxY, element.y + element.height);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return null;
+  }
+  return {
+    x: minX,
+    y: minY,
+    width: Math.max(1, maxX - minX),
+    height: Math.max(1, maxY - minY),
+  };
+}
+
 function parseDocumentInput(
   value: unknown,
 ):
@@ -138,10 +257,12 @@ function describeRevision(
   revision: StoredRevision,
   options: { approved: boolean },
 ): string {
-  const stats = annotationStats(revision.annotations);
+  const stats = annotationStats(revision.annotations, { source: "reviewer" });
+  const feedback = annotationStats(revision.annotations, { source: "agent" });
   return [
     `revision: ${revision.entry.id} · board ${revision.boardStatus}`,
     `annotations: ${stats.open} open / ${stats.resolved} resolved`,
+    `agent feedback: ${feedback.open} open / ${feedback.resolved} resolved`,
     `approved: ${options.approved ? "yes" : "no"}`,
   ].join("\n");
 }
@@ -240,7 +361,12 @@ export function createWireframeTools(
         for (const artifactId of artifactIds) {
           const manifest = await store.readManifest(artifactId);
           const revision = await store.readCurrentRevision(artifactId);
-          const stats = annotationStats(revision.annotations);
+          const stats = annotationStats(revision.annotations, {
+            source: "reviewer",
+          });
+          const feedback = annotationStats(revision.annotations, {
+            source: "agent",
+          });
           const approved = manifest.approvals.some(
             (approval) => approval.revisionId === manifest.currentRevision,
           );
@@ -255,13 +381,15 @@ export function createWireframeTools(
             basedOn: revision.entry.basedOn,
             open: stats.open,
             resolved: stats.resolved,
+            feedbackOpen: feedback.open,
+            feedbackResolved: feedback.resolved,
             approved,
           });
         }
 
         const lines = artifacts.map(
           (artifact) =>
-            `- ${artifact.artifactId} · ${artifact.revisionId} · board ${artifact.boardStatus} · current-ui ${artifact.currentUiRevision ?? "none"} · ${artifact.open} open / ${artifact.resolved} resolved annotation${artifact.resolved === 1 ? "" : "s"} · ${artifact.approved ? "approved" : "not approved"} · "${artifact.title}"`,
+            `- ${artifact.artifactId} · ${artifact.revisionId} · board ${artifact.boardStatus} · current-ui ${artifact.currentUiRevision ?? "none"} · ${artifact.open} open / ${artifact.resolved} resolved annotation${artifact.resolved === 1 ? "" : "s"} · ${artifact.feedbackOpen} agent feedback · ${artifact.approved ? "approved" : "not approved"} · "${artifact.title}"`,
         );
 
         return {
@@ -290,7 +418,9 @@ export function createWireframeTools(
         const revisionId =
           stringInput(input, "revisionId") ?? manifest.currentRevision;
         const revision = await store.readRevision(artifactId, revisionId);
-        const stats = annotationStats(revision.annotations);
+        const stats = annotationStats(revision.annotations, {
+          source: "reviewer",
+        });
         const approved = manifest.approvals.some(
           (approval) => approval.revisionId === revisionId,
         );
@@ -554,7 +684,9 @@ export function createWireframeTools(
               : {}),
           },
         );
-        const previousStats = annotationStats(previous.annotations);
+        const previousStats = annotationStats(previous.annotations, {
+          source: "reviewer",
+        });
 
         return {
           content: [
@@ -847,10 +979,16 @@ export function createWireframeTools(
           };
         }
 
-        const stats = annotationStats(revision.annotations);
+        const stats = annotationStats(revision.annotations, {
+          source: "reviewer",
+        });
         if (stats.open > 0) {
           const open = revision.annotations.annotations
-            .filter((annotation) => annotation.status === "open")
+            .filter(
+              (annotation) =>
+                annotation.status === "open" &&
+                annotationSource(annotation) === "reviewer",
+            )
             .map((annotation) => `- ${annotation.id}: ${annotation.body}`)
             .join("\n");
           return {
@@ -1018,6 +1156,367 @@ export function createWireframeTools(
             currentUiRevision: record.revisionId,
             markedAt: record.markedAt,
             ...(record.markedBy ? { markedBy: record.markedBy } : {}),
+          },
+        };
+      },
+    },
+    {
+      name: "feedback",
+      description:
+        "Provide direct feedback on a wireframe revision as an agent-authored note. Feedback is blue on the board and never blocks reviewer approval; use it for questions or clarifications, not change requests.",
+      input: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["add", "list", "resolve"],
+            description:
+              "add a note (default), list agent feedback, or resolve a note.",
+          },
+          artifactId: {
+            type: "string",
+            description: "Wireframe artifact id.",
+          },
+          revisionId: {
+            type: "string",
+            description:
+              "Optional revision id. Defaults to the artifact's current revision.",
+          },
+          kind: {
+            type: "string",
+            enum: ["pin", "area"],
+            description: "Marker style for an added note. Defaults to pin.",
+          },
+          body: {
+            type: "string",
+            description: "Feedback text for an added note.",
+          },
+          elementIds: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "Semantic element ids to target; multiple ids become one group note.",
+          },
+          elementId: {
+            type: "string",
+            description: "Single semantic element id; alias for elementIds.",
+          },
+          screenId: {
+            type: "string",
+            description:
+              "Screen id for a screen-level note when no element ids are given.",
+          },
+          author: {
+            type: "string",
+            description: "Optional agent name shown on the note. Defaults to agent.",
+          },
+          feedbackId: {
+            type: "string",
+            description: "Annotation id to resolve, for example ann-003.",
+          },
+        },
+        required: ["artifactId"],
+        additionalProperties: false,
+      },
+      options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
+      async execute(input) {
+        const action = stringInput(input, "action") ?? "add";
+        if (!["add", "list", "resolve"].includes(action)) {
+          return {
+            content: "action must be one of add, list or resolve.",
+            metadata: { ok: false, reason: "invalid-action" },
+          };
+        }
+
+        const artifactId = stringInput(input, "artifactId");
+        if (!artifactId) {
+          return {
+            content: "artifactId is required.",
+            metadata: { ok: false, reason: "missing-artifact-id" },
+          };
+        }
+
+        const manifest = await store.readManifest(artifactId);
+        const revisionId =
+          stringInput(input, "revisionId") ?? manifest.currentRevision;
+        const revision = await store.readRevision(artifactId, revisionId);
+
+        if (action === "list") {
+          const notes = agentFeedback(revision.annotations)
+            .slice()
+            .sort((a, b) => a.id.localeCompare(b.id));
+          if (notes.length === 0) {
+            return {
+              content: `No agent feedback on ${artifactId} ${revisionId}.`,
+              metadata: {
+                ok: true,
+                artifactId,
+                revisionId,
+                feedback: [],
+              },
+            };
+          }
+          const lines = notes.map((note) => {
+            const elementIds =
+              note.target.wireframeElementIds ?? [];
+            const target =
+              elementIds.length > 0
+                ? elementIds.map((id) => `\`${id}\``).join(", ")
+                : `screen \`${note.target.screenId}\``;
+            return `- ${note.id} · ${note.status} · ${note.kind} · on ${target}: ${note.body}`;
+          });
+          return {
+            content: [
+              `## Agent feedback — ${artifactId} @ ${revisionId}`,
+              "",
+              ...lines,
+            ].join("\n"),
+            metadata: {
+              ok: true,
+              artifactId,
+              revisionId,
+              feedback: notes,
+            },
+          };
+        }
+
+        if (action === "resolve") {
+          const feedbackId = stringInput(input, "feedbackId");
+          if (!feedbackId) {
+            return {
+              content: "feedbackId is required to resolve feedback.",
+              metadata: { ok: false, reason: "missing-feedback-id" },
+            };
+          }
+          const note = revision.annotations.annotations.find(
+            (annotation) => annotation.id === feedbackId,
+          );
+          if (!note) {
+            return {
+              content: `Unknown feedback "${feedbackId}" on ${revisionId}.`,
+              metadata: { ok: false, reason: "unknown-feedback" },
+            };
+          }
+          if (annotationSource(note) !== "agent") {
+            return {
+              content: `${feedbackId} is a reviewer note, not agent feedback.`,
+              metadata: { ok: false, reason: "not-agent-feedback" },
+            };
+          }
+          if (note.status === "resolved") {
+            return {
+              content: `${feedbackId} is already resolved.`,
+              metadata: {
+                ok: true,
+                artifactId,
+                revisionId,
+                feedbackId,
+                alreadyResolved: true,
+              },
+            };
+          }
+          const next = resolveAnnotation(revision.annotations, feedbackId);
+          await store.saveAnnotations(artifactId, revisionId, next);
+          return {
+            content: `Resolved agent feedback ${feedbackId} on ${artifactId} ${revisionId}.`,
+            metadata: {
+              ok: true,
+              artifactId,
+              revisionId,
+              feedbackId,
+              status: "resolved",
+            },
+          };
+        }
+
+        if (revision.entry.discarded) {
+          return {
+            content: `${revisionId} is discarded; feedback cannot be added.`,
+            metadata: { ok: false, reason: "discarded" },
+          };
+        }
+        if (revision.boardStatus === "pending") {
+          return {
+            content: `${revisionId} has no rendered board yet. Open the wireframe workspace so the board is attached, then add feedback.`,
+            metadata: { ok: false, reason: "board-pending" },
+          };
+        }
+
+        const body = stringInput(input, "body");
+        if (!body) {
+          return {
+            content: "body is required when adding feedback.",
+            metadata: { ok: false, reason: "missing-body" },
+          };
+        }
+        const kind = stringInput(input, "kind") ?? "pin";
+        if (kind !== "pin" && kind !== "area") {
+          return {
+            content: "kind must be pin or area.",
+            metadata: { ok: false, reason: "invalid-kind" },
+          };
+        }
+
+        const elementIds = [
+          ...new Set([
+            ...stringArrayInput(input, "elementIds"),
+            ...(stringInput(input, "elementId")
+              ? [stringInput(input, "elementId")!]
+              : []),
+          ]),
+        ];
+        const requestedScreenId = stringInput(input, "screenId");
+        if (elementIds.length === 0 && !requestedScreenId) {
+          return {
+            content:
+              "Provide elementIds (or elementId) to target elements, or screenId for a screen-level note.",
+            metadata: { ok: false, reason: "missing-target" },
+          };
+        }
+
+        const geometry = boardGeometry(revision.board);
+        let matched: BoardGeometryElement[];
+        let screenId: string;
+        let targetElementIds: string[] = [];
+
+        if (elementIds.length > 0) {
+          const wanted = new Set(elementIds);
+          matched = geometry.filter(
+            (element) =>
+              element.wireframeElementId !== undefined &&
+              wanted.has(element.wireframeElementId),
+          );
+          if (matched.length === 0) {
+            const available = [
+              ...new Set(
+                geometry
+                  .map((element) => element.wireframeElementId)
+                  .filter((id): id is string => !!id),
+              ),
+            ].slice(0, 30);
+            return {
+              content: [
+                `No board objects matched ${elementIds.join(", ")} on ${revisionId}.`,
+                available.length > 0
+                  ? `Available semantic ids include: ${available.join(", ")}`
+                  : "The board has no semantic ids.",
+              ].join("\n"),
+              metadata: {
+                ok: false,
+                reason: "unknown-elements",
+                artifactId,
+                revisionId,
+              },
+            };
+          }
+          const screens = new Set(
+            matched
+              .map((element) => element.screenId)
+              .filter((id): id is string => !!id),
+          );
+          if (screens.size > 1) {
+            return {
+              content:
+                "A feedback note must target elements on one screen; split it into separate calls.",
+              metadata: { ok: false, reason: "multiple-screens" },
+            };
+          }
+          if (
+            requestedScreenId &&
+            screens.size > 0 &&
+            !screens.has(requestedScreenId)
+          ) {
+            return {
+              content: `The selected elements are not on screen "${requestedScreenId}".`,
+              metadata: { ok: false, reason: "screen-mismatch" },
+            };
+          }
+          screenId = requestedScreenId ?? [...screens][0] ?? "";
+          targetElementIds = [
+            ...new Set(
+              matched
+                .map((element) => element.wireframeElementId)
+                .filter((id): id is string => !!id),
+            ),
+          ];
+        } else {
+          screenId = requestedScreenId!;
+          const screenElements = geometry.filter(
+            (element) => element.screenId === screenId,
+          );
+          const frame = screenElements.find(
+            (element) => element.primitive === "frame",
+          );
+          matched = frame ? [frame] : screenElements;
+          if (matched.length === 0) {
+            return {
+              content: `No board objects found for screen "${screenId}" on ${revisionId}.`,
+              metadata: { ok: false, reason: "unknown-screen" },
+            };
+          }
+        }
+
+        if (!screenId) {
+          return {
+            content: "Could not resolve a screen for the feedback target.",
+            metadata: { ok: false, reason: "unknown-screen" },
+          };
+        }
+
+        const bounds = unionBounds(matched);
+        if (!bounds) {
+          return {
+            content: "Could not compute a marker position from the board.",
+            metadata: { ok: false, reason: "no-geometry" },
+          };
+        }
+        const rect =
+          kind === "area"
+            ? {
+                x: bounds.x - FEEDBACK_AREA_PADDING,
+                y: bounds.y - FEEDBACK_AREA_PADDING,
+                width: bounds.width + FEEDBACK_AREA_PADDING * 2,
+                height: bounds.height + FEEDBACK_AREA_PADDING * 2,
+              }
+            : {
+                x: bounds.x,
+                y: bounds.y,
+                width: FEEDBACK_BADGE_SIZE,
+                height: FEEDBACK_BADGE_SIZE,
+              };
+
+        const next = addAnnotation(revision.annotations, {
+          kind,
+          target: {
+            screenId,
+            ...(targetElementIds.length > 0
+              ? { wireframeElementIds: targetElementIds }
+              : {}),
+          },
+          rect,
+          body,
+          author: stringInput(input, "author") ?? "agent",
+          source: "agent",
+        });
+        await store.saveAnnotations(artifactId, revisionId, next);
+        const created = next.annotations[next.annotations.length - 1]!;
+
+        return {
+          content: [
+            `Added agent feedback ${created.id} to ${artifactId} ${revisionId}.`,
+            `Target: ${targetElementIds.length > 0 ? targetElementIds.join(", ") : `screen ${screenId}`} (${kind}).`,
+            "The reviewer sees a blue marker and can dismiss it. It does not count as a reviewer note or block approval.",
+          ].join("\n"),
+          metadata: {
+            ok: true,
+            artifactId,
+            revisionId,
+            feedbackId: created.id,
+            kind,
+            screenId,
+            elementIds: targetElementIds,
+            rect,
+            source: "agent",
           },
         };
       },

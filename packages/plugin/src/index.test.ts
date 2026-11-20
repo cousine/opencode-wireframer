@@ -85,6 +85,7 @@ describe("wireframer plugin definition", () => {
       "discard",
       "implement",
       "complete",
+      "feedback",
     ]);
     expect(added.every((tool) => tool.description.length > 20)).toBe(true);
 
@@ -137,6 +138,7 @@ describe("wireframer plugin definition", () => {
     const switchModel = vi.fn(
       async (_input: Record<string, unknown>) => undefined,
     );
+    let sessionBusy = false;
     const tools: Array<{
       name: string;
       execute: (
@@ -184,7 +186,14 @@ describe("wireframer plugin definition", () => {
         prompt,
         switchAgent,
         switchModel,
-        get: vi.fn(async () => ({ agent: "build" })),
+        get: vi.fn(async () =>
+          sessionBusy
+            ? {
+                agent: "build",
+                time: { busy: new Date(), idle: new Date(0) },
+              }
+            : { agent: "build" },
+        ),
         interrupt: vi.fn(async () => ({ interrupted: false })),
       },
       agent: {
@@ -302,6 +311,17 @@ describe("wireframer plugin definition", () => {
         body: JSON.stringify({ approvedBy: "reviewer" }),
       });
       expect(approved.status).toBe(200);
+
+      // A busy agent blocks the build even when the revision is approved.
+      sessionBusy = true;
+      const busy = await fetch(`${base}/agent/build`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }).then((response) => response.json());
+      expect(busy).toEqual({ ok: false, delivered: false });
+      expect(prompt).not.toHaveBeenCalled();
+      sessionBusy = false;
 
       const built = await fetch(`${base}/agent/build`, {
         method: "POST",

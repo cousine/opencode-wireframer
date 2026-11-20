@@ -13,6 +13,8 @@ const ANNOTATION_ID = /^ann-\d{3,}$/;
 export const AnnotationIdSchema = z.string().regex(ANNOTATION_ID);
 export const AnnotationKindSchema = z.enum(["pin", "area"]);
 export const AnnotationStatusSchema = z.enum(["open", "resolved"]);
+export const AnnotationSourceSchema = z.enum(["reviewer", "agent"]);
+export type AnnotationSource = z.infer<typeof AnnotationSourceSchema>;
 
 const BodySchema = z.string().trim().min(1).max(2000);
 const ScreenIdSchema = z
@@ -63,6 +65,12 @@ export interface Annotation {
   rect: AnnotationRect;
   body: string;
   author?: string;
+  /**
+   * Who wrote the note. Reviewer notes drive the revision prompt and approval;
+   * agent notes are feedback on the wireframe and never block the loop.
+   * Legacy annotations without a source are reviewer notes.
+   */
+  source?: AnnotationSource;
   createdAt: string;
   updatedAt?: string;
   status: "open" | "resolved";
@@ -106,6 +114,7 @@ export const AnnotationSchema: z.ZodType<Annotation> = z.object({
   rect: AnnotationRectSchema,
   body: BodySchema,
   author: z.string().trim().min(1).max(120).optional(),
+  source: AnnotationSourceSchema.optional(),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1).optional(),
   status: AnnotationStatusSchema,
@@ -188,6 +197,7 @@ export interface AddAnnotationInput {
   rect: AnnotationRect;
   body: string;
   author?: string;
+  source?: AnnotationSource;
   /** Explicit id for deterministic tests and imports. */
   id?: string;
 }
@@ -216,6 +226,7 @@ export function addAnnotation(
     body: input.body.trim(),
     createdAt,
     status: "open",
+    source: input.source ?? "reviewer",
     ...(input.author ? { author: input.author } : {}),
   };
 
@@ -347,23 +358,69 @@ function updateAnnotationEntry(
   });
 }
 
-export function openAnnotations(
-  document: AnnotationDocument,
-): Annotation[] {
-  return document.annotations.filter((annotation) => annotation.status === "open");
+export function annotationSource(
+  annotation: Annotation,
+): AnnotationSource {
+  return annotation.source ?? "reviewer";
 }
 
-export function annotationStats(document: AnnotationDocument): {
+export interface AnnotationFilter {
+  source?: AnnotationSource;
+}
+
+function filterAnnotations(
+  document: AnnotationDocument,
+  filter: AnnotationFilter | undefined,
+): Annotation[] {
+  if (!filter?.source) {
+    return document.annotations;
+  }
+  return document.annotations.filter(
+    (annotation) => annotationSource(annotation) === filter.source,
+  );
+}
+
+export function annotationsBySource(
+  document: AnnotationDocument,
+  source: AnnotationSource,
+): Annotation[] {
+  return filterAnnotations(document, { source });
+}
+
+export function agentFeedback(document: AnnotationDocument): Annotation[] {
+  return annotationsBySource(document, "agent");
+}
+
+export function reviewerAnnotations(
+  document: AnnotationDocument,
+): Annotation[] {
+  return annotationsBySource(document, "reviewer");
+}
+
+export function openAnnotations(
+  document: AnnotationDocument,
+  filter?: AnnotationFilter,
+): Annotation[] {
+  return filterAnnotations(document, filter).filter(
+    (annotation) => annotation.status === "open",
+  );
+}
+
+export function annotationStats(
+  document: AnnotationDocument,
+  filter?: AnnotationFilter,
+): {
   total: number;
   open: number;
   resolved: number;
 } {
-  const resolved = document.annotations.filter(
+  const annotations = filterAnnotations(document, filter);
+  const resolved = annotations.filter(
     (annotation) => annotation.status === "resolved",
   ).length;
   return {
-    total: document.annotations.length,
-    open: document.annotations.length - resolved,
+    total: annotations.length,
+    open: annotations.length - resolved,
     resolved,
   };
 }
