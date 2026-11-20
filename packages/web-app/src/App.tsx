@@ -67,6 +67,11 @@ export function App() {
           approving={workspace.approving}
           approvalHint={approvalHint}
           diffText={workspace.diffText}
+          diffLabel={
+            workspace.diffFromKind === "baseline"
+              ? "Changes vs current UI"
+              : "Changes in this revision"
+          }
           reviewer={workspace.reviewer}
           onReviewerChange={workspace.setReviewer}
           onSelectRevision={workspace.selectRevision}

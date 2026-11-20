@@ -28,11 +28,13 @@ export interface RevisionSummary {
   approved: boolean;
   open: number;
   resolved: number;
+  kind: "baseline" | "proposal";
 }
 
 /** Semantic diff between a revision and its base. */
 export interface RevisionDiff {
   from: string | null;
+  fromKind: "baseline" | "proposal" | null;
   to: string;
   text: string;
   diff: WireframeDiff | null;
@@ -44,6 +46,7 @@ export interface ArtifactPayload {
   revision: {
     id: string;
     boardStatus: "pending" | "attached";
+    kind: "baseline" | "proposal";
     basedOn?: string;
   };
   document: WireframeDocument;

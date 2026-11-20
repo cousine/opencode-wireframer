@@ -115,6 +115,9 @@ export function useWorkspaceBoard() {
     useState<AnnotationDocument>(() => createSeededAnnotations(fixture.id));
   const [history, setHistory] = useState<RevisionSummary[]>([]);
   const [diffText, setDiffText] = useState<string | null>(null);
+  const [diffFromKind, setDiffFromKind] = useState<
+    "baseline" | "proposal" | null
+  >(null);
   const [approving, setApproving] = useState(false);
   const [reviewer, setReviewerState] = useState(() => {
     try {
@@ -276,8 +279,10 @@ export function useWorkspaceBoard() {
       try {
         const diff = await loadRevisionDiff(artifactId, revision);
         setDiffText(diff.text);
+        setDiffFromKind(diff.fromKind);
       } catch {
         setDiffText(null);
+        setDiffFromKind(null);
       }
     },
     [],
@@ -290,6 +295,7 @@ export function useWorkspaceBoard() {
     setDocument(payload.document);
     setAnnotationDocument(payload.annotations);
     setDiffText(null);
+    setDiffFromKind(null);
 
     if (payload.board) {
       const restored = restoreBoard(payload.board);
@@ -855,6 +861,7 @@ export function useWorkspaceBoard() {
     setReviewer,
     history,
     diffText,
+    diffFromKind,
     source: remote ? ("artifact" as const) : ("fixture" as const),
     boardStatus: remote ? remote.revision.boardStatus : ("local" as const),
     connectApi,

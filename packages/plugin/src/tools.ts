@@ -35,6 +35,8 @@ export const WIREFRAME_NAMESPACE = "wireframe";
 export interface WireframeToolOptions {
   /** Returns the hosted workspace URL, or null when the server is not running. */
   workspaceUrl?: () => string | null;
+  /** Opens the workspace in the user's browser; enabled by default locally. */
+  openWorkspace?: (url: string) => void;
 }
 
 const EMPTY_INPUT = {
@@ -167,6 +169,7 @@ export function createWireframeTools(
 
         const artifactIds = await store.listArtifacts();
         const first = artifactIds[0];
+        options.openWorkspace?.(url);
         return {
           content: [
             "## Wireframe workspace",
@@ -213,6 +216,7 @@ export function createWireframeTools(
             revisionId: manifest.currentRevision,
             revisions: manifest.revisions.length,
             boardStatus: revision.boardStatus,
+            kind: revision.revisionKind,
             basedOn: revision.entry.basedOn,
             open: stats.open,
             resolved: stats.resolved,
@@ -265,10 +269,103 @@ export function createWireframeTools(
             artifactId,
             revisionId,
             boardStatus: revision.boardStatus,
+            kind: revision.revisionKind,
             open: stats.open,
             resolved: stats.resolved,
             approved,
             current: revisionId === manifest.currentRevision,
+          },
+        };
+      },
+    },
+    {
+      name: "capture",
+      description:
+        "Capture the existing UI of an artifact as a baseline revision before proposing changes. The workspace renders it so the reviewer can confirm it matches the real screen.",
+      input: documentInput({
+        artifactId: {
+          type: "string",
+          description:
+            "Artifact to capture into. Required when the document id differs; a new artifact is created when it does not exist.",
+        },
+      }),
+      options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
+      async execute(input) {
+        const parsed = parseDocumentInput(input.document);
+        if (!parsed.ok) {
+          return {
+            content: parsed.content,
+            metadata: { ok: false, reason: "invalid-document" },
+          };
+        }
+
+        const document = parsed.document;
+        const artifactId = stringInput(input, "artifactId") ?? document.id;
+        if (document.id !== artifactId) {
+          return {
+            content: `Document id "${document.id}" does not match artifact "${artifactId}".`,
+            metadata: { ok: false, reason: "artifact-mismatch" },
+          };
+        }
+
+        if (!(await artifactExists(store, artifactId))) {
+          const manifest = await store.createDocumentArtifact({
+            document,
+            revisionKind: "baseline",
+          });
+          const revisionId = manifest.currentRevision;
+          return {
+            content: [
+              `Captured the existing UI for ${artifactId} at ${revisionId} (baseline).`,
+              "",
+              "Ask the reviewer to open the wireframe workspace to confirm the capture.",
+              "Then propose the change with wireframe_revise; the diff will be computed against this baseline.",
+            ].join("\n"),
+            metadata: {
+              ok: true,
+              artifactId,
+              revisionId,
+              kind: "baseline",
+              boardStatus: "pending",
+            },
+          };
+        }
+
+        const previous = await store.readCurrentRevision(artifactId);
+        const diff = diffWireframeDocuments(previous.document, document);
+        if (isEmptyDiff(diff)) {
+          return {
+            content: `The artifact already matches the supplied document at ${previous.entry.id}; no baseline revision was created.`,
+            metadata: {
+              ok: false,
+              reason: "no-semantic-changes",
+              artifactId,
+              revisionId: previous.entry.id,
+            },
+          };
+        }
+
+        const { revision } = await store.addDocumentRevision(artifactId, {
+          document,
+          basedOn: previous.entry.id,
+          revisionKind: "baseline",
+        });
+
+        return {
+          content: [
+            `Captured the existing UI for ${artifactId} at ${revision.id} (baseline, based on ${previous.entry.id}).`,
+            "",
+            "Ask the reviewer to open the wireframe workspace to confirm the capture.",
+            "Then propose the change with wireframe_revise; the diff will be computed against this baseline.",
+          ].join("\n"),
+          metadata: {
+            ok: true,
+            artifactId,
+            revisionId: revision.id,
+            kind: "baseline",
+            basedOn: previous.entry.id,
+            boardStatus: "pending",
+            diff,
           },
         };
       },
@@ -393,7 +490,9 @@ export function createWireframeTools(
           content: [
             `Created ${revision.id} for ${artifactId} based on ${previous.entry.id}.`,
             "",
-            "Semantic diff:",
+            previous.revisionKind === "baseline"
+              ? "Semantic diff vs current UI:"
+              : "Semantic diff:",
             formatDocumentDiff(diff),
             "",
             `Previous revision has ${previousStats.open} open annotation${previousStats.open === 1 ? "" : "s"}; this revision starts with none.`,
@@ -463,6 +562,18 @@ export function createWireframeTools(
         }
 
         const revision = await store.readRevision(artifactId, revisionId);
+        if (revision.revisionKind === "baseline") {
+          return {
+            content: `${revisionId} is a baseline capture of the existing UI and cannot be approved. Approve a proposal revision instead.`,
+            metadata: {
+              ok: false,
+              reason: "baseline-not-approvable",
+              artifactId,
+              revisionId,
+            },
+          };
+        }
+
         if (revision.boardStatus === "pending") {
           return {
             content: `${revisionId} has no rendered board yet. Open the wireframe workspace so the board is attached, then approve.`,
@@ -594,6 +705,22 @@ export function createWireframeTools(
         }
 
         const directory = store.artifactDir(artifactId);
+        let baselineSection = "";
+        if (revision.entry.basedOn) {
+          const base = await store.readRevision(
+            artifactId,
+            revision.entry.basedOn,
+          );
+          if (base.revisionKind === "baseline") {
+            baselineSection = [
+              "",
+              "Changes to implement vs current UI:",
+              formatDocumentDiff(
+                diffWireframeDocuments(base.document, revision.document),
+              ),
+            ].join("\n");
+          }
+        }
         const screens = revision.document.screens
           .map(
             (screen) =>
@@ -613,6 +740,7 @@ export function createWireframeTools(
             `Semantic document: ${join(directory, revision.entry.semanticFile)}`,
             `Board snapshot: ${join(directory, revision.entry.boardFile!)}`,
             `Annotations: ${stats.resolved} resolved, ${stats.open} open`,
+            baselineSection,
             "",
             "Implement this approved revision. Read the semantic document for the full structure and do not apply unreviewed visual changes.",
           ].join("\n"),
@@ -624,6 +752,7 @@ export function createWireframeTools(
             approvedBy: approval.approvedBy,
             screens: revision.document.screens.length,
             resolvedAnnotations: stats.resolved,
+            basedOn: revision.entry.basedOn,
             documentFile: `${directory}/${revision.entry.semanticFile}`,
             boardFile: `${directory}/${revision.entry.boardFile!}`,
           },

@@ -11,7 +11,11 @@ import type {
   RevisionDiff,
   RevisionSummary,
 } from "./api-types";
-import { ArtifactStore, type StoredRevision } from "./artifact-store";
+import {
+  ArtifactStore,
+  revisionKindOf,
+  type StoredRevision,
+} from "./artifact-store";
 
 /**
  * Artifact operations shared by the development bridge and the workspace
@@ -82,6 +86,7 @@ export class ArtifactService {
         ),
         open: revision.annotations.annotations.length - resolved,
         resolved,
+        kind: revisionKindOf(entry),
       });
     }
     return summaries;
@@ -145,6 +150,7 @@ export class ArtifactService {
       revision: {
         id: revision.entry.id,
         boardStatus: revision.boardStatus,
+        kind: revision.revisionKind,
         ...(revision.entry.basedOn ? { basedOn: revision.entry.basedOn } : {}),
       },
       document: revision.document,
@@ -175,11 +181,14 @@ export class ArtifactService {
     if (!from) {
       return {
         from: null,
+        fromKind: null,
         to: revisionId,
         text: "Initial revision — nothing to compare.",
         diff: null,
       };
     }
+
+    const fromEntry = manifest.revisions.find((entry) => entry.id === from);
 
     const [before, after] = await Promise.all([
       this.store.readRevision(artifactId, from),
@@ -189,6 +198,7 @@ export class ArtifactService {
 
     return {
       from,
+      fromKind: fromEntry ? revisionKindOf(fromEntry) : null,
       to: revisionId,
       text: formatDocumentDiff(diff),
       diff,

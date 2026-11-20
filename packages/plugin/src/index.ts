@@ -1,8 +1,9 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Plugin } from "@opencode/plugin";
+import { Plugin, Skill } from "@opencode/plugin";
 import { ArtifactStore, defaultWireframesRoot } from "@wireframer/core";
+import { openWorkspaceUrl } from "./open-workspace";
 import { createWireframeTools, WIREFRAME_NAMESPACE } from "./tools";
 import { startWorkspaceServer, type WorkspaceServer } from "./workspace-server";
 
@@ -17,6 +18,29 @@ type ToolEditor = Parameters<
 const NAMESPACE_DESCRIPTION =
   "Inspect semantic wireframes, run the review loop and hand approved revisions to implementation.";
 
+function resolveSkillPath(): string | null {
+  try {
+    return fileURLToPath(
+      new URL("./skills/wireframe-review/SKILL.md", import.meta.url),
+    );
+  } catch {
+    // Bundlers and test runners may not expose a file URL.
+    return null;
+  }
+}
+
+const SKILL_DESCRIPTION =
+  "Use when a request or plan involves visual or UI changes: capture the existing screen, propose a wireframe revision, and have the user review it before implementing.";
+
+const COMMAND_INSTRUCTIONS = [
+  "Follow the wireframe review workflow:",
+  "1. If the affected screen is not captured yet, call wireframe_capture with a semantic document of the existing UI.",
+  "2. Call wireframe_revise with the proposed document so the change is diffed against the capture.",
+  "3. Call wireframe_workspace and give the user the URL. Do not implement before approval.",
+  "4. After review, read notes with wireframe_review, revise as needed, and let the user approve the current revision.",
+  "5. Only then call wireframe_implement and implement the approved change set.",
+].join("\n");
+
 export interface WireframerWorkspaceOptions {
   /** Built workspace directory. Defaults to `packages/web-app/dist` then `./workspace`. */
   assetsDir?: string | null;
@@ -28,6 +52,10 @@ export interface WireframerPluginOptions {
   rootDir: string;
   /** Omit to run tools without the workspace server (unit tests, headless use). */
   workspace?: WireframerWorkspaceOptions;
+  /** Open the workspace when the tool returns a URL. Defaults to false in tests. */
+  openWorkspace?: boolean;
+  /** Skill file override for tests and packaged layouts. */
+  skillPath?: string;
 }
 
 function resolveWorkspaceAssets(explicit?: string | null): string | null {
@@ -50,14 +78,69 @@ function registerTools(
   editor: ToolEditor,
   store: ArtifactStore,
   workspaceUrl: () => string | null,
+  openWorkspace: boolean,
 ): void {
   editor.namespace({
     name: WIREFRAME_NAMESPACE,
     description: NAMESPACE_DESCRIPTION,
   });
 
-  for (const tool of createWireframeTools(store, { workspaceUrl })) {
+  for (const tool of createWireframeTools(store, {
+    workspaceUrl,
+    ...(openWorkspace ? { openWorkspace: openWorkspaceUrl } : {}),
+  })) {
     editor.add(tool as Parameters<ToolEditor["add"]>[0]);
+  }
+}
+
+async function registerSkill(
+  ctx: SetupContext,
+  explicitPath?: string,
+): Promise<void> {
+  try {
+    const skillPath = explicitPath ?? resolveSkillPath();
+    if (!skillPath || !existsSync(skillPath)) {
+      return;
+    }
+    const content = readFileSync(skillPath, "utf8");
+    await ctx.skill.transform((editor) => {
+      editor.add({
+        id: Skill.ID.make("wireframe-review"),
+        name: Skill.Name.make("Wireframe review"),
+        description: SKILL_DESCRIPTION,
+        path: Skill.Info.fields.path.make(skillPath),
+        content,
+        autoinvoke: true,
+      });
+    });
+  } catch (error) {
+    console.warn(
+      `[wireframer] could not register the wireframe skill: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
+async function registerCommand(ctx: SetupContext): Promise<void> {
+  try {
+    await ctx.command.transform((editor) => {
+      editor.add({
+        name: "wireframe",
+        description:
+          "Capture the current UI, propose the visual change and open the review board.",
+        execute: async ({ sessionID, prompt, delivery }) => {
+          await ctx.session.prompt({
+            ...prompt,
+            sessionID,
+            delivery,
+            text: `${prompt.text}\n\n${COMMAND_INSTRUCTIONS}`,
+          });
+        },
+      });
+    });
+  } catch (error) {
+    console.warn(
+      `[wireframer] could not register the /wireframe command: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 
@@ -90,6 +173,14 @@ async function startWorkspace(
   }
 }
 
+function shouldOpenWorkspace(configured: unknown): boolean {
+  if (typeof configured === "boolean") {
+    return configured;
+  }
+  const env = process.env.WIREFRAMER_OPEN_WORKSPACE;
+  return env !== "0" && env?.toLowerCase() !== "false";
+}
+
 /**
  * Builds the plugin around a store root. Tests inject a temporary directory and
  * omit `workspace` to skip the HTTP server.
@@ -108,8 +199,10 @@ export function createWireframerPlugin(
       }
 
       await ctx.tool.transform((editor) =>
-        registerTools(editor, store, () => server?.url ?? null),
+        registerTools(editor, store, () => server?.url ?? null, options.openWorkspace ?? false),
       );
+      await registerSkill(ctx, options.skillPath);
+      await registerCommand(ctx);
 
       return async () => {
         await server?.close();
@@ -138,9 +231,13 @@ export default Plugin.define({
         : DEFAULT_WORKSPACE_PORT,
     });
 
+    const openWorkspace = shouldOpenWorkspace(ctx.options.openWorkspace);
+
     await ctx.tool.transform((editor) =>
-      registerTools(editor, store, () => server?.url ?? null),
+      registerTools(editor, store, () => server?.url ?? null, openWorkspace),
     );
+    await registerSkill(ctx);
+    await registerCommand(ctx);
 
     return async () => {
       await server?.close();

@@ -11,6 +11,7 @@ export interface RevisionHistoryProps {
   approving: boolean;
   approvalHint: string | null;
   diffText: string | null;
+  diffLabel: string;
   reviewer: string;
   onReviewerChange: (value: string) => void;
   onSelect: (revisionId: string) => void;
@@ -24,6 +25,7 @@ export function RevisionHistory({
   approving,
   approvalHint,
   diffText,
+  diffLabel,
   reviewer,
   onReviewerChange,
   onSelect,
@@ -52,6 +54,9 @@ export function RevisionHistory({
                   <code className="font-mono">{revision.id}</code>
                   {revision.current ? (
                     <Badge variant="secondary">current</Badge>
+                  ) : null}
+                  {revision.kind === "baseline" ? (
+                    <Badge variant="outline">current UI</Badge>
                   ) : null}
                   {revision.approved ? <Badge>approved</Badge> : null}
                   {revision.boardStatus === "pending" ? (
@@ -95,7 +100,7 @@ export function RevisionHistory({
       {diffText ? (
         <details className="rounded-md border bg-muted/30 p-2">
           <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">
-            Changes in this revision
+            {diffLabel}
           </summary>
           <pre
             data-testid="revision-diff"

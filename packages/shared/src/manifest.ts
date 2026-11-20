@@ -23,6 +23,11 @@ export interface RevisionEntry {
    * exist on disk. Legacy revisions without this field are treated as attached.
    */
   boardStatus?: "pending" | "attached";
+  /**
+   * `baseline` captures the existing UI for comparison; `proposal` (default)
+   * is a change to review and approve.
+   */
+  revisionKind?: "baseline" | "proposal";
   /** Revision this one was derived from, when it is a revision. */
   basedOn?: string;
 }
@@ -52,6 +57,7 @@ export const RevisionEntrySchema: z.ZodType<RevisionEntry> = z.object({
   mappingFile: z.string().optional(),
   annotationsFile: z.string(),
   boardStatus: z.enum(["pending", "attached"]).optional(),
+  revisionKind: z.enum(["baseline", "proposal"]).optional(),
   basedOn: z.string().regex(REVISION_ID_PATTERN).optional(),
 });
 

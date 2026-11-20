@@ -33,6 +33,7 @@ export interface ReviewPanelProps {
   approving: boolean;
   approvalHint: string | null;
   diffText: string | null;
+  diffLabel: string;
   reviewer: string;
   onReviewerChange: (value: string) => void;
   onSelectRevision: (revisionId: string) => void;
@@ -66,6 +67,7 @@ export function ReviewPanel({
   approving,
   approvalHint,
   diffText,
+  diffLabel,
   reviewer,
   onReviewerChange,
   onSelectRevision,
@@ -111,6 +113,7 @@ export function ReviewPanel({
           approving={approving}
           approvalHint={approvalHint}
           diffText={diffText}
+          diffLabel={diffLabel}
           reviewer={reviewer}
           onReviewerChange={onReviewerChange}
           onSelect={onSelectRevision}

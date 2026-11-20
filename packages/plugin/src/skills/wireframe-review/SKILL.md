@@ -1,0 +1,98 @@
+---
+name: wireframe-review
+description: Use when a request or plan involves visual or UI changes. Capture the existing screen, propose the change as a wireframe revision, and have the user review it before implementing.
+---
+
+# Wireframe review
+
+Use the `wireframe` tools whenever a task changes how a screen looks or is
+structured: new UI, layout changes, new components, copy/label changes, states
+or empty screens. Skip them for pure backend, data or logic changes.
+
+## Workflow
+
+1. **Capture the existing UI first** when the artifact does not exist yet, or
+   when the code changed since the last baseline. Read the relevant components
+   and call `wireframe_capture` with a semantic document that represents the
+   screen as it is now.
+2. **Propose the change** by calling `wireframe_revise` with the updated
+   document. The revision is created on top of the baseline, so the diff shows
+   exactly what will change.
+3. **Open the review board**: call `wireframe_workspace` and give the user the
+   URL. Do not implement before the revision is approved.
+4. **Wait for review.** The user annotates the board; call `wireframe_review`
+   to read the notes, address them with another `wireframe_revise`, and let the
+   user approve the current revision.
+5. **Implement only after approval**: call `wireframe_implement`; it returns the
+   approved document path and, for a baseline-based proposal, the change set to
+   implement. Do not apply unreviewed visual changes.
+
+## Capture rules
+
+- Model only what you can see in the code. Do not invent sections.
+- Scope the document to the screen(s) being changed, not the whole app.
+- Use the same screen ids and stable element ids across revisions, so diffs and
+  annotations stay attached. Only add or remove ids when the structure changes.
+- Put uncertainty in the screen `notes` and mention it in your reply; the human
+  confirms the capture on the board.
+- Keep the design grayscale. Wireframes communicate structure, not final colour.
+
+## Component mapping
+
+| Code | Primitive |
+|---|---|
+| page title / `h1`–`h3` | `header` (`level`) |
+| paragraph / helper text | `text` (`muted` for secondary) |
+| `Button` | `button` (`variant`) |
+| `Input` / search field | `input` |
+| `Select` / dropdown | `select` |
+| `Checkbox` | `checkbox` |
+| `Table` / data grid | `table` (`columns`, `rows`) |
+| `Card` / panel | `card` (`title`, children) |
+| sidebar / nav links | `navigation` |
+| avatar | `avatar` |
+| separator | `divider` |
+| icon-only control | `icon` |
+| image / illustration | `image` |
+| dialog / tabs / unmodelled group | `container` with a `label` describing it |
+| layout (`flex`, grid, stack) | `column` / `row` with `gap`, `padding`, `align` |
+
+Use `responsive.fullWidthBelow` for elements that stretch on narrow viewports
+and `responsive.hideBelow` for elements hidden on mobile.
+
+## Document shape
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "settings-api-keys",
+  "title": "API Key Management",
+  "screens": [
+    {
+      "id": "api-keys",
+      "title": "API Keys",
+      "viewport": { "width": 1280, "height": 900, "device": "desktop" },
+      "layout": {
+        "type": "column",
+        "padding": 32,
+        "gap": 20,
+        "children": [
+          { "id": "page-header", "type": "header", "title": "API Keys", "level": 1 },
+          { "id": "create-key", "type": "button", "label": "Create API Key" }
+        ]
+      }
+    }
+  ]
+}
+```
+
+Ids must be unique across the document and stable between revisions. Use the
+reference fixture (`packages/shared/src/fixtures.ts`) as a complete example.
+
+## Approval rules
+
+- Only proposal revisions can be approved; a baseline is a capture for
+  comparison.
+- Approval is per revision. A new revision invalidates the previous approval.
+- `wireframe_implement` refuses revisions with open annotations or without
+  approval. Resolve notes or revise instead of bypassing the gate.

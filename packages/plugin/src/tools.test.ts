@@ -145,6 +145,17 @@ describe("wireframe_workspace", () => {
     );
   });
 
+  it("opens the workspace when the opener is enabled", async () => {
+    const opened: string[] = [];
+    const workspace = createWireframeTools(store, {
+      workspaceUrl: () => "http://127.0.0.1:4319",
+      openWorkspace: (url) => opened.push(url),
+    }).find((tool) => tool.name === "workspace")!;
+
+    await workspace.execute({});
+    expect(opened).toEqual(["http://127.0.0.1:4319"]);
+  });
+
   it("explains when the server is not running", async () => {
     const workspace = createWireframeTools(store).find(
       (tool) => tool.name === "workspace",
@@ -211,6 +222,7 @@ describe("wireframe_review", () => {
       artifactId: "settings-api-keys",
       revisionId: "rev-001",
       boardStatus: "attached",
+      kind: "proposal",
       open: 1,
       resolved: 1,
       approved: false,
@@ -339,6 +351,24 @@ describe("wireframe_revise", () => {
     expect(previous.document.screens[0]?.title).toBe("API Keys");
   });
 
+  it("labels the diff against a captured baseline", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("capture").execute({ document });
+
+    const result = await tool("revise").execute({
+      document: withButtonLabel(document, "Add key"),
+    });
+
+    expect(result.metadata).toMatchObject({
+      ok: true,
+      revisionId: "rev-002",
+      basedOn: "rev-001",
+      boardStatus: "pending",
+    });
+    expect(result.content).toContain("Semantic diff vs current UI:");
+    expect(result.content).toContain("~ create-key");
+  });
+
   it("refuses a no-op revision and unknown artifacts", async () => {
     const document = createSettingsApiKeysDocument();
     await tool("generate").execute({ document });
@@ -448,6 +478,28 @@ describe("wireframe_implement", () => {
     expect(result.content).toContain("Implement this approved revision.");
   });
 
+  it("includes the change set relative to a captured baseline", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("capture").execute({ document });
+    await tool("revise").execute({
+      document: withButtonLabel(document, "Add key"),
+    });
+    await attach(store, document.id, "rev-002");
+    await store.approveRevision(document.id, "rev-002", "reviewer");
+
+    const result = await tool("implement").execute({
+      artifactId: document.id,
+    });
+
+    expect(result.metadata).toMatchObject({
+      ok: true,
+      revisionId: "rev-002",
+      basedOn: "rev-001",
+    });
+    expect(result.content).toContain("Changes to implement vs current UI:");
+    expect(result.content).toContain("~ create-key");
+  });
+
   it("refuses historical revisions and missing artifact ids", async () => {
     const document = createSettingsApiKeysDocument();
     await tool("generate").execute({ document });
@@ -471,6 +523,57 @@ describe("wireframe_implement", () => {
     expect(missing.metadata).toEqual({
       ok: false,
       reason: "missing-artifact-id",
+    });
+  });
+});
+
+describe("wireframe_capture", () => {
+  it("creates a baseline artifact and refuses approval for it", async () => {
+    const document = createSettingsApiKeysDocument();
+
+    const result = await tool("capture").execute({ document });
+
+    expect(result.metadata).toMatchObject({
+      ok: true,
+      artifactId: "settings-api-keys",
+      revisionId: "rev-001",
+      kind: "baseline",
+      boardStatus: "pending",
+    });
+    expect(result.content).toContain("baseline");
+    expect(result.content).toContain("wireframe_revise");
+
+    const revision = await store.readRevision("settings-api-keys", "rev-001");
+    expect(revision.revisionKind).toBe("baseline");
+
+    const approval = await tool("approve").execute({
+      artifactId: "settings-api-keys",
+    });
+    expect(approval.metadata).toMatchObject({
+      ok: false,
+      reason: "baseline-not-approvable",
+    });
+  });
+
+  it("captures a baseline for an existing artifact and refuses a no-op", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("generate").execute({
+      document: withButtonLabel(document, "Add key"),
+    });
+
+    const capture = await tool("capture").execute({ document });
+    expect(capture.metadata).toMatchObject({
+      ok: true,
+      revisionId: "rev-002",
+      kind: "baseline",
+      basedOn: "rev-001",
+    });
+    expect(capture.content).toContain("baseline, based on rev-001");
+
+    const noop = await tool("capture").execute({ document });
+    expect(noop.metadata).toMatchObject({
+      ok: false,
+      reason: "no-semantic-changes",
     });
   });
 });

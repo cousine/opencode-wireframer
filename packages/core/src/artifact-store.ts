@@ -78,12 +78,14 @@ export interface CreateArtifactInput extends RevisionPayload {
 export interface CreateDocumentArtifactInput {
   document: WireframeDocument;
   title?: string;
+  revisionKind?: "baseline" | "proposal";
 }
 
 export interface AddDocumentRevisionInput {
   document: WireframeDocument;
   /** Defaults to the artifact's current revision. */
   basedOn?: string;
+  revisionKind?: "baseline" | "proposal";
 }
 
 export interface AttachBoardInput {
@@ -100,11 +102,17 @@ export interface StoredRevision {
   mapping: SemanticObjectMapping | null;
   annotations: AnnotationDocument;
   boardStatus: BoardStatus;
+  revisionKind: "baseline" | "proposal";
 }
 
 export interface AddedRevision {
   manifest: ArtifactManifest;
   revision: RevisionEntry;
+}
+
+/** Entries without a kind are proposals. */
+export function revisionKindOf(entry: RevisionEntry): "baseline" | "proposal" {
+  return entry.revisionKind ?? "proposal";
 }
 
 /** Legacy entries without the field are attached when they have board files. */
@@ -376,6 +384,7 @@ export class ArtifactStore {
     return this.createArtifactWith(document.id, {
       document,
       title: input.title,
+      revisionKind: input.revisionKind,
     });
   }
 
@@ -401,6 +410,7 @@ export class ArtifactStore {
     return this.addRevisionWith(artifactId, {
       document,
       basedOn: input.basedOn,
+      revisionKind: input.revisionKind,
     });
   }
 
@@ -504,6 +514,11 @@ export class ArtifactStore {
       if (!entry) {
         throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
       }
+      if (revisionKindOf(entry) === "baseline") {
+        throw new Error(
+          `Revision "${revisionId}" is a baseline capture of the existing UI and cannot be approved; capture is for comparison`,
+        );
+      }
       if (boardStatusOf(entry) === "pending") {
         throw new Error(
           `Revision "${revisionId}" has no rendered board yet; open the workspace and render it before approving`,
@@ -595,6 +610,7 @@ export class ArtifactStore {
     input: {
       document: WireframeDocument;
       title?: string;
+      revisionKind?: "baseline" | "proposal";
       board?: string;
       mapping?: SemanticObjectMapping;
     },
@@ -618,6 +634,7 @@ export class ArtifactStore {
         revisionId,
         document: input.document,
         timestamp,
+        ...(input.revisionKind ? { revisionKind: input.revisionKind } : {}),
         ...(input.board && input.mapping
           ? { board: input.board, mapping: input.mapping }
           : {}),
@@ -648,6 +665,7 @@ export class ArtifactStore {
       board?: string;
       mapping?: SemanticObjectMapping;
       basedOn?: string;
+      revisionKind?: "baseline" | "proposal";
     },
   ): Promise<AddedRevision> {
     assertDocumentBelongsTo(input.document, artifactId);
@@ -670,6 +688,7 @@ export class ArtifactStore {
         document: input.document,
         timestamp,
         basedOn,
+        ...(input.revisionKind ? { revisionKind: input.revisionKind } : {}),
         ...(input.board && input.mapping
           ? { board: input.board, mapping: input.mapping }
           : {}),
@@ -711,6 +730,7 @@ export class ArtifactStore {
     document: WireframeDocument;
     timestamp: string;
     basedOn?: string;
+    revisionKind?: "baseline" | "proposal";
     board?: string;
     mapping?: SemanticObjectMapping;
   }): Promise<RevisionEntry> {
@@ -728,6 +748,7 @@ export class ArtifactStore {
         ? { boardFile: paths.boardFile, mappingFile: paths.mappingFile }
         : {}),
       ...(input.basedOn ? { basedOn: input.basedOn } : {}),
+      ...(input.revisionKind ? { revisionKind: input.revisionKind } : {}),
     };
 
     const directory = this.artifactDir(artifactId);
@@ -779,6 +800,7 @@ export class ArtifactStore {
         board: null,
         mapping: null,
         boardStatus: "pending",
+        revisionKind: revisionKindOf(entry),
       };
     }
 
@@ -800,6 +822,7 @@ export class ArtifactStore {
       board,
       mapping,
       boardStatus: "attached",
+      revisionKind: revisionKindOf(entry),
     };
   }
 

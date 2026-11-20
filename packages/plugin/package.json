@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "rm -rf dist && bun build src/index.ts src/workspace-server.ts --target=node --format=esm --outdir=dist --external @opencode/plugin --external @opencode/plugin/*"
+    "build": "rm -rf dist && bun build src/index.ts src/workspace-server.ts --target=node --format=esm --outdir=dist --external @opencode/plugin --external @opencode/plugin/* && cp -R src/skills dist/skills"
   },
   "dependencies": {
     "@opencode/plugin": "^2.3.2",

@@ -13,6 +13,7 @@ const revisions: RevisionSummary[] = [
     approved: true,
     open: 0,
     resolved: 2,
+    kind: "proposal",
   },
   {
     id: "rev-002",
@@ -23,6 +24,7 @@ const revisions: RevisionSummary[] = [
     approved: false,
     open: 1,
     resolved: 0,
+    kind: "proposal",
   },
 ];
 
@@ -34,6 +36,7 @@ function renderHistory(overrides: Partial<Parameters<typeof RevisionHistory>[0]>
     approving: false,
     approvalHint: "The board must be rendered before this revision can be approved.",
     diffText: "Elements: ~1 changed\n  ~ create-key",
+    diffLabel: "Changes in this revision",
     reviewer: "",
     onReviewerChange: vi.fn(),
     onSelect: vi.fn(),
