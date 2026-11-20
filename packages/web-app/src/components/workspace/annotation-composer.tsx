@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MousePointer2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -22,7 +23,8 @@ export function AnnotationComposer({ target, onSubmit }: AnnotationComposerProps
 
   return (
     <div className="space-y-1.5 rounded-md border p-2">
-      <p className="text-[10px] text-muted-foreground">
+      <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <MousePointer2 className="size-3" aria-hidden />
         {target ? `Target: ${target}` : "Select an element to add a note."}
       </p>
       <Textarea
@@ -44,6 +46,7 @@ export function AnnotationComposer({ target, onSubmit }: AnnotationComposerProps
         onClick={submit}
         disabled={!target || trimmed.length === 0}
       >
+        <Plus />
         Add note
       </Button>
     </div>

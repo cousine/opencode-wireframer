@@ -4,7 +4,7 @@ Visual wireframing for coding agents. Agents generate editable wireframes, you
 annotate them on a canvas, and the annotations flow back into the
 implementation plan.
 
-**Status: Milestone 7 — discard revisions and multi-select annotations.**
+**Status: Milestone 8 — live revision updates and UI polish.**
 
 ## What works today
 
@@ -32,6 +32,10 @@ implementation plan.
   only-active revisions cannot be discarded.
 - Multi-select annotations: select several elements and write one note; the
   prompt lists every target and the marker sits at the group's union.
+- Live updates: the workspace polls a lightweight state endpoint and reloads
+  automatically when the agent captures, revises or discards a revision.
+- Icon-led UI: section headings, revision badges, actions and the live
+  indicator use lucide icons consistently.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make
   "wireframe it before implementing" the default for visual work.
 - The workspace opens in the browser when `wireframe_workspace` runs (local
@@ -42,9 +46,8 @@ implementation plan.
   `wireframe_implement`.
 - Unit, component, plugin and two-host Playwright coverage.
 
-See [docs/m7-review-controls.md](docs/m7-review-controls.md) for the current
-record, and `docs/m0-poc.md` … `docs/m6-review-workflow.md` for earlier
-milestones.
+See [docs/m8-live-updates.md](docs/m8-live-updates.md) for the current record,
+and `docs/m0-poc.md` … `docs/m7-review-controls.md` for earlier milestones.
 
 ## Repository layout
 
@@ -139,7 +142,8 @@ Then:
    change and open the board. You can also use `/wireframe <request>`.
 4. Inspect the board, resolve or add notes, then review the diff against the
    captured baseline and approve. Discard a bad revision (with confirmation)
-   without deleting its history.
+   without deleting its history. When the agent publishes a new revision, the
+   board updates automatically.
 5. Call `wireframe_implement` for the change set, or `wireframe_review` to read
    notes for another pass.
 
@@ -190,7 +194,7 @@ Boards Pro (proprietary freemium license) and tldraw (source-available,
 commercial license). Excalidraw is MIT licensed. The adapter boundary keeps the
 engine replaceable: semantic ids never depend on Excalidraw object ids.
 
-## Known limitations (Milestone 7)
+## Known limitations (Milestone 8)
 
 - Review-mode locking is enforced by the workspace layer, not a sandbox inside
   Excalidraw. It protects wireframe objects; annotation objects stay editable.
@@ -207,5 +211,7 @@ engine replaceable: semantic ids never depend on Excalidraw object ids.
   from the workspace.
 - Multi-select notes have one marker at the group's top-left; there is no
   per-element marker.
+- Auto-reload polls every three seconds and always switches to the newest
+  revision; there is no push channel or multi-user merge.
 - The plugin is only installable from a local build; npm publishing, packaged
   workspace assets and CI remain open.

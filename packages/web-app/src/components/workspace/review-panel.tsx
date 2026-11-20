@@ -1,3 +1,11 @@
+import {
+  Archive,
+  Boxes,
+  GitBranch,
+  ListTree,
+  MessageSquare,
+  MousePointer2,
+} from "lucide-react";
 import type { WorkspaceMappingRow } from "@/hooks/use-workspace";
 import { Badge } from "@/components/ui/badge";
 import type { Annotation } from "@wireframer/annotation-engine";
@@ -7,6 +15,7 @@ import { AnnotationComposer } from "./annotation-composer";
 import { AnnotationsPanel } from "./annotations-panel";
 import { DocumentSummary, type DocumentSummaryScreen } from "./document-summary";
 import { RevisionHistory } from "./revision-history";
+import { SectionHeading } from "./section-heading";
 import { SemanticMappingTable } from "./semantic-mapping-table";
 import { SnapshotPreview } from "./snapshot-preview";
 import { StatusLine } from "./status-line";
@@ -100,9 +109,7 @@ export function ReviewPanel({
   return (
     <aside className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto bg-background p-4">
       <section className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Artifact
-        </h2>
+        <SectionHeading icon={Boxes}>Artifact</SectionHeading>
         <DocumentSummary
           artifactId={artifactId}
           title={title}
@@ -116,9 +123,7 @@ export function ReviewPanel({
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Revisions
-        </h2>
+        <SectionHeading icon={GitBranch}>Revisions</SectionHeading>
         <RevisionHistory
           revisions={revisions}
           viewedRevisionId={viewedRevisionId}
@@ -139,9 +144,7 @@ export function ReviewPanel({
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Selected target
-        </h2>
+        <SectionHeading icon={MousePointer2}>Selected target</SectionHeading>
         {selectedRefs.length === 1 ? (
           <div className="space-y-1 rounded-md border p-2 text-xs">
             <div className="flex items-center gap-2">
@@ -180,9 +183,7 @@ export function ReviewPanel({
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Annotations
-        </h2>
+        <SectionHeading icon={MessageSquare}>Annotations</SectionHeading>
         <AnnotationComposer
           target={selectedTarget}
           onSubmit={onAddAnnotation}
@@ -199,16 +200,12 @@ export function ReviewPanel({
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Semantic id mapping
-        </h2>
+        <SectionHeading icon={ListTree}>Semantic id mapping</SectionHeading>
         <SemanticMappingTable rows={mapping} />
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Persisted snapshot
-        </h2>
+        <SectionHeading icon={Archive}>Persisted snapshot</SectionHeading>
         <SnapshotPreview snapshot={snapshot} />
       </section>
     </aside>

@@ -8,7 +8,7 @@ export function AppHeader() {
       </div>
       <h1 className="text-sm font-semibold tracking-tight">Wireframer</h1>
       <Badge variant="outline" className="text-muted-foreground">
-        Milestone 7 · discard + multi-select
+        Milestone 8 · live updates + icons
       </Badge>
       <span className="ml-auto hidden truncate text-xs text-muted-foreground lg:block">
         Reference fixture · settings / API keys

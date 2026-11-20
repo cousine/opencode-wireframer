@@ -2,6 +2,7 @@ import type { AnnotationDocument } from "@wireframer/annotation-engine";
 import type { SemanticObjectMapping } from "@wireframer/shared";
 import type {
   ArtifactPayload,
+  ArtifactState,
   ArtifactSummary,
   RevisionDiff,
   RevisionSummary,
@@ -45,6 +46,14 @@ export async function loadArtifact(
 ): Promise<ArtifactPayload> {
   return request<ArtifactPayload>(
     `/api/wireframes/${encodeURIComponent(artifactId)}`,
+  );
+}
+
+export async function loadArtifactState(
+  artifactId: string,
+): Promise<ArtifactState> {
+  return request<ArtifactState>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/state`,
   );
 }
 

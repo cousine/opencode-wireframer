@@ -58,6 +58,11 @@ async function route(
     return;
   }
 
+  if (revisions === "state" && req.method === "GET") {
+    sendJson(res, 200, await service.state(artifactId));
+    return;
+  }
+
   if (!revisions && req.method === "GET") {
     sendJson(res, 200, await service.read(artifactId));
     return;

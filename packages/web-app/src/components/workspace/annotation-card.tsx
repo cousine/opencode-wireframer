@@ -1,4 +1,11 @@
 import { useState } from "react";
+import {
+  Check,
+  Pencil,
+  RotateCcw,
+  Trash2,
+  X,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -68,6 +75,7 @@ export function AnnotationCard({
                 setEditing(false);
               }}
             >
+              <Check />
               Save
             </Button>
             <Button
@@ -79,6 +87,7 @@ export function AnnotationCard({
                 setEditing(false);
               }}
             >
+              <X />
               Cancel
             </Button>
           </div>
@@ -101,6 +110,7 @@ export function AnnotationCard({
           className="h-6 px-2 text-[11px]"
           onClick={() => onToggleStatus(annotation.id)}
         >
+          {resolved ? <RotateCcw /> : <Check />}
           {resolved ? "Reopen" : "Resolve"}
         </Button>
         <Button
@@ -112,6 +122,7 @@ export function AnnotationCard({
             setEditing(true);
           }}
         >
+          <Pencil />
           Edit
         </Button>
         <Button
@@ -120,6 +131,7 @@ export function AnnotationCard({
           className="h-6 px-2 text-[11px] text-muted-foreground"
           onClick={() => onDelete(annotation.id)}
         >
+          <Trash2 />
           Delete
         </Button>
       </div>

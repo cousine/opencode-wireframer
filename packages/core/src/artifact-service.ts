@@ -7,12 +7,14 @@ import {
 } from "@wireframer/shared";
 import type {
   ArtifactPayload,
+  ArtifactState,
   ArtifactSummary,
   RevisionDiff,
   RevisionSummary,
 } from "./api-types";
 import {
   ArtifactStore,
+  boardStatusOf,
   revisionKindOf,
   type StoredRevision,
 } from "./artifact-store";
@@ -49,6 +51,29 @@ export class ArtifactService {
       });
     }
     return summaries;
+  }
+
+  async state(artifactId: string): Promise<ArtifactState> {
+    const manifest = await this.store.readManifest(artifactId);
+    const entry = manifest.revisions.find(
+      (item) => item.id === manifest.currentRevision,
+    );
+    if (!entry) {
+      throw new Error(
+        `Manifest of "${artifactId}" points at missing revision "${manifest.currentRevision}"`,
+      );
+    }
+    const approved = manifest.approvals.some(
+      (approval) => approval.revisionId === manifest.currentRevision,
+    );
+    return {
+      artifactId,
+      currentRevision: manifest.currentRevision,
+      revisionCount: manifest.revisions.length,
+      boardStatus: boardStatusOf(entry),
+      approvedRevisionId: approved ? manifest.currentRevision : null,
+      updatedAt: manifest.updatedAt,
+    };
   }
 
   async read(artifactId: string): Promise<ArtifactPayload> {

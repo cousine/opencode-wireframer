@@ -107,6 +107,23 @@ describe("workspace server", () => {
     expect(payload.annotations.annotations).toEqual([
       expect.objectContaining({ id: "ann-001", status: "open" }),
     ]);
+
+    const state = (await fetch(
+      `${server.url}/api/wireframes/settings-api-keys/state`,
+    ).then((response) => response.json())) as {
+      currentRevision: string;
+      revisionCount: number;
+      boardStatus: string;
+      approvedRevisionId: string | null;
+    };
+    expect(state).toEqual({
+      artifactId: "settings-api-keys",
+      currentRevision: "rev-001",
+      revisionCount: 1,
+      boardStatus: "pending",
+      approvedRevisionId: null,
+      updatedAt: expect.any(String),
+    });
   });
 
   it("persists annotations, boards and approvals", async () => {
@@ -173,6 +190,15 @@ describe("workspace server", () => {
     expect(updated.revision.boardStatus).toBe("attached");
     expect(updated.manifest.approvals[0]?.approvedBy).toBe("reviewer");
     expect(updated.annotations.annotations[0]?.status).toBe("resolved");
+
+    const state = (await fetch(
+      `${server.url}/api/wireframes/settings-api-keys/state`,
+    ).then((response) => response.json())) as {
+      boardStatus: string;
+      approvedRevisionId: string | null;
+    };
+    expect(state.boardStatus).toBe("attached");
+    expect(state.approvedRevisionId).toBe("rev-001");
   });
 
   it("falls back to the next free port", async () => {

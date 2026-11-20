@@ -36,6 +36,7 @@ import {
   listArtifacts,
   listRevisions,
   loadArtifact,
+  loadArtifactState,
   loadRevision,
   loadRevisionDiff,
   saveArtifactAnnotations,
@@ -321,6 +322,63 @@ export function useWorkspaceBoard() {
     }
   }, []);
 
+  const pollInFlightRef = useRef(false);
+
+  const pollForUpdates = useCallback(async () => {
+    if (
+      typeof globalThis.document !== "undefined" &&
+      globalThis.document.visibilityState === "hidden"
+    ) {
+      return;
+    }
+    if (pollInFlightRef.current) {
+      return;
+    }
+    pollInFlightRef.current = true;
+
+    try {
+      const current = latestRef.current.remote;
+      if (!current) {
+        const artifacts = await listArtifacts();
+        const first = artifacts[0];
+        if (!first) {
+          return;
+        }
+        const payload = await loadArtifact(first.artifactId);
+        applyPayload(payload);
+        void refreshHistory(first.artifactId);
+        void refreshDiff(first.artifactId, payload.revision.id);
+        setStatus({
+          kind: "success",
+          message: `New artifact ${first.artifactId} ${payload.revision.id} loaded automatically.`,
+        });
+        return;
+      }
+
+      const state = await loadArtifactState(current.manifest.artifactId);
+      if (
+        state.currentRevision === current.revision.id &&
+        state.revisionCount === current.manifest.revisions.length
+      ) {
+        return;
+      }
+
+      const payload = await loadArtifact(current.manifest.artifactId);
+      applyPayload(payload);
+      await refreshHistory(current.manifest.artifactId);
+      void refreshDiff(current.manifest.artifactId, payload.revision.id);
+      setStatus({
+        kind: "success",
+        message: `New revision ${payload.revision.id} loaded automatically.`,
+      });
+    } catch {
+      // The artifact API may be temporarily unavailable; retry next tick.
+    } finally {
+      pollInFlightRef.current = false;
+    }
+  }, [applyPayload, refreshDiff, refreshHistory]);
+
+
   useEffect(() => {
     let cancelled = false;
 
@@ -365,6 +423,13 @@ export function useWorkspaceBoard() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      void pollForUpdates();
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [pollForUpdates]);
 
   const autosave = useCallback(() => {
     const current = latestRef.current;

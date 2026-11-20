@@ -1,3 +1,4 @@
+import { ClipboardCopy, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Annotation } from "@wireframer/annotation-engine";
 import { AnnotationCard } from "./annotation-card";
@@ -34,6 +35,7 @@ export function AnnotationsPanel({
           onClick={onCopyPrompt}
           disabled={stats.open === 0}
         >
+          <ClipboardCopy />
           Copy prompt
         </Button>
       </div>
@@ -58,7 +60,8 @@ export function AnnotationsPanel({
       )}
 
       <details className="rounded-md border bg-muted/30 p-2">
-        <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">
+        <summary className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-muted-foreground">
+          <FileText className="size-3" aria-hidden />
           Revision prompt
         </summary>
         <pre

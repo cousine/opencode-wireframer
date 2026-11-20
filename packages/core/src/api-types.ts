@@ -32,6 +32,16 @@ export interface RevisionSummary {
   discarded: boolean;
 }
 
+/** Cheap snapshot used by the workspace to detect agent updates. */
+export interface ArtifactState {
+  artifactId: string;
+  currentRevision: string;
+  revisionCount: number;
+  boardStatus: "pending" | "attached";
+  approvedRevisionId: string | null;
+  updatedAt: string;
+}
+
 /** Semantic diff between a revision and its base. */
 export interface RevisionDiff {
   from: string | null;

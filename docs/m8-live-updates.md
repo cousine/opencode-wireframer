@@ -1,0 +1,72 @@
+# Milestone 8 — Live revision updates and UI icon polish
+
+Verification record for automatic workspace reloads and the icon pass.
+
+## Auto-reload
+
+When the agent generates, captures, revises or discards a revision while the
+workspace is open, the board now updates without pressing **Reload revision**.
+
+Implementation:
+
+- New cheap endpoint: `GET /api/wireframes/:id/state` returns
+  `{ currentRevision, revisionCount, boardStatus, approvedRevisionId, updatedAt }`
+  from the manifest only — no board or annotation payloads.
+- The workspace polls every 3 seconds while the page is visible
+  (`document.visibilityState`), with a single in-flight guard.
+- It reloads when `currentRevision` or `revisionCount` changes, then refreshes
+  the history and diff panels. The status line reports
+  “New revision rev-N loaded automatically.”
+- With no artifact loaded (fixture fallback), polling checks for a new artifact
+  and loads the first one, so a just-generated artifact appears without a
+  manual reload.
+- Same-revision changes (autosave, attachment, approval, annotations) do not
+  trigger a reload, so local work is not clobbered.
+- Poll failures are ignored and retried; **Reload revision** remains available.
+
+Coverage:
+
+- Service/HTTP test for the state payload before and after board attachment and
+  approval.
+- Playwright: after approval, the test writes a new revision directly through
+  `ArtifactStore`; the open page switches to `rev-002` within the poll window
+  without any user action.
+
+## Icons and layout polish
+
+- New `SectionHeading` component renders every panel heading with a lucide icon
+  (artifact, revisions, selection, annotations, mapping, snapshot).
+- Revision list badges carry icons: `Monitor` for current UI, `ShieldCheck`
+  approved, `ArchiveX` discarded, `Clock` pending; a green `Radio` marks the
+  live auto-reload state.
+- Actions now have consistent icons: approve (shield/loader), discard
+  (trash/alert/loader), resolve (check), reopen (rotate), edit (pencil), delete
+  (trash), save (check), cancel (x), add note (plus), copy prompt (clipboard),
+  revision prompt (file), diff (compare), reviewer (user).
+- Icons are decorative (`aria-hidden`), so accessible names and existing tests
+  continue to use the text labels.
+- Component test for `SectionHeading`; existing interaction tests still pass.
+
+## Verification results
+
+| Check | Result |
+|---|---|
+| `bun run typecheck:all` | pass |
+| `bun run test` | 144 tests across 23 files |
+| `bun run build` | pass (plugin bundle + skill assets + web build) |
+| `bun run test:browser` | 2 Playwright tests pass, including auto-reload |
+| Visual check | panel headings, badges, buttons and the live indicator with icons |
+
+## Deliberate limitations
+
+- Updates are polled (3 s), not pushed; annotation text edited from another
+  client is not merged.
+- Auto-reload always follows the current revision; a historical revision being
+  viewed is replaced when the agent publishes a new one.
+- Icons are presentational only; there is no theme-specific icon set.
+- Publishing and auth remain open.
+
+## Next milestone
+
+Publishing and hardening: package web assets inside the plugin, auth for
+non-loopback use, CI, registry publish and implementation-state tracking.

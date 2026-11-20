@@ -1,4 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  ArtifactStore,
+  defaultWireframesRoot,
+} from "../../packages/core/src/index.ts";
+import { createSettingsApiKeysDocument } from "../../packages/shared/src/index.ts";
 
 interface ArtifactPayload {
   revision: { id: string; boardStatus: "pending" | "attached" };
@@ -122,4 +127,19 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(
     page.getByRole("button", { name: "Approve current revision" }),
   ).toBeDisabled();
+
+  // An agent-side revision is picked up without clicking Reload.
+  const store = new ArtifactStore({
+    rootDir: defaultWireframesRoot(process.cwd()),
+  });
+  await store.addDocumentRevision("settings-api-keys", {
+    document: {
+      ...createSettingsApiKeysDocument(),
+      title: "API Key Management v2",
+    },
+  });
+  await expect(page.getByText("rev-002", { exact: true }).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText("Auto-reload on")).toBeVisible();
 });

@@ -1,4 +1,16 @@
 import { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  ArchiveX,
+  Clock,
+  GitCompare,
+  Loader2,
+  Monitor,
+  Radio,
+  ShieldCheck,
+  Trash2,
+  User,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,6 +60,11 @@ export function RevisionHistory({
 
   return (
     <div className="space-y-2">
+      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+        <Radio className="size-3 text-emerald-600" aria-hidden />
+        Auto-reload on
+      </div>
+
       {revisions.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           No artifact revisions loaded.
@@ -72,14 +89,28 @@ export function RevisionHistory({
                     <Badge variant="secondary">current</Badge>
                   ) : null}
                   {revision.kind === "baseline" ? (
-                    <Badge variant="outline">current UI</Badge>
+                    <Badge variant="outline">
+                      <Monitor aria-hidden />
+                      current UI
+                    </Badge>
                   ) : null}
-                  {revision.approved ? <Badge>approved</Badge> : null}
+                  {revision.approved ? (
+                    <Badge>
+                      <ShieldCheck aria-hidden />
+                      approved
+                    </Badge>
+                  ) : null}
                   {revision.discarded ? (
-                    <Badge variant="outline">discarded</Badge>
+                    <Badge variant="outline">
+                      <ArchiveX aria-hidden />
+                      discarded
+                    </Badge>
                   ) : null}
                   {revision.boardStatus === "pending" ? (
-                    <Badge variant="outline">pending</Badge>
+                    <Badge variant="outline">
+                      <Clock aria-hidden />
+                      pending
+                    </Badge>
                   ) : null}
                 </span>
                 <span className="mt-0.5 block text-[10px] text-muted-foreground">
@@ -93,7 +124,8 @@ export function RevisionHistory({
       )}
 
       <label className="block space-y-1">
-        <span className="text-[10px] text-muted-foreground">
+        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <User className="size-3" aria-hidden />
           Reviewer (optional)
         </span>
         <Input
@@ -133,6 +165,9 @@ export function RevisionHistory({
         }}
         disabled={!canDiscard || discarding}
       >
+        {discarding ? <Loader2 className="animate-spin" /> : null}
+        {!discarding && confirming ? <AlertTriangle /> : null}
+        {!discarding && !confirming ? <Trash2 /> : null}
         {discarding
           ? "Discarding…"
           : confirming
@@ -145,7 +180,8 @@ export function RevisionHistory({
 
       {diffText ? (
         <details className="rounded-md border bg-muted/30 p-2">
-          <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">
+          <summary className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <GitCompare className="size-3" aria-hidden />
             {diffLabel}
           </summary>
           <pre
