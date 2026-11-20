@@ -104,9 +104,11 @@ describe("semantic wireframe schema", () => {
 
     expect(document.id).toBe("plugin-workspace");
     expect(document.metadata?.kind).toBe("self");
-    expect(document.screens).toHaveLength(1);
+    expect(document.screens).toHaveLength(2);
 
-    const ids = collectLayoutIds(document.screens[0]!.layout);
+    const ids = document.screens.flatMap((screen) =>
+      collectLayoutIds(screen.layout),
+    );
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of [
       "app-topbar",
@@ -117,6 +119,8 @@ describe("semantic wireframe schema", () => {
       "artifact-tabs",
       "artifact-current",
       "artifact-select",
+      "topbar-tooltip",
+      "reconnect-agent",
       "tab-artifact",
       "tab-revisions",
       "approve-revision",
@@ -128,6 +132,9 @@ describe("semantic wireframe schema", () => {
       "annotation-composer",
       "annotation-card",
       "revision-prompt",
+      "revision-history-card",
+      "revision-current-ui",
+      "revision-row-rev-006",
     ]) {
       expect(ids).toContain(id);
     }
@@ -137,6 +144,7 @@ describe("semantic wireframe schema", () => {
       "app-milestone",
       "app-context",
       "lock-wireframe",
+      "artifact-board",
     ]) {
       expect(ids).not.toContain(removed);
     }

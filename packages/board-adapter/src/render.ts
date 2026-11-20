@@ -281,6 +281,8 @@ function elementSkeletons(
     case "input":
     case "select":
       return [fieldSkeleton(laidOut, element, ctx)];
+    case "tooltip":
+      return [tooltipSkeleton(laidOut, element, ctx)];
     case "checkbox":
       return checkboxSkeletons(laidOut, element, ctx);
     case "table":
@@ -356,8 +358,9 @@ function fieldSkeleton(
   ctx: RenderContext,
 ): ExcalidrawElementSkeleton {
   const placeholder = element.placeholder ?? element.label ?? "Text";
+  const search = element.type === "select" && element.searchable ? "⌕ " : "";
   const label =
-    element.type === "select" ? `${placeholder}  ▾` : placeholder;
+    element.type === "select" ? `${search}${placeholder}  ▾` : placeholder;
   return {
     type: "rectangle",
     ...common(laidOut, ctx, laidOut.semanticId, "field"),
@@ -372,6 +375,28 @@ function fieldSkeleton(
       textAlign: "left",
       verticalAlign: "middle",
       strokeColor: PALETTE.inkMuted,
+    },
+  } as ExcalidrawElementSkeleton;
+}
+
+function tooltipSkeleton(
+  laidOut: LaidOutElement,
+  element: Extract<WireframeElement, { type: "tooltip" }>,
+  ctx: RenderContext,
+): ExcalidrawElementSkeleton {
+  return {
+    type: "rectangle",
+    ...common(laidOut, ctx, laidOut.semanticId, "tooltip"),
+    strokeColor: PALETTE.ink,
+    backgroundColor: PALETTE.ink,
+    roundness: { type: 3 },
+    label: {
+      text: element.text,
+      fontSize: FONT_SIZES.label,
+      fontFamily: FONT_FAMILY,
+      textAlign: "center",
+      verticalAlign: "middle",
+      strokeColor: PALETTE.surface,
     },
   } as ExcalidrawElementSkeleton;
 }

@@ -276,6 +276,33 @@ invisible to the no-op guard.
 - Tested routes: agent catalog, agent switch, model switch and build (including
   the approval refusal).
 
+## Revision 9 (pending review)
+
+A follow-up review asked for six changes; they are proposed in
+`plugin-workspace` rev-009 and are **not implemented** until the revision is
+approved:
+
+- All dropdowns become searchable comboboxes (artifact, agent and model);
+  the wireframe marks them with a search affordance and records the filtering
+  behaviour in the screen notes.
+- The top-bar actions get real hover tooltips with explanatory text instead of
+  relying on the browser's native `title` delay. The wireframe shows one
+  tooltip state below the actions.
+- The `board attached` chip is removed from the artifact card; board state is
+  still enforced for approval, but it no longer consumes a badge.
+- A revision that has actually been built is marked **current-ui**, separate
+  from `approved` and `current`. The history card shows the badge. The plugin
+  will track a `current-ui` revision and the skill will instruct agents to mark
+  it after implementation, so the board no longer drifts from the built app.
+- The revision history card has a fixed height and scrolls internally, so the
+  agent card and lower tabs no longer move as revisions accumulate. A second
+  wireframe screen shows the Revisions tab with the fixed-height card.
+- The agent card gains **Reconnect session** for when the stored session can no
+  longer be reached; it retries the active session and refreshes state.
+
+The second screen is titled **Revisions tab** and uses prefixed semantic ids so
+annotations stay unambiguous across screens.
+
 ## Verification results
 
 | Check | Result |

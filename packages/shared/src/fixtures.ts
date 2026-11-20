@@ -262,6 +262,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
             label: "Artifact",
             placeholder: "plugin-workspace",
             options: ["plugin-workspace", "settings-api-keys"],
+            searchable: true,
             height: 30,
           },
           row(
@@ -274,12 +275,6 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
               }),
               text("artifact-current", "current", {
                 width: 46,
-                height: 16,
-                muted: true,
-                typography: { fontSize: 12 },
-              }),
-              text("artifact-board", "board attached", {
-                width: 82,
                 height: 16,
                 muted: true,
                 typography: { fontSize: 12 },
@@ -313,15 +308,25 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     padding: 10,
     gap: 6,
     children: [
-      row("agent-status-row", [
-        text("agent-status", "Working", { width: 80, muted: true }),
-      ]),
+      row(
+        "agent-status-row",
+        [
+          text("agent-status", "Disconnected", { width: 84, muted: true }),
+          button("reconnect-agent", "Reconnect session", {
+            width: 142,
+            height: 24,
+            variant: "secondary",
+          }),
+        ],
+        { gap: 6 },
+      ),
       {
         id: "agent-select",
         type: "select" as const,
         label: "Agent",
         placeholder: "build",
         options: ["build", "plan"],
+        searchable: true,
         height: 30,
       },
       {
@@ -330,6 +335,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         label: "Model",
         placeholder: "provider/model",
         options: ["provider/model", "provider/faster-model"],
+        searchable: true,
         height: 30,
       },
       button("interrupt-agent", "Interrupt", { height: 28 }),
@@ -438,7 +444,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Default Review tab. One top bar holds identity and actions. The artifact card has an artifact selector, marks the viewed revision as current or historical, and owns Approve plus Build. Build is enabled only when the revision is approved and switches to the build agent. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, approval, discard and diff. Agent and model can be switched; Build switches to the build agent and builds the approved revision. Hover tooltips: Reload revision — re-render; Save snapshot — persist the board; Restore snapshot — load it.",
+          "Default Review tab. One top bar holds identity and actions; hovering each action shows a tooltip describing it. All dropdowns are searchable comboboxes. The artifact card has a searchable artifact selector and marks the viewed revision as current or historical; the board-status chip is removed. Build is enabled only when the revision is approved. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, discard and diff in a fixed-height scrolling card. A revision marked current-ui is the one actually built into the app. The agent card shows Reconnect session when the stored session cannot be reached. See the Revisions screen for the fixed-height history card.",
         layout: {
           type: "column",
           gap: 0,
@@ -447,9 +453,9 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
             {
               id: "app-topbar",
               type: "container",
-              height: 52,
-              padding: 12,
-              gap: 0,
+              height: 84,
+              padding: 10,
+              gap: 4,
               children: [
                 row("app-topbar-row", [
                   { id: "logo", type: "avatar", initials: "W", width: 24, height: 24 },
@@ -458,6 +464,16 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   button("reload-revision", "Reload revision", { width: 130 }),
                   button("save-snapshot", "Save snapshot", { width: 120 }),
                   button("restore-snapshot", "Restore snapshot", { width: 140 }),
+                ], { gap: 12 }),
+                row("app-topbar-tooltip-row", [
+                  text("tooltip-spacer", " ", { width: 1010, height: 1 }),
+                  {
+                    id: "topbar-tooltip",
+                    type: "tooltip" as const,
+                    text: "Reload revision — re-render the current revision",
+                    width: 300,
+                    height: 26,
+                  },
                 ], { gap: 12 }),
               ],
             },
@@ -472,7 +488,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   type: "card",
                   title: "Board canvas",
                   width: 1096,
-                  height: 948,
+                  height: 916,
                   padding: 16,
                   gap: 12,
                   children: [
@@ -480,7 +496,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                     {
                       id: "canvas-area",
                       type: "container",
-                      height: 824,
+                      height: 792,
                       padding: 16,
                       gap: 10,
                       children: [
@@ -504,7 +520,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   id: "workspace-sidebar",
                   type: "container",
                   width: 344,
-                  height: 948,
+                  height: 916,
                   padding: 12,
                   gap: 6,
                   children: [
@@ -513,6 +529,151 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                     tabs,
                     selectedTarget,
                     annotations,
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        id: "revisions",
+        title: "Revisions tab",
+        viewport: { width: 1440, height: 1000, device: "desktop" },
+        notes:
+          "Revisions tab. The history card has a fixed height and scrolls internally, so the agent card and lower tabs do not move as revisions accumulate. The built revision carries a current-ui badge; approved and historical states remain separate. Discard and the semantic diff live in this card.",
+        layout: {
+          type: "column",
+          gap: 0,
+          padding: 0,
+          children: [
+            {
+              id: "rev-topbar",
+              type: "container",
+              height: 52,
+              padding: 12,
+              gap: 0,
+              children: [
+                row("rev-topbar-row", [
+                  { id: "rev-logo", type: "avatar", initials: "W", width: 24, height: 24 },
+                  text("rev-app-name", "Wireframer", { width: 100, typography: { fontWeight: 600 } }),
+                ], { gap: 12 }),
+              ],
+            },
+            {
+              id: "rev-workspace-main",
+              type: "row",
+              gap: 0,
+              align: "stretch",
+              children: [
+                {
+                  id: "rev-board-canvas",
+                  type: "card",
+                  title: "Board canvas",
+                  width: 1096,
+                  height: 948,
+                  padding: 16,
+                  gap: 12,
+                  children: [
+                    text("rev-canvas-note", "Excalidraw scene stays in place while revision history scrolls.", { height: 18, muted: true }),
+                  ],
+                },
+                {
+                  id: "rev-sidebar",
+                  type: "container",
+                  width: 344,
+                  height: 948,
+                  padding: 12,
+                  gap: 6,
+                  children: [
+                    {
+                      id: "rev-artifact-panel",
+                      type: "container",
+                      padding: 0,
+                      gap: 6,
+                      children: [
+                        row("rev-artifact-tabs", [
+                          button("rev-tab-artifact", "Artifact", { width: 96, height: 28, variant: "ghost" }),
+                          button("rev-tab-revisions", "Revisions", { width: 96, height: 28, variant: "secondary" }),
+                        ], { gap: 6 }),
+                        {
+                          id: "revision-history-card",
+                          type: "card",
+                          padding: 10,
+                          gap: 6,
+                          height: 250,
+                          children: [
+                            text("revision-history-title", "Revision history · fixed height", { height: 16, typography: { fontWeight: 600 } }),
+                            row("revision-row-rev-008", [
+                              text("revision-id-rev-008", "rev-008", { width: 58 }),
+                              text("revision-current-ui", "current-ui", { width: 70, height: 16, typography: { fontSize: 12 } }),
+                              text("revision-approved", "approved", { width: 64, height: 16, muted: true, typography: { fontSize: 12 } }),
+                            ], { gap: 6 }),
+                            text("revision-meta-rev-008", "0 open · 0 resolved · built into the app", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                            row("revision-row-rev-007", [
+                              text("revision-id-rev-007", "rev-007", { width: 58 }),
+                              text("revision-approved-rev-007", "approved", { width: 64, height: 16, muted: true, typography: { fontSize: 12 } }),
+                              text("revision-historical", "historical", { width: 64, height: 16, muted: true, typography: { fontSize: 12 } }),
+                            ], { gap: 6 }),
+                            text("revision-meta-rev-007", "1 open · 2 resolved · not built", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                            row("revision-row-rev-006", [
+                              text("revision-id-rev-006", "rev-006", { width: 58 }),
+                              text("revision-pending", "pending", { width: 58, height: 16, muted: true, typography: { fontSize: 12 } }),
+                            ], { gap: 6 }),
+                            text("revision-meta-rev-006", "0 open · 0 resolved · not built", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                            text("revision-scroll-hint", "↕ scrolls inside the fixed-height card", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                          ],
+                        },
+                        text("revision-card-note", "The card clips and scrolls; it never pushes the agent card down.", { height: 28, muted: true, typography: { fontSize: 12 } }),
+                        button("revision-discard", "Discard revision", { height: 28, variant: "secondary" }),
+                        text("revision-diff-label", "Changes in this revision · +3 / -1", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                      ],
+                    },
+                    {
+                      id: "rev-agent-card",
+                      type: "card",
+                      title: "Agent",
+                      padding: 10,
+                      gap: 6,
+                      children: [
+                        row("rev-agent-status-row", [
+                          text("rev-agent-status", "Ready", { width: 60, muted: true }),
+                        ]),
+                        {
+                          id: "rev-agent-select",
+                          type: "select",
+                          label: "Agent",
+                          placeholder: "build",
+                          options: ["build", "plan"],
+                          searchable: true,
+                          height: 30,
+                        },
+                        {
+                          id: "rev-model-select",
+                          type: "select",
+                          label: "Model",
+                          placeholder: "provider/model",
+                          options: ["provider/model", "provider/faster-model"],
+                          searchable: true,
+                          height: 30,
+                        },
+                        button("rev-submit-review", "Submit review to agent", { height: 28, variant: "ghost" }),
+                      ],
+                    },
+                    row("rev-workspace-tabs", [
+                      button("rev-tab-review", "Review", { width: 96, height: 28, variant: "secondary" }),
+                      button("rev-tab-mapping", "Mapping", { width: 96, height: 28, variant: "ghost" }),
+                    ], { gap: 6 }),
+                    {
+                      id: "rev-selected-target",
+                      type: "card",
+                      title: "Selected target",
+                      padding: 8,
+                      gap: 4,
+                      children: [
+                        text("rev-selected-empty", "Select one or more objects on the canvas.", { height: 30, muted: true }),
+                      ],
+                    },
                   ],
                 },
               ],

@@ -83,6 +83,8 @@ function intrinsicWidth(element: WireframeElement): number | null {
       return 240;
     case "select":
       return 180;
+    case "tooltip":
+      return Math.max(120, element.text.length * 7 + 24);
     case "checkbox":
       return element.label.length * 8 + 30;
     case "avatar":
@@ -151,6 +153,8 @@ function measureElement(
       return DEFAULTS.inputHeight;
     case "select":
       return DEFAULTS.selectHeight;
+    case "tooltip":
+      return 26;
     case "checkbox":
       return DEFAULTS.checkboxHeight;
     case "table":

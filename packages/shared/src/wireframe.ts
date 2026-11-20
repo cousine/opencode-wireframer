@@ -88,6 +88,13 @@ export interface SelectElement extends ElementBase {
   label?: string;
   placeholder?: string;
   options?: string[];
+  /** The dropdown filters its options as the user types. */
+  searchable?: boolean;
+}
+
+export interface TooltipElement extends ElementBase {
+  type: "tooltip";
+  text: string;
 }
 
 export interface CheckboxElement extends ElementBase {
@@ -153,6 +160,7 @@ export type WireframeElement =
   | ButtonElement
   | InputElement
   | SelectElement
+  | TooltipElement
   | CheckboxElement
   | TableElement
   | CardElement
@@ -307,6 +315,13 @@ const SelectSchema = z.object({
   label: z.string().max(200).optional(),
   placeholder: z.string().max(200).optional(),
   options: z.array(z.string().max(120)).max(50).optional(),
+  searchable: z.boolean().optional(),
+});
+
+const TooltipSchema = z.object({
+  ...elementBaseShape,
+  type: z.literal("tooltip"),
+  text: z.string().min(1).max(200),
 });
 
 const CheckboxSchema = z.object({
@@ -369,6 +384,7 @@ export const WireframeElementSchema: z.ZodType<WireframeElement> = z.lazy(() =>
     ButtonSchema,
     InputSchema,
     SelectSchema,
+    TooltipSchema,
     CheckboxSchema,
     TableSchema,
     CardSchema,
@@ -490,6 +506,8 @@ export function getElementText(element: WireframeElement): string {
       return element.label ?? element.placeholder ?? "Input";
     case "select":
       return element.label ?? element.placeholder ?? "Select";
+    case "tooltip":
+      return element.text;
     case "checkbox":
       return element.label;
     case "table":
