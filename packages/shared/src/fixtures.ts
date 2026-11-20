@@ -228,26 +228,51 @@ function column(id: string, children: LayoutChild[], gap = 6): LayoutChild {
  * plugin can be reviewed and annotated in its own UI.
  */
 export function createPluginWorkspaceDocument(): WireframeDocument {
-  const artifactCard = {
-    id: "artifact-card",
-    type: "card" as const,
-    title: "Artifact",
-    padding: 10,
+  const artifactPanel = {
+    id: "artifact-panel",
+    type: "container" as const,
+    padding: 0,
     gap: 6,
     children: [
-      row("artifact-badges", [
-        text("artifact-revision", "rev-001", { width: 56 }),
-        text("artifact-board", "board attached", { width: 100 }),
-        button("artifact-mode", "Edit mode", {
-          width: 84,
-          height: 20,
-          variant: "secondary",
-        }),
-      ]),
-      text("artifact-title", "Wireframer review workspace", { height: 20 }),
-      text("artifact-id", "plugin-workspace", { muted: true }),
-      text("artifact-source", "source: artifact store", { height: 16, muted: true, typography: { fontSize: 12 } }),
-      text("artifact-screens", "Workspace 1440×1000 · desktop", { height: 16, muted: true, typography: { fontSize: 12 } }),
+      row(
+        "artifact-tabs",
+        [
+          button("tab-artifact", "Artifact", {
+            width: 96,
+            height: 28,
+            variant: "secondary",
+          }),
+          button("tab-revisions", "Revisions", {
+            width: 96,
+            height: 28,
+            variant: "ghost",
+          }),
+        ],
+        { gap: 6 },
+      ),
+      {
+        id: "artifact-card",
+        type: "card" as const,
+        padding: 10,
+        gap: 6,
+        children: [
+          row("artifact-badges", [
+            text("artifact-revision", "rev-002", { width: 56 }),
+            text("artifact-board", "board attached", { width: 100 }),
+            button("artifact-mode", "Edit mode", {
+              width: 84,
+              height: 20,
+              variant: "secondary",
+            }),
+          ]),
+          text("artifact-title", "Wireframer review workspace", { height: 20 }),
+          text("artifact-id", "plugin-workspace", { muted: true }),
+          button("approve-revision", "Approve revision", {
+            height: 28,
+            variant: "primary",
+          }),
+        ],
+      },
     ],
   };
 
@@ -258,22 +283,42 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     padding: 10,
     gap: 6,
     children: [
-      row("agent-row", [
-        text("agent-name", "build", { width: 80 }),
+      row("agent-status-row", [
         text("agent-status", "Working", { width: 80, muted: true }),
       ]),
-      text("agent-model", "provider/model", { height: 16, muted: true, typography: { fontSize: 12 } }),
-      button("interrupt-agent", "Interrupt", { height: 30 }),
-      button("submit-review", "Submit review to agent", { height: 30, variant: "primary" }),
+      {
+        id: "agent-select",
+        type: "select" as const,
+        label: "Agent",
+        placeholder: "build",
+        options: ["build", "plan"],
+        height: 30,
+      },
+      {
+        id: "model-select",
+        type: "select" as const,
+        label: "Model",
+        placeholder: "provider/model",
+        options: ["provider/model", "provider/faster-model"],
+        height: 30,
+      },
+      button("interrupt-agent", "Interrupt", { height: 28 }),
+      button("build-revision", "Build approved revision", {
+        height: 28,
+        variant: "primary",
+      }),
+      button("submit-review", "Submit review to agent", {
+        height: 28,
+        variant: "ghost",
+      }),
     ],
   };
 
   const tabs = row(
     "workspace-tabs",
     [
-      button("tab-review", "Review", { width: 92, height: 28, variant: "secondary" }),
-      button("tab-revisions", "Revisions", { width: 92, height: 28, variant: "ghost" }),
-      button("tab-mapping", "Mapping", { width: 92, height: 28, variant: "ghost" }),
+      button("tab-review", "Review", { width: 96, height: 28, variant: "secondary" }),
+      button("tab-mapping", "Mapping", { width: 96, height: 28, variant: "ghost" }),
     ],
     { gap: 6 },
   );
@@ -367,7 +412,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Default Review tab. Header and toolbar are merged into one top bar. The artifact mode chip toggles edit/review. Hover tooltips: Reload revision — re-render the current revision; Save snapshot — persist the board; Restore snapshot — load the saved board.",
+          "Default Review tab. One top bar holds identity and actions. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, approval, discard and diff. Agent and model can be switched; Build switches to the build agent and builds the approved revision. Hover tooltips: Reload revision — re-render; Save snapshot — persist the board; Restore snapshot — load it.",
         layout: {
           type: "column",
           gap: 0,
@@ -435,9 +480,9 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   width: 344,
                   height: 948,
                   padding: 12,
-                  gap: 8,
+                  gap: 6,
                   children: [
-                    artifactCard,
+                    artifactPanel,
                     agentCard,
                     tabs,
                     selectedTarget,

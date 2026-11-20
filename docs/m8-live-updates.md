@@ -217,6 +217,15 @@ Toolbar hover tooltips are recorded in the screen notes because they are
 behaviour, not structure; they are implemented with the UI change after
 approval.
 
+Revision 3 (`rev-003`) follows a second review:
+
+- The artifact area gains **Artifact / Revisions** tabs; revision history,
+  approval, discard and diff move under the Revisions tab.
+- An **Approve revision** action lives in the artifact card.
+- The agent card gains agent and model selectors plus **Build approved
+  revision**, which switches to the build agent and starts the build.
+- The lower tab bar is now **Review / Mapping**.
+
 ## Verification results
 
 | Check | Result |
