@@ -89,6 +89,13 @@ Semantic ids in the mapping tab are linked to the board:
   header height.
 - The frame is recomputed on scene changes and on `onScrollChange`, so it stays
   aligned while scrolling or zooming.
+- Mappings render as a **tree**: screens, then their frames/containers, then
+  nested elements. Expand/collapse buttons (`+`/`−`) track local state and
+  default to expanded. Structural row/column layout nodes are hoisted, so only
+  semantic objects appear as nodes.
+- Parents are derived from the semantic document (`buildSemanticParentLookup`),
+  which also works for boards rendered before parent metadata existed; orphans
+  stay at the root instead of disappearing.
 - **Click anywhere on the row** to select the objects on the canvas, scroll them
   into view and make them the composer target; the sidebar switches to
   **Review** so the note can be written immediately. Rows are focusable and

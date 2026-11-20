@@ -39,8 +39,9 @@ implementation plan.
 - Tabbed sidebar: a persistent artifact header plus Review, Revisions and
   Mapping tabs, with a tinted sidebar and white panels that separate from the
   light-gray canvas.
-- Mapping-to-canvas highlighting: hover a row to outline its board objects;
-  click anywhere on the row to select and centre them.
+- Mapping tree: semantic ids nest under their screen/containers with +/- nodes;
+  hover a row to outline its board objects, click anywhere on the row to select
+  and centre them.
 - Pin or area notes: annotate selected elements with a numbered pin or a dashed
   area around the whole selection.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make

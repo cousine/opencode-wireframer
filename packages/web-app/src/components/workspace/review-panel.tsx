@@ -7,7 +7,7 @@ import {
   MessageSquare,
   MousePointer2,
 } from "lucide-react";
-import type { WorkspaceMappingRow } from "@/hooks/use-workspace";
+import type { MappingTreeNode } from "@/lib/mapping-tree";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Annotation } from "@wireframer/annotation-engine";
@@ -35,7 +35,7 @@ export interface ReviewPanelProps {
   annotations: Annotation[];
   annotationCounts: { total: number; open: number; resolved: number };
   promptPreview: string;
-  mapping: WorkspaceMappingRow[];
+  mapping: MappingTreeNode[];
   snapshot: string | null;
   selectedRefs: SemanticRef[];
   highlightedSemanticId: string | null;

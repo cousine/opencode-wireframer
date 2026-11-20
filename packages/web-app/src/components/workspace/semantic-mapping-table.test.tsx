@@ -14,6 +14,8 @@ describe("SemanticMappingTable", () => {
             primitive: "button",
             objectCount: 2,
             types: ["rectangle", "text"],
+            parentId: null,
+            children: [],
           },
           {
             semanticId: "page-header",
@@ -21,6 +23,8 @@ describe("SemanticMappingTable", () => {
             primitive: "header",
             objectCount: 1,
             types: ["text"],
+            parentId: null,
+            children: [],
           },
         ]}
       />,
@@ -45,6 +49,8 @@ describe("SemanticMappingTable", () => {
             primitive: "button",
             objectCount: 2,
             types: ["rectangle", "text"],
+            parentId: null,
+            children: [],
           },
         ]}
         onHighlight={onHighlight}
@@ -67,6 +73,60 @@ describe("SemanticMappingTable", () => {
     target.focus();
     await userEvent.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledTimes(2);
+  });
+
+  it("collapses and expands children with +/- nodes", async () => {
+    const user = userEvent.setup();
+    render(
+      <SemanticMappingTable
+        rows={[
+          {
+            semanticId: "api-keys",
+            screenId: "api-keys",
+            primitive: "frame",
+            objectCount: 1,
+            types: ["frame"],
+            parentId: null,
+            children: [
+              {
+                semanticId: "usage-card",
+                screenId: "api-keys",
+                primitive: "card",
+                objectCount: 2,
+                types: ["rectangle", "text"],
+                parentId: "api-keys",
+                children: [
+                  {
+                    semanticId: "usage-copy",
+                    screenId: "api-keys",
+                    primitive: "text",
+                    objectCount: 1,
+                    types: ["text"],
+                    parentId: "usage-card",
+                    children: [],
+                  },
+                ],
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("usage-copy")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Collapse api-keys" }),
+    ).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(
+      screen.getByRole("button", { name: "Collapse api-keys" }),
+    );
+    expect(screen.queryByText("usage-card")).not.toBeInTheDocument();
+    expect(screen.queryByText("usage-copy")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Expand api-keys" }));
+    expect(screen.getByText("usage-card")).toBeInTheDocument();
+    expect(screen.getByText("usage-copy")).toBeInTheDocument();
   });
 
   it("renders an empty state without rows", () => {
