@@ -84,6 +84,10 @@ Design choices:
 - **Readable bubbles.** Long notes are wrapped on word boundaries and placed on
   a white bubble so they stay legible over wireframe content without changing
   the wireframe itself.
+- **Centered badge numbers.** Excalidraw ignores `textAlign` for standalone
+  text, so the number keeps its natural width and previously sat at the left
+  edge of the marker. `renderAnnotations()` now centers each number from its
+  measured text box inside the badge after element creation.
 - **Annotations are not wireframe objects.** They never appear in the semantic
   id mapping and never borrow semantic ids.
 - **Review locking protects the wireframe only.** Locking sets `locked` on

@@ -70,6 +70,17 @@ describe("annotation rendering", () => {
     const number = elements[1];
     expect(number && "text" in number ? number.text : undefined).toBe("1");
 
+    const badge = elements[0]!;
+    expect(number!.x + number!.width / 2).toBeCloseTo(
+      badge.x + badge.width / 2,
+      3,
+    );
+    expect(number!.y + number!.height / 2).toBeCloseTo(
+      badge.y + badge.height / 2,
+      3,
+    );
+    expect(number!.width).toBeLessThan(badge.width);
+
     const body = elements[3];
     const bodyText = body && "text" in body ? body.text : "";
     expect(bodyText).toContain("\n");

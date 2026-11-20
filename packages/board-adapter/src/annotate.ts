@@ -44,10 +44,47 @@ export function renderAnnotations(
   });
 
   return {
-    elements: convertToExcalidrawElements(skeletons, {
-      regenerateIds: false,
-    }),
+    elements: centerAnnotationNumbers(
+      convertToExcalidrawElements(skeletons, {
+        regenerateIds: false,
+      }),
+    ),
   };
+}
+
+/**
+ * Centers the badge number inside its marker.
+ *
+ * Excalidraw ignores `textAlign` for standalone text elements, so passing a
+ * centered alignment is not enough: the text keeps its own measured width.
+ * The number is therefore positioned from the measured box after creation.
+ */
+function centerAnnotationNumbers(
+  elements: readonly OrderedExcalidrawElement[],
+): OrderedExcalidrawElement[] {
+  const badges = new Map<string, OrderedExcalidrawElement>();
+  for (const element of elements) {
+    const ref = getAnnotationRef(element);
+    if (ref && element.id.endsWith("--badge")) {
+      badges.set(ref.annotationId, element);
+    }
+  }
+
+  return elements.map((element) => {
+    const ref = getAnnotationRef(element);
+    if (!ref || !element.id.endsWith("--number")) {
+      return element;
+    }
+    const badge = badges.get(ref.annotationId);
+    if (!badge) {
+      return element;
+    }
+    return {
+      ...element,
+      x: badge.x + (badge.width - element.width) / 2,
+      y: badge.y + (badge.height - element.height) / 2,
+    };
+  });
 }
 
 /**
@@ -130,15 +167,13 @@ function annotationSkeletons(
     type: "text",
     id: `wf-annotation-${annotation.id}--number`,
     x: annotation.rect.x,
-    y: annotation.rect.y + 3,
-    width: BADGE_SIZE,
-    height: 16,
+    y: annotation.rect.y,
     text: String(number),
     originalText: String(number),
     fontSize: 13,
     fontFamily: FONT_FAMILY,
     textAlign: "center",
-    verticalAlign: "top",
+    verticalAlign: "middle",
     strokeColor: PALETTE.ink,
     ...base,
   } as ExcalidrawElementSkeleton);
