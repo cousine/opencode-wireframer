@@ -1,10 +1,20 @@
+import { Crosshair } from "lucide-react";
 import type { WorkspaceMappingRow } from "@/hooks/use-workspace";
+import { cn } from "@/lib/utils";
 
 export interface SemanticMappingTableProps {
   rows: WorkspaceMappingRow[];
+  highlightedSemanticId?: string | null;
+  onHighlight?: (semanticId: string | null) => void;
+  onSelect?: (semanticId: string) => void;
 }
 
-export function SemanticMappingTable({ rows }: SemanticMappingTableProps) {
+export function SemanticMappingTable({
+  rows,
+  highlightedSemanticId,
+  onHighlight,
+  onSelect,
+}: SemanticMappingTableProps) {
   if (rows.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -25,9 +35,33 @@ export function SemanticMappingTable({ rows }: SemanticMappingTableProps) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.semanticId} className="border-t align-top">
+            <tr
+              key={row.semanticId}
+              onMouseEnter={() => onHighlight?.(row.semanticId)}
+              onMouseLeave={() => onHighlight?.(null)}
+              className={cn(
+                "border-t align-top transition-colors",
+                onSelect && "cursor-pointer hover:bg-muted/60",
+                highlightedSemanticId === row.semanticId && "bg-amber-50",
+              )}
+            >
               <td className="px-2 py-1.5">
-                <code className="font-mono">{row.semanticId}</code>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-left"
+                  onClick={() => onSelect?.(row.semanticId)}
+                  onFocus={() => onHighlight?.(row.semanticId)}
+                  onBlur={() => onHighlight?.(null)}
+                  aria-label={`Highlight ${row.semanticId} on the canvas`}
+                >
+                  <Crosshair
+                    className="size-3 shrink-0 text-muted-foreground"
+                    aria-hidden
+                  />
+                  <code className="font-mono hover:underline">
+                    {row.semanticId}
+                  </code>
+                </button>
                 <p className="mt-0.5 text-[10px] text-muted-foreground">
                   {row.screenId}
                 </p>

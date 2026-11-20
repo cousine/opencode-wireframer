@@ -75,12 +75,30 @@ Tests were updated to switch tabs: ReviewPanel tests assert that mapping and
 revision controls are absent until their tab is selected, and the Playwright
 flows select **Revisions** before approving.
 
+## Mapping to canvas
+
+Semantic ids in the mapping tab are linked to the board:
+
+- **Hover** a row to outline the corresponding Excalidraw objects with an amber
+  overlay. Multi-object elements (a button plus its label, a table grid and its
+  rows) are merged into one rectangle.
+- The frame is recomputed from Excalidraw scene/viewport state on every scene
+  change, so it stays aligned while scrolling or zooming.
+- **Click** the semantic id (crosshair icon) to select the objects on the canvas
+  and scroll them into view. Selection is not recorded in the undo stack and the
+  status line confirms the target.
+- Rows highlight on focus as well, so keyboard navigation previews the target.
+
+The scene-to-viewport conversion uses Excalidraw's
+`sceneCoordsToViewportCoords`; the union math and viewport mapping are unit
+tested, and the hover/click flow is covered by Playwright.
+
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 144 tests across 23 files |
+| `bun run test` | 146 tests across 23 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 2 Playwright tests pass, including auto-reload |
 | Visual check | panel headings, badges, buttons and the live indicator with icons |

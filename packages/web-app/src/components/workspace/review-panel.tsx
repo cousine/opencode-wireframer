@@ -37,6 +37,9 @@ export interface ReviewPanelProps {
   mapping: WorkspaceMappingRow[];
   snapshot: string | null;
   selectedRefs: SemanticRef[];
+  highlightedSemanticId: string | null;
+  onHighlightMapping: (semanticId: string | null) => void;
+  onSelectMapping: (semanticId: string) => void;
   revisions: RevisionSummary[];
   viewedRevisionId: string | null;
   canApprove: boolean;
@@ -75,6 +78,9 @@ export function ReviewPanel({
   mapping,
   snapshot,
   selectedRefs,
+  highlightedSemanticId,
+  onHighlightMapping,
+  onSelectMapping,
   revisions,
   viewedRevisionId,
   canApprove,
@@ -237,7 +243,12 @@ export function ReviewPanel({
         >
           <section className="space-y-2">
             <SectionHeading icon={ListTree}>Semantic id mapping</SectionHeading>
-            <SemanticMappingTable rows={mapping} />
+            <SemanticMappingTable
+              rows={mapping}
+              highlightedSemanticId={highlightedSemanticId}
+              onHighlight={onHighlightMapping}
+              onSelect={onSelectMapping}
+            />
           </section>
 
           <section className="space-y-2">

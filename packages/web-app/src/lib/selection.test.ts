@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createSettingsApiKeysDocument } from "@wireframer/shared";
 import { renderWireframeDocument } from "@wireframer/board-adapter";
-import { selectedSemanticRefs, selectionBounds } from "./selection";
+import {
+  selectedSemanticRefs,
+  selectionBounds,
+  semanticHighlightFrame,
+  type ViewportState,
+} from "./selection";
 
 const document = createSettingsApiKeysDocument();
 const board = renderWireframeDocument({
@@ -55,6 +60,34 @@ describe("selection helpers", () => {
     expect(bounds.y).toBe(Math.min(button.y, input.y));
     expect(bounds.width).toBe(24);
     expect(bounds.height).toBe(24);
+  });
+
+  it("maps an element to viewport coordinates for highlighting", () => {
+    const viewport = {
+      zoom: { value: 1 },
+      scrollX: 0,
+      scrollY: 0,
+      offsetLeft: 0,
+      offsetTop: 0,
+    } as ViewportState;
+
+    const frame = semanticHighlightFrame(
+      board.elements,
+      viewport,
+      "create-key",
+    )!;
+    const shape = board.elements.find(
+      (element) => element.id === "wf-button-create-key",
+    )!;
+    const label = board.elements.find(
+      (element) => element.id === "wf-label-create-key",
+    )!;
+
+    expect(frame.left).toBe(Math.min(shape.x, label.x));
+    expect(frame.top).toBe(Math.min(shape.y, label.y));
+    expect(frame.width).toBeGreaterThan(0);
+    expect(frame.height).toBeGreaterThan(0);
+    expect(semanticHighlightFrame(board.elements, viewport, "missing")).toBeNull();
   });
 
   it("falls back when semantic ids have no objects", () => {

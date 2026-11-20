@@ -20,6 +20,7 @@ import {
 } from "@wireframer/shared";
 import {
   extractAnnotationsWithGeometry,
+  findBySemanticId,
   getSemanticRef,
   indexBySemanticId,
   isAnnotationElement,
@@ -171,6 +172,9 @@ export function useWorkspaceBoard() {
     toMappingRows(rendered.elements),
   );
   const [selectedRefs, setSelectedRefs] = useState<SemanticRef[]>([]);
+  const [highlightedSemanticId, setHighlightedSemanticId] = useState<
+    string | null
+  >(null);
   const selectedRef = selectedRefs[0] ?? null;
   const [canRestore, setCanRestore] = useState(hasStoredSnapshot);
   const signatureRef = useRef(mappingSignature(toMappingRows(rendered.elements)));
@@ -863,6 +867,43 @@ export function useWorkspaceBoard() {
     setSelectedRefs(refs);
   }, []);
 
+  const highlightMapping = useCallback((semanticId: string | null) => {
+    setHighlightedSemanticId(semanticId);
+  }, []);
+
+  const focusSemanticElement = useCallback((semanticId: string) => {
+    const currentApi = latestRef.current.api;
+    if (!currentApi) {
+      return;
+    }
+    const objects = findBySemanticId(
+      currentApi.getSceneElements(),
+      semanticId,
+    );
+    if (objects.length === 0) {
+      return;
+    }
+
+    currentApi.updateScene({
+      appState: {
+        selectedElementIds: Object.fromEntries(
+          objects.map((object) => [object.id, true]),
+        ),
+      },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    currentApi.scrollToContent(objects, {
+      fitToContent: false,
+      animate: true,
+      duration: 300,
+    });
+    setHighlightedSemanticId(semanticId);
+    setStatus({
+      kind: "success",
+      message: `Selected ${semanticId} on the canvas.`,
+    });
+  }, []);
+
   const toggleAnnotationStatus = useCallback(
     (annotationId: string) => {
       const annotation = annotationDocument.annotations.find(
@@ -1033,6 +1074,9 @@ export function useWorkspaceBoard() {
     mapping,
     selectedRef,
     selectedRefs,
+    highlightedSemanticId,
+    highlightMapping,
+    focusSemanticElement,
     canRestore,
     initialElements: boardElements,
   };

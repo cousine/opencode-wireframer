@@ -1,4 +1,6 @@
+import { sceneCoordsToViewportCoords } from "@excalidraw/excalidraw";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { AppState } from "@excalidraw/excalidraw/types";
 import {
   ANNOTATION_BADGE_SIZE,
   findBySemanticId,
@@ -44,6 +46,63 @@ export function selectedSemanticRefs(
   }
 
   return refs;
+}
+
+export interface HighlightFrame {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export type ViewportState = Pick<
+  AppState,
+  "zoom" | "scrollX" | "scrollY" | "offsetLeft" | "offsetTop"
+>;
+
+/**
+ * Viewport rectangle for highlighting a semantic element on the canvas.
+ *
+ * Returns null when the element is not on the board. Multiple board objects
+ * (for example a button and its label) are merged into one outline.
+ */
+export function semanticHighlightFrame(
+  elements: readonly OrderedExcalidrawElement[],
+  appState: ViewportState,
+  semanticId: string,
+): HighlightFrame | null {
+  const objects = findBySemanticId(elements, semanticId);
+  if (objects.length === 0) {
+    return null;
+  }
+
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  for (const element of objects) {
+    minX = Math.min(minX, element.x);
+    minY = Math.min(minY, element.y);
+    maxX = Math.max(maxX, element.x + element.width);
+    maxY = Math.max(maxY, element.y + element.height);
+  }
+
+  const topLeft = sceneCoordsToViewportCoords(
+    { sceneX: minX, sceneY: minY },
+    appState,
+  );
+  const bottomRight = sceneCoordsToViewportCoords(
+    { sceneX: maxX, sceneY: maxY },
+    appState,
+  );
+
+  return {
+    left: topLeft.x,
+    top: topLeft.y,
+    width: Math.max(0, bottomRight.x - topLeft.x),
+    height: Math.max(0, bottomRight.y - topLeft.y),
+  };
 }
 
 /** Marker position for a group of semantic elements: top-left of their union. */

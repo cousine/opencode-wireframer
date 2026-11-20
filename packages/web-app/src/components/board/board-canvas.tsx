@@ -1,27 +1,54 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Excalidraw, THEME } from "@excalidraw/excalidraw";
-import type { AppState, ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
+import type {
+  AppState,
+  ExcalidrawImperativeAPI,
+} from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { SemanticRef } from "@wireframer/board-adapter";
-import { selectedSemanticRefs } from "@/lib/selection";
+import {
+  selectedSemanticRefs,
+  semanticHighlightFrame,
+  type HighlightFrame,
+} from "@/lib/selection";
 import "@excalidraw/excalidraw/index.css";
 
 export interface BoardCanvasProps {
   /** Objects of the revision being reviewed. Excalidraw owns them after mount. */
   initialElements: readonly OrderedExcalidrawElement[];
   revisionId: string;
+  /** Semantic element to outline; set by hovering the mapping table. */
+  highlightSemanticId?: string | null;
   onApiReady: (api: ExcalidrawImperativeAPI) => void;
   onSelectionChange: (refs: SemanticRef[]) => void;
   onSceneChange?: (elements: readonly OrderedExcalidrawElement[]) => void;
 }
 
+function sameFrame(a: HighlightFrame | null, b: HighlightFrame | null): boolean {
+  if (a === null || b === null) {
+    return a === b;
+  }
+  return (
+    Math.abs(a.left - b.left) < 0.5 &&
+    Math.abs(a.top - b.top) < 0.5 &&
+    Math.abs(a.width - b.width) < 0.5 &&
+    Math.abs(a.height - b.height) < 0.5
+  );
+}
+
 export function BoardCanvas({
   initialElements,
   revisionId,
+  highlightSemanticId,
   onApiReady,
   onSelectionChange,
   onSceneChange,
 }: BoardCanvasProps) {
+  const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
+  const [highlightFrame, setHighlightFrame] = useState<HighlightFrame | null>(
+    null,
+  );
+
   const initialData = useMemo(
     () => ({
       elements: initialElements,
@@ -30,19 +57,53 @@ export function BoardCanvas({
     [initialElements, revisionId],
   );
 
+  const updateHighlight = useCallback(
+    (
+      elements: readonly OrderedExcalidrawElement[],
+      appState: AppState,
+      semanticId: string | null | undefined,
+    ) => {
+      const frame = semanticId
+        ? semanticHighlightFrame(elements, appState, semanticId)
+        : null;
+      setHighlightFrame((current) => (sameFrame(current, frame) ? current : frame));
+    },
+    [],
+  );
+
+  const handleApiReady = useCallback(
+    (next: ExcalidrawImperativeAPI) => {
+      setApi(next);
+      onApiReady(next);
+    },
+    [onApiReady],
+  );
+
+  useEffect(() => {
+    if (!api) {
+      return;
+    }
+    updateHighlight(
+      api.getSceneElements(),
+      api.getAppState(),
+      highlightSemanticId,
+    );
+  }, [api, highlightSemanticId, updateHighlight]);
+
   const handleChange = useCallback(
     (elements: readonly OrderedExcalidrawElement[], appState: AppState) => {
       onSceneChange?.(elements);
       const selectedIds = Object.keys(appState.selectedElementIds ?? {});
       onSelectionChange(selectedSemanticRefs(elements, selectedIds));
+      updateHighlight(elements, appState, highlightSemanticId);
     },
-    [onSceneChange, onSelectionChange],
+    [highlightSemanticId, onSceneChange, onSelectionChange, updateHighlight],
   );
 
   return (
-    <div className="h-full w-full" data-testid="board-canvas">
+    <div className="relative h-full w-full" data-testid="board-canvas">
       <Excalidraw
-        excalidrawAPI={onApiReady}
+        excalidrawAPI={handleApiReady}
         initialData={initialData}
         theme={THEME.LIGHT}
         onChange={handleChange}
@@ -53,6 +114,19 @@ export function BoardCanvas({
           },
         }}
       />
+      {highlightFrame ? (
+        <div
+          data-testid="mapping-highlight"
+          aria-hidden
+          className="pointer-events-none absolute z-10 rounded-sm border-2 border-amber-500 bg-amber-400/10 shadow-[0_0_0_1px_rgba(255,255,255,0.8)]"
+          style={{
+            left: `${highlightFrame.left}px`,
+            top: `${highlightFrame.top}px`,
+            width: `${highlightFrame.width}px`,
+            height: `${highlightFrame.height}px`,
+          }}
+        />
+      ) : null}
     </div>
   );
 }

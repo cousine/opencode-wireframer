@@ -159,4 +159,19 @@ test("renders a pending revision, attaches the board and persists annotations", 
     page.getByText(/New revision rev-003 is available/),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("viewed-revision")).toHaveText("rev-001");
+
+  // Mapping rows highlight the matching board object and select it on click.
+  await page.getByRole("tab", { name: "Mapping" }).click();
+  const mapping = page.getByRole("button", {
+    name: "Highlight create-key on the canvas",
+  });
+  await mapping.hover();
+  await expect(page.getByTestId("mapping-highlight")).toBeVisible();
+  const box = await page.getByTestId("mapping-highlight").boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(20);
+
+  await mapping.click();
+  await expect(
+    page.getByText("Selected create-key on the canvas."),
+  ).toBeVisible();
 });

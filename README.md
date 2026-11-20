@@ -39,6 +39,8 @@ implementation plan.
 - Tabbed sidebar: a persistent artifact header plus Review, Revisions and
   Mapping tabs, with a tinted sidebar and white panels that separate from the
   light-gray canvas.
+- Mapping-to-canvas highlighting: hover a semantic id to outline its board
+  objects; click to select and centre them.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make
   "wireframe it before implementing" the default for visual work.
 - The workspace opens in the browser when `wireframe_workspace` runs (local

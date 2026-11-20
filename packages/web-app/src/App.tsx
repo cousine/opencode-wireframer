@@ -49,6 +49,7 @@ export function App() {
           <BoardCanvas
             initialElements={workspace.initialElements}
             revisionId={workspace.revisionId}
+            highlightSemanticId={workspace.highlightedSemanticId}
             onApiReady={workspace.connectApi}
             onSelectionChange={workspace.handleSelectionChange}
             onSceneChange={workspace.syncSceneMapping}
@@ -76,6 +77,9 @@ export function App() {
           mapping={workspace.mapping}
           snapshot={workspace.snapshotPreview}
           selectedRefs={workspace.selectedRefs}
+          highlightedSemanticId={workspace.highlightedSemanticId}
+          onHighlightMapping={workspace.highlightMapping}
+          onSelectMapping={workspace.focusSemanticElement}
           revisions={workspace.history}
           viewedRevisionId={workspace.reviewedRevisionId}
           canApprove={workspace.canApprove}
