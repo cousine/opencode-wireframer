@@ -82,8 +82,13 @@ Semantic ids in the mapping tab are linked to the board:
 - **Hover** a row to outline the corresponding Excalidraw objects with an amber
   overlay. Multi-object elements (a button plus its label, a table grid and its
   rows) are merged into one rectangle.
-- The frame is recomputed from Excalidraw scene/viewport state on every scene
-  change, so it stays aligned while scrolling or zooming.
+- Excalidraw's `sceneCoordsToViewportCoords` returns page-space coordinates,
+  including the canvas offset from the page. The overlay lives inside the
+  canvas wrapper, so the frame is translated by the wrapper's bounding rect
+  (`toContainerFrame`); without that step every outline was shifted by the
+  header height.
+- The frame is recomputed on scene changes and on `onScrollChange`, so it stays
+  aligned while scrolling or zooming.
 - **Click** the semantic id (crosshair icon) to select the objects on the canvas
   and scroll them into view. Selection is not recorded in the undo stack and the
   status line confirms the target.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Excalidraw, THEME } from "@excalidraw/excalidraw";
 import type {
   AppState,
@@ -9,6 +9,7 @@ import type { SemanticRef } from "@wireframer/board-adapter";
 import {
   selectedSemanticRefs,
   semanticHighlightFrame,
+  toContainerFrame,
   type HighlightFrame,
 } from "@/lib/selection";
 import "@excalidraw/excalidraw/index.css";
@@ -44,6 +45,7 @@ export function BoardCanvas({
   onSelectionChange,
   onSceneChange,
 }: BoardCanvasProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
   const [highlightFrame, setHighlightFrame] = useState<HighlightFrame | null>(
     null,
@@ -63,9 +65,14 @@ export function BoardCanvas({
       appState: AppState,
       semanticId: string | null | undefined,
     ) => {
-      const frame = semanticId
+      const pageFrame = semanticId
         ? semanticHighlightFrame(elements, appState, semanticId)
         : null;
+      const container = containerRef.current;
+      const frame =
+        pageFrame && container
+          ? toContainerFrame(pageFrame, container.getBoundingClientRect())
+          : pageFrame;
       setHighlightFrame((current) => (sameFrame(current, frame) ? current : frame));
     },
     [],
@@ -100,13 +107,28 @@ export function BoardCanvas({
     [highlightSemanticId, onSceneChange, onSelectionChange, updateHighlight],
   );
 
+  const handleScrollChange = useCallback(() => {
+    if (api && highlightSemanticId) {
+      updateHighlight(
+        api.getSceneElements(),
+        api.getAppState(),
+        highlightSemanticId,
+      );
+    }
+  }, [api, highlightSemanticId, updateHighlight]);
+
   return (
-    <div className="relative h-full w-full" data-testid="board-canvas">
+    <div
+      ref={containerRef}
+      className="relative h-full w-full"
+      data-testid="board-canvas"
+    >
       <Excalidraw
         excalidrawAPI={handleApiReady}
         initialData={initialData}
         theme={THEME.LIGHT}
         onChange={handleChange}
+        onScrollChange={handleScrollChange}
         UIOptions={{
           canvasActions: {
             loadScene: false,

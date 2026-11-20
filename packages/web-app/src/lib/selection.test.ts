@@ -5,6 +5,7 @@ import {
   selectedSemanticRefs,
   selectionBounds,
   semanticHighlightFrame,
+  toContainerFrame,
   type ViewportState,
 } from "./selection";
 
@@ -88,6 +89,13 @@ describe("selection helpers", () => {
     expect(frame.width).toBeGreaterThan(0);
     expect(frame.height).toBeGreaterThan(0);
     expect(semanticHighlightFrame(board.elements, viewport, "missing")).toBeNull();
+
+    expect(
+      toContainerFrame(frame, { left: 0, top: 96 }),
+    ).toEqual({
+      ...frame,
+      top: frame.top - 96,
+    });
   });
 
   it("falls back when semantic ids have no objects", () => {

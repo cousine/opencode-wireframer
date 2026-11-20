@@ -61,7 +61,11 @@ export type ViewportState = Pick<
 >;
 
 /**
- * Viewport rectangle for highlighting a semantic element on the canvas.
+ * Page-space rectangle for highlighting a semantic element on the canvas.
+ *
+ * Excalidraw's conversion includes the canvas offset within the page, so a
+ * consumer that positions an overlay inside the canvas wrapper must translate
+ * the result with `toContainerFrame`.
  *
  * Returns null when the element is not on the board. Multiple board objects
  * (for example a button and its label) are merged into one outline.
@@ -102,6 +106,19 @@ export function semanticHighlightFrame(
     top: topLeft.y,
     width: Math.max(0, bottomRight.x - topLeft.x),
     height: Math.max(0, bottomRight.y - topLeft.y),
+  };
+}
+
+/** Converts a page-space highlight frame into wrapper-local coordinates. */
+export function toContainerFrame(
+  frame: HighlightFrame,
+  container: { left: number; top: number },
+): HighlightFrame {
+  return {
+    left: frame.left - container.left,
+    top: frame.top - container.top,
+    width: frame.width,
+    height: frame.height,
   };
 }
 
