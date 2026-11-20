@@ -36,7 +36,9 @@ export function DocumentSummary({
   return (
     <div className="space-y-2 rounded-md border p-2 text-xs">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant="secondary">{revisionId}</Badge>
+        <Badge variant="secondary" data-testid="viewed-revision">
+          {revisionId}
+        </Badge>
         <Badge variant={boardStatus === "attached" ? "default" : "outline"}>
           {BOARD_LABEL[boardStatus]}
         </Badge>

@@ -17,6 +17,10 @@ Implementation:
 - It reloads when `currentRevision` or `revisionCount` changes, then refreshes
   the history and diff panels. The status line reports
   “New revision rev-N loaded automatically.”
+- Auto-follow only applies while the **current** revision is on screen. A
+  reviewer inspecting an older revision is not pulled away every poll: the
+  history refreshes, the new revision becomes selectable, and the status line
+  says “New revision rev-N is available. Switch to it when you are ready.”
 - With no artifact loaded (fixture fallback), polling checks for a new artifact
   and loads the first one, so a just-generated artifact appears without a
   manual reload.
@@ -61,8 +65,10 @@ Coverage:
 
 - Updates are polled (3 s), not pushed; annotation text edited from another
   client is not merged.
-- Auto-reload always follows the current revision; a historical revision being
-  viewed is replaced when the agent publishes a new one.
+- Auto-reload does not switch the board while a historical revision is
+  selected; the reviewer must select the new revision.
+- Approval changes made by another process are not pushed; only revision
+  creation/discard moves the state key.
 - Icons are presentational only; there is no theme-specific icon set.
 - Publishing and auth remain open.
 

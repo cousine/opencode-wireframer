@@ -310,6 +310,7 @@ export function useWorkspaceBoard() {
     setAnnotationDocument(payload.annotations);
     setDiffText(null);
     setDiffFromKind(null);
+    lastStateRef.current = `${payload.manifest.currentRevision}:${payload.manifest.revisions.length}`;
 
     if (payload.board) {
       const restored = restoreBoard(payload.board);
@@ -323,6 +324,7 @@ export function useWorkspaceBoard() {
   }, []);
 
   const pollInFlightRef = useRef(false);
+  const lastStateRef = useRef("");
 
   const pollForUpdates = useCallback(async () => {
     if (
@@ -356,10 +358,22 @@ export function useWorkspaceBoard() {
       }
 
       const state = await loadArtifactState(current.manifest.artifactId);
-      if (
-        state.currentRevision === current.revision.id &&
-        state.revisionCount === current.manifest.revisions.length
-      ) {
+      const stateKey = `${state.currentRevision}:${state.revisionCount}`;
+      if (stateKey === lastStateRef.current) {
+        return;
+      }
+      lastStateRef.current = stateKey;
+
+      const followingCurrent =
+        current.revision.id === current.manifest.currentRevision;
+      if (!followingCurrent) {
+        // The reviewer is inspecting an older revision. Keep it on screen and
+        // only refresh the history so the new revision is selectable.
+        await refreshHistory(current.manifest.artifactId);
+        setStatus({
+          kind: "success",
+          message: `New revision ${state.currentRevision} is available. Switch to it when you are ready.`,
+        });
         return;
       }
 

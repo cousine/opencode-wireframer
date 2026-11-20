@@ -211,7 +211,8 @@ engine replaceable: semantic ids never depend on Excalidraw object ids.
   from the workspace.
 - Multi-select notes have one marker at the group's top-left; there is no
   per-element marker.
-- Auto-reload polls every three seconds and always switches to the newest
-  revision; there is no push channel or multi-user merge.
+- Auto-reload polls every three seconds. While you are viewing a historical
+  revision it only refreshes the list and notifies you, instead of switching
+  the board; there is no push channel or multi-user merge.
 - The plugin is only installable from a local build; npm publishing, packaged
   workspace assets and CI remain open.

@@ -142,4 +142,19 @@ test("renders a pending revision, attaches the board and persists annotations", 
     timeout: 20_000,
   });
   await expect(page.getByText("Auto-reload on")).toBeVisible();
+
+  // Reviewing history is not interrupted by the poll.
+  await page.getByRole("button", { name: /^rev-001/ }).click();
+  await expect(page.getByTestId("viewed-revision")).toHaveText("rev-001");
+
+  await store.addDocumentRevision("settings-api-keys", {
+    document: {
+      ...createSettingsApiKeysDocument(),
+      title: "API Key Management v3",
+    },
+  });
+  await expect(
+    page.getByText(/New revision rev-003 is available/),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("viewed-revision")).toHaveText("rev-001");
 });
