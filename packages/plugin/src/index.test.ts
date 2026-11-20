@@ -80,6 +80,7 @@ describe("wireframer plugin definition", () => {
       "generate",
       "revise",
       "approve",
+      "discard",
       "implement",
     ]);
     expect(added.every((tool) => tool.description.length > 20)).toBe(true);

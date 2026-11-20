@@ -10,12 +10,27 @@ export function App() {
   const approvalHint =
     workspace.source === "fixture"
       ? "Load an artifact revision to approve it."
-      : !workspace.isCurrentRevision
-        ? "Historical revision selected. Switch to the current revision to approve."
-        : workspace.boardStatus === "pending"
-          ? "The board must be rendered before this revision can be approved."
-          : workspace.approved
-            ? "This revision is already approved."
+      : workspace.viewedDiscarded
+        ? "This revision was discarded and cannot be approved."
+        : workspace.viewedKind === "baseline"
+          ? "Baseline captures are for comparison and cannot be approved."
+          : !workspace.isCurrentRevision
+            ? "Historical revision selected. Switch to the current revision to approve."
+            : workspace.boardStatus === "pending"
+              ? "The board must be rendered before this revision can be approved."
+              : workspace.approved
+                ? "This revision is already approved."
+                : null;
+
+  const discardHint =
+    workspace.source === "fixture"
+      ? "Load an artifact revision to discard it."
+      : workspace.viewedDiscarded
+        ? "This revision is already discarded."
+        : workspace.approved
+          ? "Approved revisions cannot be discarded."
+          : !workspace.canDiscard
+            ? "At least one active revision must remain."
             : null;
 
   return (
@@ -60,12 +75,15 @@ export function App() {
           promptPreview={workspace.promptPreview}
           mapping={workspace.mapping}
           snapshot={workspace.snapshotPreview}
-          selectedRef={workspace.selectedRef}
+          selectedRefs={workspace.selectedRefs}
           revisions={workspace.history}
           viewedRevisionId={workspace.reviewedRevisionId}
           canApprove={workspace.canApprove}
           approving={workspace.approving}
           approvalHint={approvalHint}
+          canDiscard={workspace.canDiscard}
+          discarding={workspace.discarding}
+          discardHint={discardHint}
           diffText={workspace.diffText}
           diffLabel={
             workspace.diffFromKind === "baseline"
@@ -76,6 +94,7 @@ export function App() {
           onReviewerChange={workspace.setReviewer}
           onSelectRevision={workspace.selectRevision}
           onApproveRevision={workspace.approveCurrent}
+          onDiscardRevision={workspace.discardViewedRevision}
           onToggleAnnotation={workspace.toggleAnnotationStatus}
           onUpdateAnnotation={workspace.updateAnnotationNote}
           onDeleteAnnotation={workspace.deleteAnnotationNote}

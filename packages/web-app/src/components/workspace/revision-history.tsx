@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,12 +11,16 @@ export interface RevisionHistoryProps {
   canApprove: boolean;
   approving: boolean;
   approvalHint: string | null;
+  canDiscard: boolean;
+  discarding: boolean;
+  discardHint: string | null;
   diffText: string | null;
   diffLabel: string;
   reviewer: string;
   onReviewerChange: (value: string) => void;
   onSelect: (revisionId: string) => void;
   onApprove: () => void;
+  onDiscard: () => void;
 }
 
 export function RevisionHistory({
@@ -24,13 +29,23 @@ export function RevisionHistory({
   canApprove,
   approving,
   approvalHint,
+  canDiscard,
+  discarding,
+  discardHint,
   diffText,
   diffLabel,
   reviewer,
   onReviewerChange,
   onSelect,
   onApprove,
+  onDiscard,
 }: RevisionHistoryProps) {
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    setConfirming(false);
+  }, [viewedRevisionId]);
+
   return (
     <div className="space-y-2">
       {revisions.length === 0 ? (
@@ -48,6 +63,7 @@ export function RevisionHistory({
                   "w-full rounded-md border px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted/60",
                   revision.id === viewedRevisionId &&
                     "border-primary bg-muted/60",
+                  revision.discarded && "opacity-60",
                 )}
               >
                 <span className="flex flex-wrap items-center gap-1.5">
@@ -59,6 +75,9 @@ export function RevisionHistory({
                     <Badge variant="outline">current UI</Badge>
                   ) : null}
                   {revision.approved ? <Badge>approved</Badge> : null}
+                  {revision.discarded ? (
+                    <Badge variant="outline">discarded</Badge>
+                  ) : null}
                   {revision.boardStatus === "pending" ? (
                     <Badge variant="outline">pending</Badge>
                   ) : null}
@@ -95,6 +114,33 @@ export function RevisionHistory({
       </Button>
       {!canApprove && approvalHint ? (
         <p className="text-[10px] text-muted-foreground">{approvalHint}</p>
+      ) : null}
+
+      <Button
+        size="sm"
+        variant="outline"
+        className={cn(
+          "w-full",
+          confirming && "border-destructive text-destructive",
+        )}
+        onClick={() => {
+          if (!confirming) {
+            setConfirming(true);
+            return;
+          }
+          setConfirming(false);
+          onDiscard();
+        }}
+        disabled={!canDiscard || discarding}
+      >
+        {discarding
+          ? "Discarding…"
+          : confirming
+            ? "Confirm discard"
+            : "Discard revision"}
+      </Button>
+      {!canDiscard && discardHint ? (
+        <p className="text-[10px] text-muted-foreground">{discardHint}</p>
       ) : null}
 
       {diffText ? (

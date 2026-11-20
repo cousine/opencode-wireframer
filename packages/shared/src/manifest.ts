@@ -28,6 +28,9 @@ export interface RevisionEntry {
    * is a change to review and approve.
    */
   revisionKind?: "baseline" | "proposal";
+  /** Discarded revisions stay on disk for audit but cannot be approved. */
+  discarded?: boolean;
+  discardedAt?: string;
   /** Revision this one was derived from, when it is a revision. */
   basedOn?: string;
 }
@@ -58,6 +61,8 @@ export const RevisionEntrySchema: z.ZodType<RevisionEntry> = z.object({
   annotationsFile: z.string(),
   boardStatus: z.enum(["pending", "attached"]).optional(),
   revisionKind: z.enum(["baseline", "proposal"]).optional(),
+  discarded: z.boolean().optional(),
+  discardedAt: z.string().optional(),
   basedOn: z.string().regex(REVISION_ID_PATTERN).optional(),
 });
 

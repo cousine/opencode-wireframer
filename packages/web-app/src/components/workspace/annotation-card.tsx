@@ -22,9 +22,18 @@ export function AnnotationCard({
 }: AnnotationCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(annotation.body);
-  const target = annotation.target.wireframeElementId
-    ? `on ${annotation.target.wireframeElementId}`
-    : "on the screen";
+  const targetIds = [
+    ...(annotation.target.wireframeElementIds ?? []),
+    ...(annotation.target.wireframeElementId
+      ? [annotation.target.wireframeElementId]
+      : []),
+  ].filter((id, index, ids) => ids.indexOf(id) === index);
+  const target =
+    targetIds.length === 0
+      ? "on the screen"
+      : targetIds.length <= 3
+        ? `on ${targetIds.join(", ")}`
+        : `on ${targetIds.length} elements`;
   const resolved = annotation.status === "resolved";
 
   return (

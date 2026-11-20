@@ -399,6 +399,82 @@ describe("wireframe_revise", () => {
   });
 });
 
+describe("wireframe_discard", () => {
+  it("discards a revision and falls back to the previous current", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("generate").execute({ document });
+    await store.addDocumentRevision(document.id, {
+      document: withButtonLabel(document, "Add key"),
+    });
+    await store.addDocumentRevision(document.id, {
+      document: withButtonLabel(document, "Add key"),
+    });
+
+    const result = await tool("discard").execute({
+      artifactId: document.id,
+      revisionId: "rev-003",
+    });
+
+    expect(result.metadata).toMatchObject({
+      ok: true,
+      artifactId: document.id,
+      revisionId: "rev-003",
+      currentRevision: "rev-002",
+    });
+    const manifest = await store.readManifest(document.id);
+    expect(manifest.currentRevision).toBe("rev-002");
+    expect(
+      manifest.revisions.find((entry) => entry.id === "rev-003")?.discarded,
+    ).toBe(true);
+
+    const again = await tool("discard").execute({
+      artifactId: document.id,
+      revisionId: "rev-003",
+    });
+    expect(again.metadata).toMatchObject({
+      ok: true,
+      alreadyDiscarded: true,
+    });
+  });
+
+  it("refuses approved revisions and the only active revision", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("generate").execute({ document });
+    await attach(store, document.id, "rev-001");
+    await store.approveCurrentRevision(document.id);
+
+    const approved = await tool("discard").execute({
+      artifactId: document.id,
+      revisionId: "rev-001",
+    });
+    expect(approved.metadata).toMatchObject({
+      ok: false,
+      reason: "approved",
+    });
+
+    const single = createSettingsApiKeysDocument();
+    single.id = "single-revision";
+    await tool("generate").execute({ document: single });
+    const only = await tool("discard").execute({
+      artifactId: "single-revision",
+      revisionId: "rev-001",
+    });
+    expect(only.metadata).toMatchObject({
+      ok: false,
+      reason: "only-active-revision",
+    });
+
+    const unknown = await tool("discard").execute({
+      artifactId: "settings-api-keys",
+      revisionId: "rev-404",
+    });
+    expect(unknown.metadata).toMatchObject({
+      ok: false,
+      reason: "unknown-revision",
+    });
+  });
+});
+
 describe("wireframe_implement", () => {
   it("requires approval, an attached board and resolved notes", async () => {
     const document = createSettingsApiKeysDocument();

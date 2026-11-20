@@ -514,6 +514,11 @@ export class ArtifactStore {
       if (!entry) {
         throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
       }
+      if (entry.discarded) {
+        throw new Error(
+          `Revision "${revisionId}" was discarded and cannot be approved`,
+        );
+      }
       if (revisionKindOf(entry) === "baseline") {
         throw new Error(
           `Revision "${revisionId}" is a baseline capture of the existing UI and cannot be approved; capture is for comparison`,
@@ -565,6 +570,80 @@ export class ArtifactStore {
     return manifest.approvals.some(
       (approval) => approval.revisionId === manifest.currentRevision,
     );
+  }
+
+  /**
+   * Discards a revision without deleting it. Files stay for audit; the
+   * revision cannot be approved or implemented, and if it was current the
+   * artifact falls back to its baseline or the latest remaining revision.
+   */
+  async discardRevision(
+    artifactId: string,
+    revisionId: string,
+  ): Promise<ArtifactManifest> {
+    return this.withLock(artifactId, async () => {
+      const manifest = await this.readManifest(artifactId);
+      const entry = manifest.revisions.find((item) => item.id === revisionId);
+      if (!entry) {
+        throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+      }
+      if (entry.discarded) {
+        return manifest;
+      }
+      if (
+        manifest.approvals.some(
+          (approval) => approval.revisionId === revisionId,
+        )
+      ) {
+        throw new Error(
+          `Revision "${revisionId}" is approved and cannot be discarded`,
+        );
+      }
+
+      const active = manifest.revisions.filter((item) => !item.discarded);
+      if (active.length <= 1) {
+        throw new Error(
+          `Cannot discard "${revisionId}": it is the only active revision`,
+        );
+      }
+
+      const discardedAt = this.now().toISOString();
+      const discardedEntry: RevisionEntry = {
+        ...entry,
+        discarded: true,
+        discardedAt,
+      };
+
+      let currentRevision = manifest.currentRevision;
+      if (currentRevision === revisionId) {
+        const basedOn = entry.basedOn
+          ? active.find(
+              (item) => item.id === entry.basedOn && item.id !== revisionId,
+            )
+          : undefined;
+        const fallback = basedOn ?? active.filter((item) => item.id !== revisionId).at(-1);
+        if (!fallback) {
+          throw new Error(
+            `Cannot discard "${revisionId}": no replacement revision exists`,
+          );
+        }
+        currentRevision = fallback.id;
+      }
+
+      const updated: ArtifactManifest = {
+        ...manifest,
+        updatedAt: discardedAt,
+        currentRevision,
+        revisions: manifest.revisions.map((item) =>
+          item.id === revisionId ? discardedEntry : item,
+        ),
+      };
+      await writeFileAtomic(
+        join(this.artifactDir(artifactId), "manifest.json"),
+        `${JSON.stringify(updated, null, 2)}\n`,
+      );
+      return updated;
+    });
   }
 
   /**

@@ -26,18 +26,22 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     promptPreview: "No open annotations to address.",
     mapping: [],
     snapshot: null,
-    selectedRef: null,
+    selectedRefs: [],
     revisions: [],
     viewedRevisionId: null,
     canApprove: false,
     approving: false,
     approvalHint: "Load an artifact revision to approve it.",
+    canDiscard: false,
+    discarding: false,
+    discardHint: "Load an artifact revision to discard it.",
     diffText: null,
     diffLabel: "Changes in this revision",
     reviewer: "",
     onReviewerChange: () => {},
     onSelectRevision: () => {},
     onApproveRevision: () => {},
+    onDiscardRevision: () => {},
     onToggleAnnotation: () => {},
     onUpdateAnnotation: () => {},
     onDeleteAnnotation: () => {},
@@ -62,13 +66,15 @@ describe("ReviewPanel", () => {
 
   it("resolves the selected semantic target", () => {
     renderPanel({
-      selectedRef: {
-        wireframeElementId: "create-key",
-        screenId: "api-keys",
-        revisionId: "rev-001",
-        role: "wireframe",
-        primitive: "button",
-      },
+      selectedRefs: [
+        {
+          wireframeElementId: "create-key",
+          screenId: "api-keys",
+          revisionId: "rev-001",
+          role: "wireframe",
+          primitive: "button",
+        },
+      ],
     });
 
     expect(screen.getByText("create-key")).toBeInTheDocument();
@@ -126,6 +132,32 @@ describe("ReviewPanel", () => {
     );
   });
 
+  it("shows a multi-element selection", () => {
+    renderPanel({
+      selectedRefs: [
+        {
+          wireframeElementId: "create-key",
+          screenId: "api-keys",
+          revisionId: "rev-001",
+          role: "wireframe",
+          primitive: "button",
+        },
+        {
+          wireframeElementId: "search-keys",
+          screenId: "api-keys",
+          revisionId: "rev-001",
+          role: "wireframe",
+          primitive: "input",
+        },
+      ],
+    });
+
+    expect(screen.getAllByText("2 elements").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("create-key, search-keys"),
+    ).toBeInTheDocument();
+  });
+
   it("renders revision history and an approval state", () => {
     renderPanel({
       revisions: [
@@ -138,6 +170,7 @@ describe("ReviewPanel", () => {
           open: 2,
           resolved: 0,
           kind: "proposal",
+          discarded: false,
         },
       ],
       viewedRevisionId: "rev-001",

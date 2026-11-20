@@ -10,6 +10,7 @@ import {
   parseAnnotationDocument,
   removeAnnotation,
   reopenAnnotation,
+  targetElementIds,
   resolveAnnotation,
   updateAnnotationBody,
   updateAnnotationRects,
@@ -95,6 +96,40 @@ describe("annotation document", () => {
     expect(reopened.annotations[0]?.status).toBe("open");
     expect(reopened.annotations[0]?.resolvedAt).toBeUndefined();
     expect(openAnnotations(reopened)).toHaveLength(2);
+  });
+
+  it("supports multi-element targets", () => {
+    const annotations = withAnnotations({
+      kind: "pin",
+      target: {
+        screenId: "api-keys",
+        wireframeElementIds: ["create-key", "search-keys"],
+      },
+      rect: { x: 100, y: 200, width: 24, height: 24 },
+      body: "These controls belong together.",
+    });
+
+    expect(targetElementIds(annotations.annotations[0]!.target)).toEqual([
+      "create-key",
+      "search-keys",
+    ]);
+
+    const prompt = formatAnnotationsForPrompt(annotations, { document });
+    expect(prompt).toContain(
+      "on elements `create-key` (button), `search-keys` (input)",
+    );
+
+    expect(() =>
+      addAnnotation(annotations, {
+        kind: "pin",
+        target: {
+          screenId: "api-keys",
+          wireframeElementIds: ["create-key", "create-key"],
+        },
+        rect: { x: 0, y: 0, width: 24, height: 24 },
+        body: "Duplicate ids.",
+      }),
+    ).toThrow();
   });
 
   it("updates the body and rejects unknown annotation ids", () => {

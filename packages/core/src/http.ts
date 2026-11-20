@@ -107,6 +107,17 @@ async function route(
   if (
     revisions === "revisions" &&
     revisionId &&
+    resource === "discard" &&
+    req.method === "POST"
+  ) {
+    await service.discard(artifactId, revisionId);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
     resource === "annotations" &&
     req.method === "PUT"
   ) {

@@ -19,9 +19,7 @@ import {
   type WireframeDocument,
 } from "@wireframer/shared";
 import {
-  ANNOTATION_BADGE_SIZE,
   extractAnnotationsWithGeometry,
-  findBySemanticId,
   getSemanticRef,
   indexBySemanticId,
   isAnnotationElement,
@@ -31,8 +29,10 @@ import {
   serializeBoard,
   type SemanticRef,
 } from "@wireframer/board-adapter";
+import { selectionBounds } from "@/lib/selection";
 import {
   approveRevision as approveArtifactRevision,
+  discardRevision as discardArtifactRevision,
   listArtifacts,
   listRevisions,
   loadArtifact,
@@ -119,6 +119,7 @@ export function useWorkspaceBoard() {
     "baseline" | "proposal" | null
   >(null);
   const [approving, setApproving] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [reviewer, setReviewerState] = useState(() => {
     try {
       return localStorage.getItem(REVIEWER_STORAGE_KEY) ?? "";
@@ -168,7 +169,8 @@ export function useWorkspaceBoard() {
   const [mapping, setMapping] = useState<WorkspaceMappingRow[]>(() =>
     toMappingRows(rendered.elements),
   );
-  const [selectedRef, setSelectedRef] = useState<SemanticRef | null>(null);
+  const [selectedRefs, setSelectedRefs] = useState<SemanticRef[]>([]);
+  const selectedRef = selectedRefs[0] ?? null;
   const [canRestore, setCanRestore] = useState(hasStoredSnapshot);
   const signatureRef = useRef(mappingSignature(toMappingRows(rendered.elements)));
   const mountedRemoteRef = useRef<string | null>(null);
@@ -218,12 +220,23 @@ export function useWorkspaceBoard() {
         (approval) => approval.revisionId === remote.revision.id,
       )
     : false;
+  const viewedDiscarded = remote?.revision.discarded === true;
   const canApprove =
     !!remote &&
     isCurrentRevision &&
     remote.revision.boardStatus === "attached" &&
+    remote.revision.kind === "proposal" &&
+    !viewedDiscarded &&
     !approved &&
     !approving;
+  const activeRevisionCount = history.filter(
+    (revision) => !revision.discarded,
+  ).length;
+  const canDiscard =
+    !!remote &&
+    !viewedDiscarded &&
+    !approved &&
+    activeRevisionCount > 1;
 
   const persistAnnotations = useCallback(
     async (next: AnnotationDocument, target: ArtifactPayload | null) => {
@@ -511,7 +524,7 @@ export function useWorkspaceBoard() {
       return;
     }
     setLocked(false);
-    setSelectedRef(null);
+    setSelectedRefs([]);
 
     if (remote) {
       void (async () => {
@@ -628,6 +641,37 @@ export function useWorkspaceBoard() {
     })();
   }, [applyPayload, refreshHistory]);
 
+  const discardViewedRevision = useCallback(() => {
+    const current = latestRef.current.remote;
+    if (!current) {
+      return;
+    }
+    const artifactId = current.manifest.artifactId;
+    const revisionId = current.revision.id;
+    setDiscarding(true);
+
+    void (async () => {
+      try {
+        await discardArtifactRevision(artifactId, revisionId);
+        const payload = await loadArtifact(artifactId);
+        applyPayload(payload);
+        await refreshHistory(artifactId);
+        void refreshDiff(artifactId, payload.revision.id);
+        setStatus({
+          kind: "success",
+          message: `Discarded ${revisionId}. Current revision is ${payload.revision.id}.`,
+        });
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Discard failed: ${errorMessage(error)}`,
+        });
+      } finally {
+        setDiscarding(false);
+      }
+    })();
+  }, [applyPayload, refreshDiff, refreshHistory]);
+
   const saveSnapshot = useCallback(() => {
     if (!api) {
       return;
@@ -736,8 +780,8 @@ export function useWorkspaceBoard() {
     });
   }, [api, locked]);
 
-  const handleSelectionChange = useCallback((ref: SemanticRef | null) => {
-    setSelectedRef(ref);
+  const handleSelectionChange = useCallback((refs: SemanticRef[]) => {
+    setSelectedRefs(refs);
   }, []);
 
   const toggleAnnotationStatus = useCallback(
@@ -782,48 +826,65 @@ export function useWorkspaceBoard() {
 
   const addAnnotationNote = useCallback(
     (body: string) => {
-      if (!selectedRef) {
+      if (selectedRefs.length === 0) {
         return;
       }
       const elements = api?.getSceneElements() ?? boardElements;
-      const anchor = selectedRef.wireframeElementId
-        ? findBySemanticId(elements, selectedRef.wireframeElementId)[0]
-        : undefined;
-      const rect = anchor
-        ? {
-            x: anchor.x,
-            y: anchor.y,
-            width: ANNOTATION_BADGE_SIZE,
-            height: ANNOTATION_BADGE_SIZE,
-          }
-        : {
-            x: 80,
-            y: 80,
-            width: ANNOTATION_BADGE_SIZE,
-            height: ANNOTATION_BADGE_SIZE,
-          };
+      const groups = new Map<string, SemanticRef[]>();
+      for (const ref of selectedRefs) {
+        const bucket = groups.get(ref.screenId);
+        if (bucket) {
+          bucket.push(ref);
+        } else {
+          groups.set(ref.screenId, [ref]);
+        }
+      }
 
-      const next = addAnnotation(annotationDocument, {
-        kind: "pin",
-        target: {
-          screenId: selectedRef.screenId,
-          ...(selectedRef.wireframeElementId
-            ? { wireframeElementId: selectedRef.wireframeElementId }
-            : {}),
-        },
-        rect,
-        body,
-        author: "reviewer",
-      });
+      let next = annotationDocument;
+      const added: string[] = [];
+
+      for (const [screenId, refs] of groups) {
+        const elementIds = [
+          ...new Set(
+            refs
+              .map((ref) => ref.wireframeElementId)
+              .filter((id): id is string => !!id),
+          ),
+        ];
+        if (elementIds.length === 0) {
+          continue;
+        }
+        next = addAnnotation(next, {
+          kind: "pin",
+          target: { screenId, wireframeElementIds: elementIds },
+          rect: selectionBounds(elements, elementIds),
+          body,
+          author: "reviewer",
+        });
+        const created = next.annotations[next.annotations.length - 1];
+        if (created) {
+          added.push(created.id);
+        }
+      }
+
+      if (added.length === 0) {
+        return;
+      }
 
       applyAnnotations(
         next,
-        `Added ${next.annotations[next.annotations.length - 1]?.id} on ${
-          selectedRef.wireframeElementId ?? selectedRef.screenId
+        `Added ${added.join(", ")} on ${selectedRefs.length} element${
+          selectedRefs.length === 1 ? "" : "s"
         }.`,
       );
     },
-    [annotationDocument, api, applyAnnotations, boardElements, selectedRef],
+    [
+      annotationDocument,
+      api,
+      applyAnnotations,
+      boardElements,
+      selectedRefs,
+    ],
   );
 
   const copyPrompt = useCallback(() => {
@@ -857,6 +918,10 @@ export function useWorkspaceBoard() {
     approved,
     canApprove,
     approving,
+    discarding,
+    canDiscard,
+    viewedDiscarded,
+    viewedKind: remote?.revision.kind ?? null,
     reviewer,
     setReviewer,
     history,
@@ -869,6 +934,7 @@ export function useWorkspaceBoard() {
     reloadRevision,
     selectRevision,
     approveCurrent,
+    discardViewedRevision,
     saveSnapshot,
     restoreSnapshot,
     toggleLock,
@@ -887,6 +953,7 @@ export function useWorkspaceBoard() {
     snapshotPreview,
     mapping,
     selectedRef,
+    selectedRefs,
     canRestore,
     initialElements: boardElements,
   };

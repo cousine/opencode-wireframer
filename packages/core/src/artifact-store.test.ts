@@ -501,6 +501,62 @@ describe("artifact store", () => {
     ).rejects.toThrow(/Timed out waiting for artifact lock/);
   });
 
+  it("discards revisions, falls back current and blocks approval", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createDocumentArtifact({ document });
+    await store.addDocumentRevision(document.id, { document });
+    await store.addDocumentRevision(document.id, { document });
+
+    // Discarding the current revision falls back to the latest remaining one.
+    const manifest = await store.discardRevision(
+      "settings-api-keys",
+      "rev-003",
+    );
+    expect(manifest.currentRevision).toBe("rev-002");
+    expect(
+      manifest.revisions.find((entry) => entry.id === "rev-003")?.discarded,
+    ).toBe(true);
+
+    const discarded = await store.readRevision("settings-api-keys", "rev-003");
+    expect(discarded.entry.discarded).toBe(true);
+    expect(discarded.document.title).toBe(document.title);
+
+    // Discarding a non-current revision keeps the current pointer.
+    const afterRev1 = await store.discardRevision(
+      "settings-api-keys",
+      "rev-001",
+    );
+    expect(afterRev1.currentRevision).toBe("rev-002");
+
+    await expect(
+      store.approveRevision("settings-api-keys", "rev-003"),
+    ).rejects.toThrow(/discarded and cannot be approved/);
+
+    // Approved revisions are protected.
+    await store.attachBoard("settings-api-keys", "rev-002", {
+      board: boardPayload("settings-api-keys", "rev-002"),
+      mapping: mappingPayload("settings-api-keys", "rev-002"),
+    });
+    await store.approveRevision("settings-api-keys", "rev-002");
+    await expect(
+      store.discardRevision("settings-api-keys", "rev-002"),
+    ).rejects.toThrow(/approved and cannot be discarded/);
+  });
+
+  it("refuses to discard the only active revision", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createDocumentArtifact({ document });
+
+    await expect(
+      store.discardRevision("settings-api-keys", "rev-001"),
+    ).rejects.toThrow(/only active revision/);
+    await expect(
+      store.discardRevision("settings-api-keys", "rev-404"),
+    ).rejects.toThrow(/Unknown revision/);
+  });
+
   it("resolves the default workspace layout", () => {
     expect(defaultWireframesRoot("/repo")).toBe(
       join("/repo", ".opencode", "wireframes"),

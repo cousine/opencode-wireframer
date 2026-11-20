@@ -1,0 +1,74 @@
+import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import {
+  ANNOTATION_BADGE_SIZE,
+  findBySemanticId,
+  getSemanticRef,
+  type SemanticRef,
+} from "@wireframer/board-adapter";
+
+export interface SelectionBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Resolves the current Excalidraw selection into semantic references.
+ *
+ * One semantic element can map to several board objects (a button is a shape
+ * plus its label), so refs are deduplicated by screen + semantic id.
+ */
+export function selectedSemanticRefs(
+  elements: readonly OrderedExcalidrawElement[],
+  selectedElementIds: readonly string[],
+): SemanticRef[] {
+  const selected = new Set(selectedElementIds);
+  const refs: SemanticRef[] = [];
+  const seen = new Set<string>();
+
+  for (const element of elements) {
+    if (!selected.has(element.id)) {
+      continue;
+    }
+    const ref = getSemanticRef(element);
+    if (!ref) {
+      continue;
+    }
+    const key = `${ref.screenId}:${ref.wireframeElementId}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    refs.push(ref);
+  }
+
+  return refs;
+}
+
+/** Marker position for a group of semantic elements: top-left of their union. */
+export function selectionBounds(
+  elements: readonly OrderedExcalidrawElement[],
+  semanticIds: readonly string[],
+  size = ANNOTATION_BADGE_SIZE,
+): SelectionBounds {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  for (const semanticId of semanticIds) {
+    for (const element of findBySemanticId(elements, semanticId)) {
+      minX = Math.min(minX, element.x);
+      minY = Math.min(minY, element.y);
+      maxX = Math.max(maxX, element.x + element.width);
+      maxY = Math.max(maxY, element.y + element.height);
+    }
+  }
+
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return { x: 80, y: 80, width: size, height: size };
+  }
+
+  return { x: minX, y: minY, width: size, height: size };
+}

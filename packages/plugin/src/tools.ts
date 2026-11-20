@@ -609,6 +609,101 @@ export function createWireframeTools(
       },
     },
     {
+      name: "discard",
+      description:
+        "Discard a revision that should not be implemented. The files stay for audit, approval is blocked, and discarding the current revision falls back to its baseline or the previous revision.",
+      input: {
+        type: "object",
+        properties: {
+          artifactId: {
+            type: "string",
+            description: "Artifact whose revision should be discarded.",
+          },
+          revisionId: {
+            type: "string",
+            description:
+              "Optional revision id. Defaults to the current revision.",
+          },
+        },
+        required: ["artifactId"],
+        additionalProperties: false,
+      },
+      options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
+      async execute(input) {
+        const artifactId = stringInput(input, "artifactId");
+        if (!artifactId) {
+          return {
+            content: "artifactId is required.",
+            metadata: { ok: false, reason: "missing-artifact-id" },
+          };
+        }
+
+        const manifest = await store.readManifest(artifactId);
+        const revisionId =
+          stringInput(input, "revisionId") ?? manifest.currentRevision;
+        const entry = manifest.revisions.find((item) => item.id === revisionId);
+        if (!entry) {
+          return {
+            content: `Unknown revision "${revisionId}" for "${artifactId}".`,
+            metadata: { ok: false, reason: "unknown-revision" },
+          };
+        }
+        if (entry.discarded) {
+          return {
+            content: `${revisionId} is already discarded.`,
+            metadata: {
+              ok: true,
+              alreadyDiscarded: true,
+              artifactId,
+              revisionId,
+              currentRevision: manifest.currentRevision,
+            },
+          };
+        }
+        if (
+          manifest.approvals.some(
+            (approval) => approval.revisionId === revisionId,
+          )
+        ) {
+          return {
+            content: `${revisionId} is approved and cannot be discarded.`,
+            metadata: {
+              ok: false,
+              reason: "approved",
+              artifactId,
+              revisionId,
+            },
+          };
+        }
+        if (manifest.revisions.filter((item) => !item.discarded).length <= 1) {
+          return {
+            content: `${revisionId} is the only active revision and cannot be discarded.`,
+            metadata: {
+              ok: false,
+              reason: "only-active-revision",
+              artifactId,
+              revisionId,
+            },
+          };
+        }
+
+        const updated = await store.discardRevision(artifactId, revisionId);
+        return {
+          content: [
+            `Discarded ${revisionId} for ${artifactId}.`,
+            `Current revision is now ${updated.currentRevision}.`,
+            "The files remain on disk for audit; approval and implementation are blocked for discarded revisions.",
+          ].join("\n"),
+          metadata: {
+            ok: true,
+            artifactId,
+            revisionId,
+            currentRevision: updated.currentRevision,
+          },
+        };
+      },
+    },
+    {
       name: "implement",
       description:
         "Return the implementation brief for the approved current revision: document path, screens and annotation state. Refuses unapproved revisions and revisions with open notes.",

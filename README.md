@@ -4,7 +4,7 @@ Visual wireframing for coding agents. Agents generate editable wireframes, you
 annotate them on a canvas, and the annotations flow back into the
 implementation plan.
 
-**Status: Milestone 6 — plan review workflow and existing-UI baselines.**
+**Status: Milestone 7 — discard revisions and multi-select annotations.**
 
 ## What works today
 
@@ -27,17 +27,24 @@ implementation plan.
 - Existing-UI baselines: `wireframe_capture` records the current screen, and a
   proposal is diffed against it (change set included in the implementation
   brief). Baselines cannot be approved.
+- Discard revisions without deleting them: files stay for audit, approval is
+  blocked, and the current pointer falls back when needed. Approved or
+  only-active revisions cannot be discarded.
+- Multi-select annotations: select several elements and write one note; the
+  prompt lists every target and the marker sits at the group's union.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make
   "wireframe it before implementing" the default for visual work.
 - The workspace opens in the browser when `wireframe_workspace` runs (local
   only; disable with `openWorkspace: false` or `WIREFRAMER_OPEN_WORKSPACE=0`).
 - OpenCode V2 plugin tools: `wireframe_workspace`, `wireframe_status`,
   `wireframe_review`, `wireframe_capture`, `wireframe_generate`,
-  `wireframe_revise`, `wireframe_approve`, `wireframe_implement`.
+  `wireframe_revise`, `wireframe_approve`, `wireframe_discard`,
+  `wireframe_implement`.
 - Unit, component, plugin and two-host Playwright coverage.
 
-See [docs/m6-review-workflow.md](docs/m6-review-workflow.md) for the current
-record, and `docs/m0-poc.md` … `docs/m5-packaging.md` for earlier milestones.
+See [docs/m7-review-controls.md](docs/m7-review-controls.md) for the current
+record, and `docs/m0-poc.md` … `docs/m6-review-workflow.md` for earlier
+milestones.
 
 ## Repository layout
 
@@ -131,7 +138,8 @@ Then:
    The `wireframe-review` skill should capture the current UI, propose the
    change and open the board. You can also use `/wireframe <request>`.
 4. Inspect the board, resolve or add notes, then review the diff against the
-   captured baseline and approve.
+   captured baseline and approve. Discard a bad revision (with confirmation)
+   without deleting its history.
 5. Call `wireframe_implement` for the change set, or `wireframe_review` to read
    notes for another pass.
 
@@ -182,7 +190,7 @@ Boards Pro (proprietary freemium license) and tldraw (source-available,
 commercial license). Excalidraw is MIT licensed. The adapter boundary keeps the
 engine replaceable: semantic ids never depend on Excalidraw object ids.
 
-## Known limitations (Milestone 6)
+## Known limitations (Milestone 7)
 
 - Review-mode locking is enforced by the workspace layer, not a sandbox inside
   Excalidraw. It protects wireframe objects; annotation objects stay editable.
@@ -195,5 +203,9 @@ engine replaceable: semantic ids never depend on Excalidraw object ids.
   the monorepo build resolves `packages/web-app/dist`.
 - Autosave is last-write-wins for the board, suitable for one reviewer.
 - `wireframe_implement` returns a brief but does not track implementation state.
+- Discarded revisions are kept for audit and cannot be restored or compacted
+  from the workspace.
+- Multi-select notes have one marker at the group's top-left; there is no
+  per-element marker.
 - The plugin is only installable from a local build; npm publishing, packaged
   workspace assets and CI remain open.

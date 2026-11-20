@@ -38,8 +38,19 @@ export interface AnnotationRect {
 export interface AnnotationTarget {
   /** Screen the annotation belongs to. */
   screenId: string;
-  /** Optional semantic element the note is about. */
+  /** Single-element target, kept for older documents. */
   wireframeElementId?: string;
+  /** Multi-select target; takes precedence when present. */
+  wireframeElementIds?: string[];
+}
+
+/** Every semantic element a note targets, deduplicated. */
+export function targetElementIds(target: AnnotationTarget): string[] {
+  const ids = [
+    ...(target.wireframeElementIds ?? []),
+    ...(target.wireframeElementId ? [target.wireframeElementId] : []),
+  ];
+  return [...new Set(ids)];
 }
 
 export interface Annotation {
@@ -72,10 +83,20 @@ export const AnnotationRectSchema: z.ZodType<AnnotationRect> = z.object({
   height: z.number().finite().min(0),
 });
 
-export const AnnotationTargetSchema: z.ZodType<AnnotationTarget> = z.object({
-  screenId: ScreenIdSchema,
-  wireframeElementId: ElementIdSchema.optional(),
-});
+export const AnnotationTargetSchema: z.ZodType<AnnotationTarget> = z
+  .object({
+    screenId: ScreenIdSchema,
+    wireframeElementId: ElementIdSchema.optional(),
+    wireframeElementIds: z
+      .array(ElementIdSchema)
+      .min(1)
+      .max(50)
+      .refine(
+        (ids) => new Set(ids).size === ids.length,
+        "element ids must be unique",
+      )
+      .optional(),
+  });
 
 export const AnnotationSchema: z.ZodType<Annotation> = z.object({
   id: AnnotationIdSchema,

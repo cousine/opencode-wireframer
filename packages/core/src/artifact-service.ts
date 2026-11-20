@@ -87,6 +87,7 @@ export class ArtifactService {
         open: revision.annotations.annotations.length - resolved,
         resolved,
         kind: revisionKindOf(entry),
+        discarded: entry.discarded === true,
       });
     }
     return summaries;
@@ -112,6 +113,10 @@ export class ArtifactService {
     fromRevisionId?: string,
   ): Promise<RevisionDiff> {
     return this.buildDiff(artifactId, revisionId, fromRevisionId);
+  }
+
+  async discard(artifactId: string, revisionId: string): Promise<void> {
+    await this.store.discardRevision(artifactId, revisionId);
   }
 
   async saveAnnotations(
@@ -151,6 +156,7 @@ export class ArtifactService {
         id: revision.entry.id,
         boardStatus: revision.boardStatus,
         kind: revision.revisionKind,
+        discarded: revision.entry.discarded === true,
         ...(revision.entry.basedOn ? { basedOn: revision.entry.basedOn } : {}),
       },
       document: revision.document,

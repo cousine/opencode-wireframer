@@ -52,6 +52,28 @@ describe("AnnotationCard", () => {
     expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
   });
 
+  it("shows a multi-element target", () => {
+    render(
+      <AnnotationCard
+        annotation={{
+          ...annotation,
+          target: {
+            screenId: "api-keys",
+            wireframeElementIds: ["create-key", "search-keys"],
+          },
+        }}
+        index={1}
+        onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText("api-keys · on create-key, search-keys · reviewer"),
+    ).toBeInTheDocument();
+  });
+
   it("edits the body inline", async () => {
     const user = userEvent.setup();
     const onUpdateBody = vi.fn();

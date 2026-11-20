@@ -79,6 +79,16 @@ export async function loadRevisionDiff(
   );
 }
 
+export async function discardRevision(
+  artifactId: string,
+  revisionId: string,
+): Promise<void> {
+  await request<{ ok: true }>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/discard`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+}
+
 export async function approveRevision(
   artifactId: string,
   revisionId: string,

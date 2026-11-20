@@ -8,6 +8,7 @@ import {
 import {
   annotationStats,
   openAnnotations,
+  targetElementIds,
   type Annotation,
   type AnnotationDocument,
 } from "./annotations";
@@ -97,10 +98,17 @@ function describeAnnotation(
     parts.push(`at (${round(annotation.rect.x)}, ${round(annotation.rect.y)})`);
   }
 
-  const elementId = annotation.target.wireframeElementId;
-  if (elementId) {
+  const elementIds = targetElementIds(annotation.target);
+  if (elementIds.length === 1) {
+    const elementId = elementIds[0]!;
     const type = elementTypes.get(elementId);
     parts.push(`on element \`${elementId}\`${type ? ` (${type})` : ""}`);
+  } else if (elementIds.length > 1) {
+    const described = elementIds.map((elementId) => {
+      const type = elementTypes.get(elementId);
+      return `\`${elementId}\`${type ? ` (${type})` : ""}`;
+    });
+    parts.push(`on elements ${described.join(", ")}`);
   } else {
     parts.push("on the screen");
   }
