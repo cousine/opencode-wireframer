@@ -49,7 +49,9 @@ test("renders a pending revision, attaches the board and persists annotations", 
 
   // The workspace loads the artifact and renders it in the browser.
   await expect(page.locator(".excalidraw")).toBeVisible();
-  await expect(page.getByText("source: artifact store")).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Artifact" }),
+  ).toHaveValue("settings-api-keys");
 
   // The pending board is attached by the worker, enabling approval later.
   await expect(
@@ -103,14 +105,14 @@ test("renders a pending revision, attaches the board and persists annotations", 
     page.getByText(/Board saved to the artifact store/),
   ).toBeVisible();
 
-  // Review mode protects the wireframe while leaving notes editable.
-  await page.getByRole("button", { name: /Lock wireframe/ }).click();
+  // The artifact card toggles review mode, which leaves notes editable.
+  await page.getByRole("button", { name: "Edit mode" }).click();
   await expect(
     page.getByText(/Review mode: wireframe objects locked/),
   ).toBeVisible();
-  await expect(page.getByText("review mode", { exact: true })).toBeVisible();
-
-  await page.getByRole("tab", { name: "Revisions" }).click();
+  await expect(
+    page.getByRole("button", { name: "Review mode" }),
+  ).toHaveAttribute("aria-pressed", "true");
 
   // Scene changes (here: the lock flag) are autosaved to the board snapshot.
   await expect
@@ -120,11 +122,12 @@ test("renders a pending revision, attaches the board and persists annotations", 
     )
     .toBe(true);
 
-  // Approval is only possible for the current, rendered revision.
+  // Approval lives in the artifact card and is only possible for the
+  // current, rendered revision.
   await expect(
-    page.getByRole("button", { name: "Approve current revision" }),
+    page.getByRole("button", { name: "Approve revision" }),
   ).toBeEnabled();
-  await page.getByRole("button", { name: "Approve current revision" }).click();
+  await page.getByRole("button", { name: "Approve revision" }).click();
   await expect(
     page.getByText(/Approved settings-api-keys at rev-001/),
   ).toBeVisible();
@@ -137,15 +140,18 @@ test("renders a pending revision, attaches the board and persists annotations", 
       { timeout: 10_000 },
     )
     .toBe(true);
+  await expect(
+    page.getByRole("button", { name: "Approve revision" }),
+  ).toBeDisabled();
 
-  // The history marks the revision approved and shows the initial diff.
+  // The Revisions tab marks the revision approved and shows the initial diff.
+  await page.getByRole("tab", { name: "Revisions" }).click();
   await expect(
     page.getByRole("button", { name: /^rev-001/ }),
   ).toContainText("approved");
   await expect(page.getByText("Changes in this revision")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Approve current revision" }),
-  ).toBeDisabled();
+  await expect(page.getByText("Auto-reload on")).toBeVisible();
+  await page.getByRole("tab", { name: "Artifact" }).click();
 
   // An agent-side revision is picked up without clicking Reload.
   const store = new ArtifactStore({
@@ -160,10 +166,11 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(page.getByTestId("viewed-revision")).toHaveText("rev-002", {
     timeout: 20_000,
   });
-  await expect(page.getByText("Auto-reload on")).toBeVisible();
 
   // Reviewing history is not interrupted by the poll.
+  await page.getByRole("tab", { name: "Revisions" }).click();
   await page.getByRole("button", { name: /^rev-001/ }).click();
+  await page.getByRole("tab", { name: "Artifact" }).click();
   await expect(page.getByTestId("viewed-revision")).toHaveText("rev-001");
 
   await store.addDocumentRevision("settings-api-keys", {

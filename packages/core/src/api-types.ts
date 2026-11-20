@@ -43,6 +43,12 @@ export interface AgentState {
   busySince?: string;
 }
 
+/** Agents/models available to the revision's session. */
+export interface AgentCatalog {
+  agents: string[];
+  models: string[];
+}
+
 /** Cheap snapshot used by the workspace to detect agent updates. */
 export interface ArtifactState {
   artifactId: string;

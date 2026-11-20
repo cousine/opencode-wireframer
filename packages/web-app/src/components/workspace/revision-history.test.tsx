@@ -30,22 +30,18 @@ const revisions: RevisionSummary[] = [
   },
 ];
 
-function renderHistory(overrides: Partial<Parameters<typeof RevisionHistory>[0]> = {}) {
+function renderHistory(
+  overrides: Partial<Parameters<typeof RevisionHistory>[0]> = {},
+) {
   const props = {
     revisions,
     viewedRevisionId: "rev-002",
-    canApprove: false,
-    approving: false,
-    approvalHint: "The board must be rendered before this revision can be approved.",
     canDiscard: true,
     discarding: false,
     discardHint: null,
     diffText: "Elements: ~1 changed\n  ~ create-key",
     diffLabel: "Changes in this revision",
-    reviewer: "",
-    onReviewerChange: vi.fn(),
     onSelect: vi.fn(),
-    onApprove: vi.fn(),
     onDiscard: vi.fn(),
     ...overrides,
   };
@@ -84,26 +80,6 @@ describe("RevisionHistory", () => {
     expect(props.onSelect).toHaveBeenCalledWith("rev-001");
   });
 
-  it("approves when allowed and explains when not", async () => {
-    const props = renderHistory({ canApprove: true, approvalHint: null });
-
-    const approve = screen.getByRole("button", {
-      name: "Approve current revision",
-    });
-    expect(approve).toBeEnabled();
-    await userEvent.click(approve);
-    expect(props.onApprove).toHaveBeenCalledOnce();
-  });
-
-  it("disables approval with a hint and while approving", () => {
-    renderHistory({ canApprove: false });
-
-    expect(
-      screen.getByRole("button", { name: "Approve current revision" }),
-    ).toBeDisabled();
-    expect(screen.getByText(/board must be rendered/)).toBeInTheDocument();
-  });
-
   it("discards a revision after confirmation", async () => {
     const props = renderHistory();
 
@@ -120,10 +96,7 @@ describe("RevisionHistory", () => {
 
   it("marks discarded revisions and explains why they cannot be discarded", () => {
     renderHistory({
-      revisions: [
-        { ...revisions[0]!, discarded: true },
-        revisions[1]!,
-      ],
+      revisions: [{ ...revisions[0]!, discarded: true }, revisions[1]!],
       canDiscard: false,
       discardHint: "This revision is already discarded.",
     });
@@ -135,23 +108,5 @@ describe("RevisionHistory", () => {
     expect(
       screen.getByText("This revision is already discarded."),
     ).toBeInTheDocument();
-  });
-
-  it("accepts a reviewer name", async () => {
-    const props = renderHistory();
-
-    await userEvent.type(
-      screen.getByLabelText("Reviewer name"),
-      "Ada",
-    );
-    expect(props.onReviewerChange).toHaveBeenCalled();
-  });
-
-  it("shows the approving state", () => {
-    renderHistory({ canApprove: false, approving: true });
-
-    expect(
-      screen.getByRole("button", { name: "Approving…" }),
-    ).toBeDisabled();
   });
 });

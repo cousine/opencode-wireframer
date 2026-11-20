@@ -36,16 +36,18 @@ implementation plan.
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live
   indicator use lucide icons consistently.
-- Tabbed sidebar: a persistent artifact header plus Review, Revisions and
-  Mapping tabs, with a tinted sidebar and white panels that separate from the
-  light-gray canvas.
+- Two-level sidebar: an artifact panel with Artifact/Revisions tabs (selector,
+  current/historical badge, mode toggle, approval, Build, history and diff),
+  an agent card, and Review/Mapping tabs below, with a tinted sidebar and white
+  panels that separate from the light-gray canvas.
 - Mapping tree: semantic ids nest under their screen/containers with +/- nodes;
   hover a row to outline its board objects, click anywhere on the row to select
   and centre them.
 - Pin or area notes: annotate selected elements with a numbered pin or a dashed
   area around the whole selection.
-- Agent card: shows the selected agent/model, ready or working state, lets you
-  interrupt the run, and hosts the review submission.
+- Agent card: switch agent and model, see ready or working state, interrupt the
+  run, and submit the review. Build sits in the artifact card and is enabled
+  only for the approved current revision.
 - Submit review: send the open notes to the session that created the revision
   (falling back to the last tool session), or save them for `wireframe_review`
   when no live session is known.
@@ -157,8 +159,10 @@ Then:
 
 1. Select an element, add a note, edit or delete notes, resolve them. Positions
    and edits are saved automatically.
-2. Review the **Revisions** panel: switch revisions, inspect the semantic diff,
-   enter a reviewer name and click **Approve current revision**.
+2. In the **Artifact** card, enter an optional reviewer name and click
+   **Approve revision**. Use the **Revisions** tab to switch revisions and
+   inspect the semantic diff; once approved, **Build approved revision**
+   switches to the build agent and starts implementation.
 4. In OpenCode, run `/reload` once after cloning, then ask for a visual change.
    The `wireframe-review` skill should capture the current UI, propose the
    change and open the board. You can also use `/wireframe <request>`.
@@ -169,8 +173,10 @@ Then:
 6. Call `wireframe_implement` for the change set, or `wireframe_review` to read
    notes for another pass.
 
-The plugin-hosted workspace listens on `http://127.0.0.1:4319` by default. Use
-`bun run workspace:serve` to run it without OpenCode.
+The plugin-hosted workspace derives a stable port per project location (4319
+plus a location hash, with the next nine ports as fallback). Use
+`bun run workspace:serve` to run it without OpenCode; always prefer the URL
+returned by `wireframe_workspace`.
 
 Approval fails until the revision has been rendered, only the current revision
 can be approved, and each new revision invalidates the previous approval.

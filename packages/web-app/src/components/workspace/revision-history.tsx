@@ -9,47 +9,33 @@ import {
   Radio,
   ShieldCheck,
   Trash2,
-  User,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { RevisionSummary } from "@wireframer/core";
 
 export interface RevisionHistoryProps {
   revisions: RevisionSummary[];
   viewedRevisionId: string | null;
-  canApprove: boolean;
-  approving: boolean;
-  approvalHint: string | null;
   canDiscard: boolean;
   discarding: boolean;
   discardHint: string | null;
   diffText: string | null;
   diffLabel: string;
-  reviewer: string;
-  onReviewerChange: (value: string) => void;
   onSelect: (revisionId: string) => void;
-  onApprove: () => void;
   onDiscard: () => void;
 }
 
 export function RevisionHistory({
   revisions,
   viewedRevisionId,
-  canApprove,
-  approving,
-  approvalHint,
   canDiscard,
   discarding,
   discardHint,
   diffText,
   diffLabel,
-  reviewer,
-  onReviewerChange,
   onSelect,
-  onApprove,
   onDiscard,
 }: RevisionHistoryProps) {
   const [confirming, setConfirming] = useState(false);
@@ -122,31 +108,6 @@ export function RevisionHistory({
           ))}
         </ul>
       )}
-
-      <label className="block space-y-1">
-        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
-          <User className="size-3" aria-hidden />
-          Reviewer (optional)
-        </span>
-        <Input
-          aria-label="Reviewer name"
-          value={reviewer}
-          placeholder="Your name"
-          onChange={(event) => onReviewerChange(event.target.value)}
-        />
-      </label>
-
-      <Button
-        size="sm"
-        className="w-full"
-        onClick={onApprove}
-        disabled={!canApprove}
-      >
-        {approving ? "Approving…" : "Approve current revision"}
-      </Button>
-      {!canApprove && approvalHint ? (
-        <p className="text-[10px] text-muted-foreground">{approvalHint}</p>
-      ) : null}
 
       <Button
         size="sm"

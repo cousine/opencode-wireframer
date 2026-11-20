@@ -33,9 +33,11 @@ import {
 import { selectionArea, selectionBounds } from "@/lib/selection";
 import {
   approveRevision as approveArtifactRevision,
+  buildApprovedRevision,
   discardRevision as discardArtifactRevision,
   interruptAgentSession,
   listArtifacts,
+  loadAgentCatalog,
   loadAgentState,
   listRevisions,
   loadArtifact,
@@ -45,10 +47,14 @@ import {
   saveArtifactAnnotations,
   saveArtifactBoard,
   submitReviewForRevision,
+  switchAgent as switchAgentSession,
+  switchModel as switchModelSession,
 } from "@/lib/artifacts-api";
 import type {
+  AgentCatalog,
   AgentState,
   ArtifactPayload,
+  ArtifactSummary,
   RevisionSummary,
 } from "@wireframer/core";
 import { createSeededAnnotations } from "./seed-annotations";
@@ -123,6 +129,7 @@ export function useWorkspaceBoard() {
   const [annotationDocument, setAnnotationDocument] =
     useState<AnnotationDocument>(() => createSeededAnnotations(fixture.id));
   const [history, setHistory] = useState<RevisionSummary[]>([]);
+  const [artifacts, setArtifacts] = useState<ArtifactSummary[]>([]);
   const [diffText, setDiffText] = useState<string | null>(null);
   const [diffFromKind, setDiffFromKind] = useState<
     "baseline" | "proposal" | null
@@ -131,7 +138,10 @@ export function useWorkspaceBoard() {
   const [discarding, setDiscarding] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [agentState, setAgentState] = useState<AgentState | null>(null);
+  const [agentCatalog, setAgentCatalog] = useState<AgentCatalog | null>(null);
   const [interruptingAgent, setInterruptingAgent] = useState(false);
+  const [switchingAgent, setSwitchingAgent] = useState(false);
+  const [building, setBuilding] = useState(false);
   const [reviewer, setReviewerState] = useState(() => {
     try {
       return localStorage.getItem(REVIEWER_STORAGE_KEY) ?? "";
@@ -250,6 +260,12 @@ export function useWorkspaceBoard() {
     !viewedDiscarded &&
     !approved &&
     !approving;
+  const canBuild =
+    !!remote &&
+    isCurrentRevision &&
+    approved &&
+    !viewedDiscarded &&
+    !building;
   const activeRevisionCount = history.filter(
     (revision) => !revision.discarded,
   ).length;
@@ -363,8 +379,9 @@ export function useWorkspaceBoard() {
     try {
       const current = latestRef.current.remote;
       if (!current) {
-        const artifacts = await listArtifacts();
-        const first = artifacts[0];
+        const available = await listArtifacts();
+        setArtifacts(available);
+        const first = available[0];
         if (!first) {
           return;
         }
@@ -420,14 +437,17 @@ export function useWorkspaceBoard() {
 
     void (async () => {
       try {
-        const artifacts = await listArtifacts();
+        const available = await listArtifacts();
+        if (!cancelled) {
+          setArtifacts(available);
+        }
         const requested = new URLSearchParams(window.location.search).get(
           "artifact",
         );
         const target = requested
-          ? artifacts.find((artifact) => artifact.artifactId === requested) ??
-            artifacts[0]
-          : artifacts[0];
+          ? available.find((artifact) => artifact.artifactId === requested) ??
+            available[0]
+          : available[0];
         if (cancelled || !target) {
           return;
         }
@@ -503,6 +523,28 @@ export function useWorkspaceBoard() {
     return () => {
       cancelled = true;
       clearInterval(timer);
+    };
+  }, [remote]);
+
+  useEffect(() => {
+    if (!remote) {
+      setAgentCatalog(null);
+      return;
+    }
+    let cancelled = false;
+    void loadAgentCatalog(remote.manifest.artifactId, remote.revision.id)
+      .then((catalog) => {
+        if (!cancelled) {
+          setAgentCatalog(catalog);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAgentCatalog(null);
+        }
+      });
+    return () => {
+      cancelled = true;
     };
   }, [remote]);
 
@@ -750,6 +792,44 @@ export function useWorkspaceBoard() {
     [applyPayload, refreshDiff, remote],
   );
 
+  const selectArtifact = useCallback(
+    (targetArtifactId: string) => {
+      if (!targetArtifactId) {
+        return;
+      }
+      if (remote?.manifest.artifactId === targetArtifactId) {
+        return;
+      }
+
+      void (async () => {
+        try {
+          const payload = await loadArtifact(targetArtifactId);
+          applyPayload(payload);
+          const url = new URL(window.location.href);
+          url.searchParams.set("artifact", targetArtifactId);
+          window.history.replaceState({}, "", url);
+          void refreshHistory(targetArtifactId);
+          void refreshDiff(targetArtifactId, payload.revision.id);
+          try {
+            setArtifacts(await listArtifacts());
+          } catch {
+            // Keep the current selector list when the refresh fails.
+          }
+          setStatus({
+            kind: "success",
+            message: `Switched to ${targetArtifactId} ${payload.revision.id} · board ${payload.revision.boardStatus}.`,
+          });
+        } catch (error) {
+          setStatus({
+            kind: "error",
+            message: `Loading artifact failed: ${errorMessage(error)}`,
+          });
+        }
+      })();
+    },
+    [applyPayload, refreshDiff, refreshHistory, remote],
+  );
+
   const approveCurrent = useCallback(() => {
     const current = latestRef.current.remote;
     if (!current) {
@@ -846,6 +926,111 @@ export function useWorkspaceBoard() {
       }
     })();
   }, []);
+
+  const switchWorkspaceAgent = useCallback((agent: string) => {
+    const current = latestRef.current.remote;
+    if (!current) {
+      return;
+    }
+    const artifactId = current.manifest.artifactId;
+    const revisionId = current.revision.id;
+    setSwitchingAgent(true);
+
+    void (async () => {
+      try {
+        const switched = await switchAgentSession(
+          artifactId,
+          revisionId,
+          agent,
+        );
+        setAgentState(await loadAgentState(artifactId, revisionId));
+        setStatus({
+          kind: switched ? "success" : "error",
+          message: switched
+            ? `Agent switched to ${agent}.`
+            : `The agent could not be switched to ${agent}.`,
+        });
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Agent switch failed: ${errorMessage(error)}`,
+        });
+      } finally {
+        setSwitchingAgent(false);
+      }
+    })();
+  }, []);
+
+  const switchWorkspaceModel = useCallback((model: string) => {
+    const current = latestRef.current.remote;
+    if (!current) {
+      return;
+    }
+    const artifactId = current.manifest.artifactId;
+    const revisionId = current.revision.id;
+    setSwitchingAgent(true);
+
+    void (async () => {
+      try {
+        const switched = await switchModelSession(
+          artifactId,
+          revisionId,
+          model,
+        );
+        setAgentState(await loadAgentState(artifactId, revisionId));
+        setStatus({
+          kind: switched ? "success" : "error",
+          message: switched
+            ? `Model switched to ${model}.`
+            : `The model could not be switched to ${model}.`,
+        });
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Model switch failed: ${errorMessage(error)}`,
+        });
+      } finally {
+        setSwitchingAgent(false);
+      }
+    })();
+  }, []);
+
+  const buildRevision = useCallback(() => {
+    const current = latestRef.current.remote;
+    if (!current) {
+      return;
+    }
+    if (!canBuild) {
+      setStatus({
+        kind: "error",
+        message: "Build is only available for the approved current revision.",
+      });
+      return;
+    }
+    const artifactId = current.manifest.artifactId;
+    const revisionId = current.revision.id;
+    setBuilding(true);
+
+    void (async () => {
+      try {
+        const delivered = await buildApprovedRevision(artifactId, revisionId);
+        setAgentState(await loadAgentState(artifactId, revisionId));
+        setStatus({
+          kind: delivered ? "success" : "error",
+          message: delivered
+            ? `Build started for ${artifactId} ${revisionId} with the build agent.`
+            : "The build could not be started. Check that the revision is approved and an agent session is available.",
+        });
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Build failed: ${errorMessage(error)}`,
+        });
+      } finally {
+        setBuilding(false);
+      }
+    })();
+  }, [canBuild]);
 
   const submitReview = useCallback(() => {
     const current = latestRef.current.remote;
@@ -1190,6 +1375,15 @@ export function useWorkspaceBoard() {
     approved,
     canApprove,
     approving,
+    canBuild,
+    building,
+    buildRevision,
+    artifacts,
+    selectArtifact,
+    agentCatalog,
+    switchingAgent,
+    switchWorkspaceAgent,
+    switchWorkspaceModel,
     discarding,
     submittingReview,
     canSubmitReview,
@@ -1216,6 +1410,8 @@ export function useWorkspaceBoard() {
     saveSnapshot,
     restoreSnapshot,
     toggleLock,
+    toggleMode: toggleLock,
+    mode: locked ? ("review" as const) : ("edit" as const),
     handleSelectionChange,
     toggleAnnotationStatus,
     updateAnnotationNote,

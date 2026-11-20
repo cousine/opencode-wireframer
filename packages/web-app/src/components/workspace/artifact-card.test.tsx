@@ -1,0 +1,164 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { ArtifactSummary } from "@wireframer/core";
+import { ArtifactCard, type ArtifactCardProps } from "./artifact-card";
+
+const artifacts: ArtifactSummary[] = [
+  {
+    artifactId: "settings-api-keys",
+    title: "API Key Management",
+    currentRevision: "rev-001",
+    revisions: 1,
+    boardStatus: "attached",
+    open: 0,
+    resolved: 0,
+    approved: false,
+    updatedAt: "2026-11-20T10:00:00.000Z",
+  },
+  {
+    artifactId: "plugin-workspace",
+    title: "Wireframer review workspace",
+    currentRevision: "rev-008",
+    revisions: 8,
+    boardStatus: "attached",
+    open: 0,
+    resolved: 0,
+    approved: true,
+    updatedAt: "2026-11-20T11:00:00.000Z",
+  },
+];
+
+function renderCard(overrides: Partial<ArtifactCardProps> = {}) {
+  const props: ArtifactCardProps = {
+    artifactId: "settings-api-keys",
+    artifacts,
+    title: "API Key Management",
+    revisionId: "rev-001",
+    source: "artifact",
+    isCurrentRevision: true,
+    boardStatus: "attached",
+    mode: "edit",
+    canApprove: true,
+    approving: false,
+    approvalHint: null,
+    canBuild: false,
+    building: false,
+    buildHint: "Approve this revision before building.",
+    reviewer: "",
+    onReviewerChange: vi.fn(),
+    onSelectArtifact: vi.fn(),
+    onToggleMode: vi.fn(),
+    onApprove: vi.fn(),
+    onBuild: vi.fn(),
+    ...overrides,
+  };
+  render(<ArtifactCard {...props} />);
+  return props;
+}
+
+describe("ArtifactCard", () => {
+  it("selects another artifact", async () => {
+    const props = renderCard();
+
+    expect(screen.getByLabelText("Artifact")).toHaveValue(
+      "settings-api-keys",
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Artifact"),
+      "plugin-workspace",
+    );
+    expect(props.onSelectArtifact).toHaveBeenCalledWith("plugin-workspace");
+  });
+
+  it("marks the viewed revision as current or historical", () => {
+    const { unmount } = render(
+      <ArtifactCard
+        artifactId="settings-api-keys"
+        artifacts={artifacts}
+        title="API Key Management"
+        revisionId="rev-001"
+        source="artifact"
+        isCurrentRevision={false}
+        boardStatus="attached"
+        mode="edit"
+        canApprove={false}
+        approving={false}
+        approvalHint="Historical revision selected."
+        canBuild={false}
+        building={false}
+        buildHint={null}
+        reviewer=""
+        onReviewerChange={vi.fn()}
+        onSelectArtifact={vi.fn()}
+        onToggleMode={vi.fn()}
+        onApprove={vi.fn()}
+        onBuild={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("artifact-current-state")).toHaveTextContent(
+      "historical",
+    );
+    unmount();
+
+    renderCard();
+    expect(screen.getByTestId("artifact-current-state")).toHaveTextContent(
+      "current",
+    );
+  });
+
+  it("toggles the edit/review mode chip", async () => {
+    const props = renderCard();
+
+    expect(
+      screen.getByRole("button", { name: "Edit mode" }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(screen.getByRole("button", { name: "Edit mode" }));
+    expect(props.onToggleMode).toHaveBeenCalledOnce();
+  });
+
+  it("shows review mode and the board state", () => {
+    renderCard({ mode: "review" });
+
+    expect(screen.getByRole("button", { name: "Review mode" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText("board attached")).toBeInTheDocument();
+  });
+
+  it("approves and accepts a reviewer name", async () => {
+    const props = renderCard();
+
+    await userEvent.type(screen.getByLabelText("Reviewer name"), "Ada");
+    expect(props.onReviewerChange).toHaveBeenCalled();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Approve revision" }),
+    );
+    expect(props.onApprove).toHaveBeenCalledOnce();
+  });
+
+  it("gates build on approval and explains why", () => {
+    renderCard();
+
+    expect(
+      screen.getByRole("button", { name: "Build approved revision" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText("Approve this revision before building."),
+    ).toBeInTheDocument();
+  });
+
+  it("builds an approved revision", async () => {
+    const props = renderCard({ canBuild: true, buildHint: null });
+
+    const build = screen.getByRole("button", {
+      name: "Build approved revision",
+    });
+    expect(build).toBeEnabled();
+    await userEvent.click(build);
+    expect(props.onBuild).toHaveBeenCalledOnce();
+  });
+});

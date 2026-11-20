@@ -3,25 +3,32 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ReviewPanel, type ReviewPanelProps } from "./review-panel";
 
+const artifacts: ReviewPanelProps["artifacts"] = [
+  {
+    artifactId: "settings-api-keys",
+    title: "API Key Management",
+    currentRevision: "rev-001",
+    revisions: 1,
+    boardStatus: "attached",
+    open: 0,
+    resolved: 0,
+    approved: false,
+    updatedAt: "2026-11-20T10:00:00.000Z",
+  },
+];
+
 function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
   const props: ReviewPanelProps = {
     status: { kind: "idle", message: "Ready" },
     statusVariant: "outline",
     artifactId: "settings-api-keys",
+    artifacts,
     title: "API Key Management",
     revisionId: "rev-001",
     source: "fixture",
+    isCurrentRevision: false,
     boardStatus: "local",
-    locked: false,
-    screens: [
-      {
-        id: "api-keys",
-        title: "API Keys",
-        width: 1280,
-        height: 900,
-        device: "desktop",
-      },
-    ],
+    mode: "edit",
     annotations: [],
     annotationCounts: { total: 0, open: 0, resolved: 0 },
     promptPreview: "No open annotations to address.",
@@ -36,6 +43,9 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     canApprove: false,
     approving: false,
     approvalHint: "Load an artifact revision to approve it.",
+    canBuild: false,
+    building: false,
+    buildHint: "Load an artifact revision to build it.",
     canDiscard: false,
     discarding: false,
     discardHint: "Load an artifact revision to discard it.",
@@ -46,12 +56,19 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     reviewSubmitHint: "Add or reopen a note before submitting.",
     onSubmitReview: () => {},
     agentState: null,
+    agentCatalog: null,
+    switchingAgent: false,
     interruptingAgent: false,
+    onSwitchAgent: () => {},
+    onSwitchModel: () => {},
     onInterruptAgent: () => {},
     reviewer: "",
     onReviewerChange: () => {},
+    onSelectArtifact: () => {},
+    onToggleMode: () => {},
     onSelectRevision: () => {},
     onApproveRevision: () => {},
+    onBuildRevision: () => {},
     onDiscardRevision: () => {},
     onToggleAnnotation: () => {},
     onUpdateAnnotation: () => {},
@@ -126,7 +143,7 @@ describe("ReviewPanel", () => {
     );
   });
 
-  it("keeps the artifact header visible and shows mapping under its tab", async () => {
+  it("hosts the artifact card and mapping in separate tab bars", async () => {
     renderPanel({
       mapping: [
         {
@@ -142,9 +159,10 @@ describe("ReviewPanel", () => {
       snapshot: '{"type":"wireframer-board"}',
     });
 
-    expect(screen.getByText("settings-api-keys")).toBeInTheDocument();
     expect(screen.getByText("API Key Management")).toBeInTheDocument();
-    expect(screen.getByText("1280×900 · desktop")).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Artifact" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("page-header")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("tab", { name: "Mapping" }));
@@ -153,7 +171,9 @@ describe("ReviewPanel", () => {
     expect(
       screen.getByText('{"type":"wireframer-board"}'),
     ).toBeInTheDocument();
-    expect(screen.getByText("settings-api-keys")).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Artifact" }),
+    ).toBeInTheDocument();
   });
 
   it("renders review annotations and exposes the prompt", () => {
@@ -179,6 +199,28 @@ describe("ReviewPanel", () => {
     expect(screen.getByTestId("annotation-prompt")).toHaveTextContent(
       "1 annotation to address.",
     );
+  });
+
+  it("hosts approval and build in the artifact card", () => {
+    renderPanel({
+      source: "artifact",
+      isCurrentRevision: true,
+      boardStatus: "attached",
+      canApprove: true,
+      approvalHint: null,
+      canBuild: false,
+      buildHint: "Approve this revision before building.",
+    });
+
+    expect(
+      screen.getByRole("button", { name: "Approve revision" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Build approved revision" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText("Approve this revision before building."),
+    ).toBeInTheDocument();
   });
 
   it("hosts the review submission in the agent card", async () => {
@@ -216,12 +258,10 @@ describe("ReviewPanel", () => {
     });
 
     expect(screen.getAllByText("2 elements").length).toBeGreaterThan(0);
-    expect(
-      screen.getByText("create-key, search-keys"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("create-key, search-keys")).toBeInTheDocument();
   });
 
-  it("renders revision history and an approval state under its tab", async () => {
+  it("renders revision history and diff under the Revisions tab", async () => {
     renderPanel({
       revisions: [
         {
@@ -241,23 +281,23 @@ describe("ReviewPanel", () => {
       diffText: "Initial revision — nothing to compare.",
     });
 
-    expect(
-      screen.queryByRole("button", { name: "Approve current revision" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("revision-diff")).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("tab", { name: "Revisions" }));
     expect(screen.getAllByText("rev-001").length).toBeGreaterThan(0);
-    expect(
-      screen.getByRole("button", { name: "Approve current revision" }),
-    ).toBeEnabled();
     expect(screen.getByTestId("revision-diff")).toHaveTextContent(
       "Initial revision",
     );
+    expect(
+      screen.queryByRole("button", { name: "Approve current revision" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("marks the workspace as review mode when locked", () => {
-    renderPanel({ locked: true });
+  it("labels the mode toggle with the active mode", () => {
+    renderPanel({ mode: "review" });
 
-    expect(screen.getByText("review mode")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Review mode" }),
+    ).toBeInTheDocument();
   });
 });

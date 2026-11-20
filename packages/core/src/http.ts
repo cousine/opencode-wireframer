@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { AgentState } from "./api-types";
+import type { AgentCatalog, AgentState } from "./api-types";
 import type { ArtifactService } from "./artifact-service";
 
 const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
@@ -27,6 +27,25 @@ export interface ArtifactHttpHandlerOptions {
   ) => Promise<AgentState | null>;
   /** Interrupts the running agent turn; true when a run was interrupted. */
   onSessionInterrupt?: (sessionID: string | null) => Promise<boolean>;
+  /** Lists agents and models for the session. */
+  onAgentCatalog?: (
+    sessionID: string | null,
+  ) => Promise<AgentCatalog | null>;
+  /** Switches the session agent. */
+  onAgentSwitch?: (
+    sessionID: string | null,
+    agent: string,
+  ) => Promise<boolean>;
+  /** Switches the session model (`provider/id`). */
+  onModelSwitch?: (
+    sessionID: string | null,
+    model: string,
+  ) => Promise<boolean>;
+  /** Switches to the build agent and starts implementing the revision. */
+  onBuildRevision?: (
+    sessionID: string | null,
+    request: { artifactId: string; revisionId: string },
+  ) => Promise<boolean>;
 }
 
 /**
@@ -44,6 +63,10 @@ export function createArtifactHttpHandler(
     onReviewSubmitted,
     onSessionState,
     onSessionInterrupt,
+    onAgentCatalog,
+    onAgentSwitch,
+    onModelSwitch,
+    onBuildRevision,
   } = options;
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
 
@@ -65,6 +88,10 @@ export function createArtifactHttpHandler(
         onReviewSubmitted,
         onSessionState,
         onSessionInterrupt,
+        onAgentCatalog,
+        onAgentSwitch,
+        onModelSwitch,
+        onBuildRevision,
       );
     } catch (error) {
       sendJson(res, 500, {
@@ -85,6 +112,10 @@ async function route(
   onReviewSubmitted?: ArtifactHttpHandlerOptions["onReviewSubmitted"],
   onSessionState?: ArtifactHttpHandlerOptions["onSessionState"],
   onSessionInterrupt?: ArtifactHttpHandlerOptions["onSessionInterrupt"],
+  onAgentCatalog?: ArtifactHttpHandlerOptions["onAgentCatalog"],
+  onAgentSwitch?: ArtifactHttpHandlerOptions["onAgentSwitch"],
+  onModelSwitch?: ArtifactHttpHandlerOptions["onModelSwitch"],
+  onBuildRevision?: ArtifactHttpHandlerOptions["onBuildRevision"],
 ): Promise<void> {
   const [, , artifactId, revisions, revisionId, resource, action] = segments;
 
@@ -167,6 +198,74 @@ async function route(
       status: "unknown" as const,
     };
     sendJson(res, 200, state);
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "agent" &&
+    action === "catalog" &&
+    req.method === "GET"
+  ) {
+    const sessionID = await service.sessionForRevision(artifactId, revisionId);
+    const catalog = (await onAgentCatalog?.(sessionID)) ?? {
+      agents: [],
+      models: [],
+    };
+    sendJson(res, 200, catalog);
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "agent" &&
+    action === "switch" &&
+    req.method === "POST"
+  ) {
+    const body = (await readJsonBody(req, maxBodyBytes)) as { agent?: unknown };
+    const agent = typeof body?.agent === "string" ? body.agent.trim() : "";
+    const sessionID = await service.sessionForRevision(artifactId, revisionId);
+    const switched =
+      agent.length > 0 ? ((await onAgentSwitch?.(sessionID, agent)) ?? false) : false;
+    sendJson(res, 200, { ok: switched, switched });
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "agent" &&
+    action === "model" &&
+    req.method === "POST"
+  ) {
+    const body = (await readJsonBody(req, maxBodyBytes)) as { model?: unknown };
+    const model = typeof body?.model === "string" ? body.model.trim() : "";
+    const sessionID = await service.sessionForRevision(artifactId, revisionId);
+    const switched =
+      model.length > 0 ? ((await onModelSwitch?.(sessionID, model)) ?? false) : false;
+    sendJson(res, 200, { ok: switched, switched });
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "agent" &&
+    action === "build" &&
+    req.method === "POST"
+  ) {
+    const sessionID = await service.sessionForRevision(artifactId, revisionId);
+    let delivered = false;
+    try {
+      delivered =
+        (await onBuildRevision?.(sessionID, { artifactId, revisionId })) ??
+        false;
+    } catch {
+      delivered = false;
+    }
+    sendJson(res, 200, { ok: delivered, delivered });
     return;
   }
 

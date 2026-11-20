@@ -247,6 +247,82 @@ describe("workspace server", () => {
     ).toBeUndefined();
   });
 
+  it("exposes the agent catalog, switching and build callbacks", async () => {
+    const calls: Array<Record<string, unknown>> = [];
+    const agentServer = await startWorkspaceServer({
+      store,
+      assetsDir,
+      port: 0,
+      onAgentCatalog: async (sessionID) => {
+        calls.push({ catalog: sessionID });
+        return {
+          agents: ["build", "plan"],
+          models: ["provider/model"],
+        };
+      },
+      onAgentSwitch: async (sessionID, agent) => {
+        calls.push({ switchAgent: sessionID, agent });
+        return true;
+      },
+      onModelSwitch: async (sessionID, model) => {
+        calls.push({ switchModel: sessionID, model });
+        return true;
+      },
+      onBuildRevision: async (sessionID, request) => {
+        calls.push({ build: sessionID, request });
+        return true;
+      },
+    });
+
+    try {
+      const base = `${agentServer.url}/api/wireframes/settings-api-keys/revisions/rev-001/agent`;
+
+      const catalog = (await fetch(`${base}/catalog`).then((response) =>
+        response.json(),
+      )) as { agents: string[]; models: string[] };
+      expect(catalog).toEqual({
+        agents: ["build", "plan"],
+        models: ["provider/model"],
+      });
+
+      const switched = (await fetch(`${base}/switch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agent: "build" }),
+      }).then((response) => response.json())) as { switched: boolean };
+      expect(switched).toEqual({ ok: true, switched: true });
+
+      const model = (await fetch(`${base}/model`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "provider/model" }),
+      }).then((response) => response.json())) as { switched: boolean };
+      expect(model).toEqual({ ok: true, switched: true });
+
+      const build = (await fetch(`${base}/build`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }).then((response) => response.json())) as { delivered: boolean };
+      expect(build).toEqual({ ok: true, delivered: true });
+
+      expect(calls).toEqual([
+        { catalog: "ses_creator" },
+        { switchAgent: "ses_creator", agent: "build" },
+        { switchModel: "ses_creator", model: "provider/model" },
+        {
+          build: "ses_creator",
+          request: {
+            artifactId: "settings-api-keys",
+            revisionId: "rev-001",
+          },
+        },
+      ]);
+    } finally {
+      await agentServer.close();
+    }
+  });
+
   it("falls back to the next free port", async () => {
     const fallback = await startWorkspaceServerWithFallback(
       {

@@ -5,6 +5,7 @@ import { Plugin, Skill } from "@opencode/plugin";
 import {
   ArtifactStore,
   defaultWireframesRoot,
+  type AgentCatalog,
   type AgentState,
   type ReviewSubmissionRequest,
 } from "@wireframer/core";
@@ -94,12 +95,21 @@ export interface WireframerPluginOptions {
   skillPath?: string;
 }
 
+function moduleRelativePath(relative: string): string | null {
+  try {
+    return fileURLToPath(new URL(relative, import.meta.url));
+  } catch {
+    // Test runners and some bundlers do not expose a file URL.
+    return null;
+  }
+}
+
 function resolveWorkspaceAssets(explicit?: string | null): string | null {
   const candidates = [
     explicit,
     process.env.WIREFRAMER_WORKSPACE_DIR,
-    fileURLToPath(new URL("../../web-app/dist", import.meta.url)),
-    fileURLToPath(new URL("./workspace", import.meta.url)),
+    moduleRelativePath("../../web-app/dist"),
+    moduleRelativePath("./workspace"),
   ];
 
   for (const candidate of candidates) {
@@ -197,6 +207,41 @@ interface WorkspaceHooks {
   onReviewSubmitted?: (request: ReviewSubmissionRequest) => Promise<boolean>;
   onSessionState?: (sessionID: string | null) => Promise<AgentState | null>;
   onSessionInterrupt?: (sessionID: string | null) => Promise<boolean>;
+  onAgentCatalog?: (sessionID: string | null) => Promise<AgentCatalog | null>;
+  onAgentSwitch?: (sessionID: string | null, agent: string) => Promise<boolean>;
+  onModelSwitch?: (sessionID: string | null, model: string) => Promise<boolean>;
+  onBuildRevision?: (
+    sessionID: string | null,
+    request: { artifactId: string; revisionId: string },
+  ) => Promise<boolean>;
+}
+
+const BUILD_INSTRUCTIONS = [
+  "The reviewer approved this revision. Switch to implementation.",
+  "Call wireframe_implement with the artifact and revision, read the semantic document, and apply the approved change set.",
+  "Do not apply unreviewed visual changes; if the approved document is ambiguous, ask before changing the UI.",
+].join("\n");
+
+function buildDeliveryText(artifactId: string, revisionId: string): string {
+  return [
+    `${artifactId} ${revisionId} is approved.`,
+    "",
+    BUILD_INSTRUCTIONS,
+    "",
+    `Artifact: ${artifactId}`,
+    `Revision: ${revisionId}`,
+  ].join("\n");
+}
+
+function parseModelRef(value: string): { providerID: string; id: string } | null {
+  const separator = value.indexOf("/");
+  if (separator <= 0 || separator === value.length - 1) {
+    return null;
+  }
+  return {
+    providerID: value.slice(0, separator),
+    id: value.slice(separator + 1),
+  };
 }
 
 function timeValue(value: unknown): number | null {
@@ -230,7 +275,16 @@ function timeValue(value: unknown): number | null {
 function agentHooks(
   ctx: SetupContext,
   lastSession: () => string | null,
-): Pick<WorkspaceHooks, "onSessionState" | "onSessionInterrupt"> {
+  store: ArtifactStore,
+): Pick<
+  WorkspaceHooks,
+  | "onSessionState"
+  | "onSessionInterrupt"
+  | "onAgentCatalog"
+  | "onAgentSwitch"
+  | "onModelSwitch"
+  | "onBuildRevision"
+> {
   const resolve = (sessionID: string | null) => sessionID ?? lastSession();
 
   return {
@@ -284,6 +338,92 @@ function agentHooks(
         return false;
       }
     },
+    onAgentCatalog: async () => {
+      try {
+        const [agentList, modelList] = await Promise.all([
+          ctx.agent.list(),
+          ctx.model.list(),
+        ]);
+        const agents = agentList.data
+          .filter((agent) => !agent.hidden)
+          .map((agent) => String(agent.id));
+        const models = modelList.data.map(
+          (model) => `${String(model.providerID)}/${model.modelID}`,
+        );
+        return {
+          agents: [...new Set(agents)].sort(),
+          models: [...new Set(models)].sort(),
+        };
+      } catch {
+        return { agents: [], models: [] };
+      }
+    },
+    onAgentSwitch: async (sessionID, agent) => {
+      const id = resolve(sessionID);
+      if (!id || !agent.trim()) {
+        return false;
+      }
+      try {
+        await ctx.session.switchAgent({ sessionID: id, agent });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    onModelSwitch: async (sessionID, model) => {
+      const id = resolve(sessionID);
+      const ref = parseModelRef(model);
+      if (!id || !ref) {
+        return false;
+      }
+      try {
+        await ctx.session.switchModel({ sessionID: id, model: ref });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    onBuildRevision: async (sessionID, request) => {
+      const id = resolve(sessionID);
+      if (!id) {
+        return false;
+      }
+
+      let approved = false;
+      try {
+        const manifest = await store.readManifest(request.artifactId);
+        approved =
+          manifest.currentRevision === request.revisionId &&
+          manifest.approvals.some(
+            (approval) => approval.revisionId === request.revisionId,
+          );
+      } catch {
+        return false;
+      }
+      if (!approved) {
+        return false;
+      }
+
+      try {
+        await ctx.session.switchAgent({ sessionID: id, agent: "build" });
+      } catch {
+        // The prompt can still run with the session's current agent.
+      }
+
+      try {
+        await ctx.session.prompt({
+          sessionID: id,
+          delivery: "queue",
+          text: buildDeliveryText(request.artifactId, request.revisionId),
+        });
+        return true;
+      } catch (error) {
+        console.error(
+          `[wireframer] could not start the approved build: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return false;
+      }
+    },
   };
 }
 
@@ -314,6 +454,18 @@ async function startWorkspace(
         : {}),
       ...(hooks.onSessionInterrupt
         ? { onSessionInterrupt: hooks.onSessionInterrupt }
+        : {}),
+      ...(hooks.onAgentCatalog
+        ? { onAgentCatalog: hooks.onAgentCatalog }
+        : {}),
+      ...(hooks.onAgentSwitch
+        ? { onAgentSwitch: hooks.onAgentSwitch }
+        : {}),
+      ...(hooks.onModelSwitch
+        ? { onModelSwitch: hooks.onModelSwitch }
+        : {}),
+      ...(hooks.onBuildRevision
+        ? { onBuildRevision: hooks.onBuildRevision }
         : {}),
     });
     console.log(`[wireframer] workspace available at ${server.url}`);
@@ -369,7 +521,7 @@ export function createWireframerPlugin(
               return false;
             }
           },
-          ...agentHooks(ctx, () => lastSessionID),
+          ...agentHooks(ctx, () => lastSessionID, store),
         });
       }
 
@@ -437,7 +589,7 @@ export default Plugin.define({
             return false;
           }
         },
-        ...agentHooks(ctx, () => lastSessionID),
+        ...agentHooks(ctx, () => lastSessionID, store),
       },
     );
 

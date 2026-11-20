@@ -24,7 +24,9 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
   await page.goto(`${ORIGIN}/?artifact=packaged-api-keys`);
 
   await expect(page.locator(".excalidraw")).toBeVisible();
-  await expect(page.getByText("source: artifact store")).toBeVisible();
+  await expect(
+    page.getByRole("combobox", { name: "Artifact" }),
+  ).toHaveValue("packaged-api-keys");
   await expect(
     page.getByText("board attached", { exact: true }),
   ).toBeVisible({ timeout: 15_000 });
@@ -51,12 +53,9 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
     )
     .toBe("resolved");
 
-  // The reviewer identity is stored with the approval.
-  await page.getByRole("tab", { name: "Revisions" }).click();
+  // The reviewer identity is stored with the approval from the artifact card.
   await page.getByLabel("Reviewer name").fill("Ada");
-  await page
-    .getByRole("button", { name: "Approve current revision" })
-    .click();
+  await page.getByRole("button", { name: "Approve revision" }).click();
   await expect(
     page.getByText(/Approved packaged-api-keys at rev-001/),
   ).toBeVisible();

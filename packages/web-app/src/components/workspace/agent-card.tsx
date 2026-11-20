@@ -1,11 +1,16 @@
 import { Bot, CheckCircle2, Loader2, Square } from "lucide-react";
-import type { AgentState } from "@wireframer/core";
+import type { AgentCatalog, AgentState } from "@wireframer/core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ReviewSubmission } from "./review-submission";
+import { SelectField } from "./select-field";
 
 export interface AgentCardProps {
   state: AgentState | null;
+  catalog: AgentCatalog | null;
+  switching: boolean;
+  onSwitchAgent: (agent: string) => void;
+  onSwitchModel: (model: string) => void;
   interrupting: boolean;
   onInterrupt: () => void;
   canSubmitReview: boolean;
@@ -14,8 +19,25 @@ export interface AgentCardProps {
   onSubmitReview: () => void;
 }
 
+function uniqueOptions(values: Array<string | null | undefined>) {
+  const seen = new Set<string>();
+  const options: Array<{ value: string; label: string }> = [];
+  for (const value of values) {
+    if (!value || seen.has(value)) {
+      continue;
+    }
+    seen.add(value);
+    options.push({ value, label: value });
+  }
+  return options;
+}
+
 export function AgentCard({
   state,
+  catalog,
+  switching,
+  onSwitchAgent,
+  onSwitchModel,
   interrupting,
   onInterrupt,
   canSubmitReview,
@@ -25,11 +47,17 @@ export function AgentCard({
 }: AgentCardProps) {
   const connected = state?.connected === true;
   const working = state?.status === "working";
-  const agent = connected ? (state?.agent ?? "default") : "No agent session";
-  const model = connected ? (state?.model ?? "model unknown") : null;
+  const agentOptions = uniqueOptions([
+    state?.agent,
+    ...(catalog?.agents ?? []),
+  ]);
+  const modelOptions = uniqueOptions([
+    state?.model,
+    ...(catalog?.models ?? []),
+  ]);
 
   return (
-    <div className="space-y-2 rounded-lg border bg-card p-2.5 shadow-xs">
+    <div className="shrink-0 space-y-2 rounded-lg border bg-card p-2.5 shadow-xs">
       <div className="flex items-center gap-1.5">
         <Bot className="size-3.5" aria-hidden />
         <span className="text-[10px] font-semibold uppercase tracking-wide text-foreground/60">
@@ -52,16 +80,22 @@ export function AgentCard({
         </span>
       </div>
 
-      <div className="space-y-0.5">
-        <p className="text-xs font-medium">{agent}</p>
-        {model ? (
-          <p className="truncate text-[10px] text-muted-foreground">{model}</p>
-        ) : (
-          <p className="text-[10px] text-muted-foreground">
-            Open the board from an agent session to see live state.
-          </p>
-        )}
-      </div>
+      <SelectField
+        label="Agent"
+        value={state?.agent ?? ""}
+        options={agentOptions}
+        placeholder="No live session"
+        disabled={!connected || switching}
+        onChange={onSwitchAgent}
+      />
+      <SelectField
+        label="Model"
+        value={state?.model ?? ""}
+        options={modelOptions}
+        placeholder="No live session"
+        disabled={!connected || switching}
+        onChange={onSwitchModel}
+      />
 
       <Button
         size="sm"

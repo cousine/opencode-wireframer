@@ -1,8 +1,6 @@
 import { useState } from "react";
 import {
   Archive,
-  Boxes,
-  GitBranch,
   ListTree,
   MessageSquare,
   MousePointer2,
@@ -12,12 +10,16 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Annotation } from "@wireframer/annotation-engine";
 import type { SemanticRef } from "@wireframer/board-adapter";
-import type { AgentState, RevisionSummary } from "@wireframer/core";
+import type {
+  AgentCatalog,
+  AgentState,
+  ArtifactSummary,
+  RevisionSummary,
+} from "@wireframer/core";
 import { AnnotationComposer } from "./annotation-composer";
 import { AnnotationsPanel } from "./annotations-panel";
-import { DocumentSummary, type DocumentSummaryScreen } from "./document-summary";
+import { ArtifactPanel } from "./artifact-panel";
 import { AgentCard } from "./agent-card";
-import { RevisionHistory } from "./revision-history";
 import { SectionHeading } from "./section-heading";
 import { SemanticMappingTable } from "./semantic-mapping-table";
 import { SnapshotPreview } from "./snapshot-preview";
@@ -27,12 +29,13 @@ export interface ReviewPanelProps {
   status: { kind: "idle" | "success" | "error"; message: string };
   statusVariant: "outline" | "secondary" | "destructive";
   artifactId: string;
+  artifacts: ArtifactSummary[];
   title: string;
   revisionId: string;
   source: "fixture" | "artifact";
+  isCurrentRevision: boolean;
   boardStatus: "pending" | "attached" | "local";
-  locked: boolean;
-  screens: DocumentSummaryScreen[];
+  mode: "edit" | "review";
   annotations: Annotation[];
   annotationCounts: { total: number; open: number; resolved: number };
   promptPreview: string;
@@ -47,6 +50,9 @@ export interface ReviewPanelProps {
   canApprove: boolean;
   approving: boolean;
   approvalHint: string | null;
+  canBuild: boolean;
+  building: boolean;
+  buildHint: string | null;
   canDiscard: boolean;
   discarding: boolean;
   discardHint: string | null;
@@ -57,12 +63,19 @@ export interface ReviewPanelProps {
   reviewSubmitHint: string | null;
   onSubmitReview: () => void;
   agentState: AgentState | null;
+  agentCatalog: AgentCatalog | null;
+  switchingAgent: boolean;
   interruptingAgent: boolean;
+  onSwitchAgent: (agent: string) => void;
+  onSwitchModel: (model: string) => void;
   onInterruptAgent: () => void;
   reviewer: string;
   onReviewerChange: (value: string) => void;
+  onSelectArtifact: (artifactId: string) => void;
+  onToggleMode: () => void;
   onSelectRevision: (revisionId: string) => void;
   onApproveRevision: () => void;
+  onBuildRevision: () => void;
   onDiscardRevision: () => void;
   onToggleAnnotation: (annotationId: string) => void;
   onUpdateAnnotation: (annotationId: string, body: string) => void;
@@ -75,12 +88,13 @@ export function ReviewPanel({
   status,
   statusVariant,
   artifactId,
+  artifacts,
   title,
   revisionId,
   source,
+  isCurrentRevision,
   boardStatus,
-  locked,
-  screens,
+  mode,
   annotations,
   annotationCounts,
   promptPreview,
@@ -95,6 +109,9 @@ export function ReviewPanel({
   canApprove,
   approving,
   approvalHint,
+  canBuild,
+  building,
+  buildHint,
   canDiscard,
   discarding,
   discardHint,
@@ -105,12 +122,19 @@ export function ReviewPanel({
   reviewSubmitHint,
   onSubmitReview,
   agentState,
+  agentCatalog,
+  switchingAgent,
   interruptingAgent,
+  onSwitchAgent,
+  onSwitchModel,
   onInterruptAgent,
   reviewer,
   onReviewerChange,
+  onSelectArtifact,
+  onToggleMode,
   onSelectRevision,
   onApproveRevision,
+  onBuildRevision,
   onDiscardRevision,
   onToggleAnnotation,
   onUpdateAnnotation,
@@ -131,43 +155,58 @@ export function ReviewPanel({
         : `${selectedRefs.length} elements`;
 
   return (
-    <aside className="flex w-[21.5rem] shrink-0 flex-col border-l bg-muted/80">
-      <header className="shrink-0 space-y-2 border-b bg-background/80 p-4">
-        <SectionHeading icon={Boxes}>Artifact</SectionHeading>
-        <DocumentSummary
-          artifactId={artifactId}
-          title={title}
-          revisionId={revisionId}
-          source={source}
-          boardStatus={boardStatus}
-          locked={locked}
-          screens={screens}
-        />
-        <StatusLine status={status} variant={statusVariant} />
-        <AgentCard
-          state={agentState}
-          interrupting={interruptingAgent}
-          onInterrupt={onInterruptAgent}
-          canSubmitReview={canSubmitReview}
-          submittingReview={submittingReview}
-          reviewSubmitHint={reviewSubmitHint}
-          onSubmitReview={onSubmitReview}
-        />
-      </header>
+    <aside className="flex w-[21.5rem] shrink-0 flex-col gap-2 overflow-y-auto border-l bg-muted/80 p-3">
+      <ArtifactPanel
+        artifactId={artifactId}
+        artifacts={artifacts}
+        title={title}
+        revisionId={revisionId}
+        source={source}
+        isCurrentRevision={isCurrentRevision}
+        boardStatus={boardStatus}
+        mode={mode}
+        canApprove={canApprove}
+        approving={approving}
+        approvalHint={approvalHint}
+        canBuild={canBuild}
+        building={building}
+        buildHint={buildHint}
+        reviewer={reviewer}
+        onReviewerChange={onReviewerChange}
+        onSelectArtifact={onSelectArtifact}
+        onToggleMode={onToggleMode}
+        onApprove={onApproveRevision}
+        onBuild={onBuildRevision}
+        revisions={revisions}
+        viewedRevisionId={viewedRevisionId}
+        canDiscard={canDiscard}
+        discarding={discarding}
+        discardHint={discardHint}
+        diffText={diffText}
+        diffLabel={diffLabel}
+        onSelectRevision={onSelectRevision}
+        onDiscardRevision={onDiscardRevision}
+      />
 
-      <Tabs
-        value={tab}
-        onValueChange={setTab}
-        className="flex min-h-0 flex-1 flex-col p-3"
-      >
-        <TabsList className="grid w-full grid-cols-3">
+      <AgentCard
+        state={agentState}
+        catalog={agentCatalog}
+        switching={switchingAgent}
+        onSwitchAgent={onSwitchAgent}
+        onSwitchModel={onSwitchModel}
+        interrupting={interruptingAgent}
+        onInterrupt={onInterruptAgent}
+        canSubmitReview={canSubmitReview}
+        submittingReview={submittingReview}
+        reviewSubmitHint={reviewSubmitHint}
+        onSubmitReview={onSubmitReview}
+      />
+
+      <Tabs value={tab} onValueChange={setTab} className="flex flex-col">
+        <TabsList className="grid w-full shrink-0 grid-cols-2">
           <TabsTrigger value="review">
             <MessageSquare aria-hidden />
             Review
-          </TabsTrigger>
-          <TabsTrigger value="revisions">
-            <GitBranch aria-hidden />
-            Revisions
           </TabsTrigger>
           <TabsTrigger value="mapping">
             <ListTree aria-hidden />
@@ -175,10 +214,7 @@ export function ReviewPanel({
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent
-          value="review"
-          className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
-        >
+        <TabsContent value="review" className="mt-2 space-y-4">
           <section className="space-y-2">
             <SectionHeading icon={MousePointer2}>Selected target</SectionHeading>
             {selectedRefs.length === 1 ? (
@@ -241,33 +277,7 @@ export function ReviewPanel({
           </section>
         </TabsContent>
 
-        <TabsContent
-          value="revisions"
-          className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1"
-        >
-          <RevisionHistory
-            revisions={revisions}
-            viewedRevisionId={viewedRevisionId}
-            canApprove={canApprove}
-            approving={approving}
-            approvalHint={approvalHint}
-            canDiscard={canDiscard}
-            discarding={discarding}
-            discardHint={discardHint}
-            diffText={diffText}
-            diffLabel={diffLabel}
-            reviewer={reviewer}
-            onReviewerChange={onReviewerChange}
-            onSelect={onSelectRevision}
-            onApprove={onApproveRevision}
-            onDiscard={onDiscardRevision}
-          />
-        </TabsContent>
-
-        <TabsContent
-          value="mapping"
-          className="mt-3 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
-        >
+        <TabsContent value="mapping" className="mt-2 space-y-4">
           <section className="space-y-2">
             <SectionHeading icon={ListTree}>Semantic id mapping</SectionHeading>
             <SemanticMappingTable
@@ -287,6 +297,8 @@ export function ReviewPanel({
           </section>
         </TabsContent>
       </Tabs>
+
+      <StatusLine status={status} variant={statusVariant} />
     </aside>
   );
 }

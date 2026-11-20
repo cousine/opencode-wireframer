@@ -51,29 +51,31 @@ Coverage:
   continue to use the text labels.
 - Component test for `SectionHeading`; existing interaction tests still pass.
 
-## Sidebar tabs and contrast
+## Sidebar structure and contrast
 
-The right sidebar was reorganized around a persistent artifact header and three
-tabs (shadcn/Radix `Tabs`):
+The right sidebar has three blocks (shadcn/Radix `Tabs` for both tab bars):
 
-| Tab | Contents |
-|---|---|
-| Review | Selected target, annotation composer, annotation list, revision prompt |
-| Revisions | Reviewer, revision history, approval, discard, diff |
-| Mapping | Semantic id mapping and persisted snapshot |
+1. **Artifact panel** with `Artifact` and `Revisions` tabs.
+   - Artifact: artifact selector, revision plus current/historical badge, board
+     status, edit/review mode toggle, title, reviewer name, **Approve
+     revision** and **Build approved revision**.
+   - Revisions: auto-reload indicator, revision history, discard and the
+     semantic diff.
+2. **Agent card** with status, agent and model selectors, interrupt and submit
+   review.
+3. **Review / Mapping** tabs with the selected target, annotation composer,
+   annotation list, revision prompt, mapping tree and persisted snapshot.
 
-- The artifact card and status stay visible above the tabs, so revision and
-  board state are always in view.
-- Only the active tab's section is mounted; each content area scrolls
-  independently while the tab bar stays fixed.
+- The whole sidebar scrolls when the viewport is short, so the annotation
+  actions stay reachable instead of being squeezed under the fixed cards.
 - The sidebar uses a tinted `bg-muted/80` surface with white card panels,
   shadows and darker section headings; the Excalidraw canvas background is
   `#f7f8fa`, so wireframe surfaces and sidebar cards read as distinct layers.
 - Icons annotate the active tab and section headings.
 
-Tests were updated to switch tabs: ReviewPanel tests assert that mapping and
-revision controls are absent until their tab is selected, and the Playwright
-flows select **Revisions** before approving.
+Tests were updated to switch both tab bars: ReviewPanel tests assert that
+mapping and revision controls are absent until their tab is selected, and the
+Playwright flows use the artifact card to approve and toggle review mode.
 
 ## Mapping to canvas
 
@@ -157,20 +159,30 @@ artifact, so a session does not land on another session's old board.
 
 ## Agent card
 
-The sidebar header now hosts an agent card above the tabs:
+The agent card sits below the artifact panel and above the Review/Mapping tabs:
 
 - **Selected agent** and model for the revision's creator session (falling back
-  to the last session that used a wireframe tool).
+  to the last session that used a wireframe tool), each with a select fed by
+  `GET …/revisions/:rev/agent/catalog`. Choosing one calls
+  `POST …/agent/switch` or `…/agent/model` and the selectors disable while the
+  switch is in flight.
 - **Status**: `Working` with a spinner when the session's `time.busy` is newer
   than `time.idle`, `Ready` otherwise, or `No live session`.
 - **Interrupt** calls `ctx.session.interrupt` for that session; it is disabled
   unless the agent is working.
-- **Submit review to agent** moved into this card, so session state and the
-  handoff live together. The hint still explains when there is nothing to
-  submit.
+- **Submit review to agent** lives here, so session state and the handoff sit
+  together. The hint still explains when there is nothing to submit.
 - State polls every 2 seconds while the tab is visible via
   `GET …/revisions/:rev/agent`; interrupt uses
   `POST …/revisions/:rev/agent/interrupt`.
+
+**Build approved revision** is in the artifact card, not the agent card. It is
+enabled only when the viewed revision is current and approved, then calls
+`POST …/agent/build`. The plugin verifies approval against the manifest, switches
+the session to the `build` agent and queues an implementation prompt instructing
+the agent to call `wireframe_implement`. An unapproved or historical revision
+returns `delivered: false` and the status explains that the build could not
+start.
 
 ## Stable workspace ports
 
@@ -246,15 +258,33 @@ fingerprint, so moving an element between containers (for example Build from
 the agent card to the artifact card) is reported as a change instead of being
 invisible to the no-op guard.
 
+## Approved revision implemented
+
+`plugin-workspace` rev-008 was approved and applied to the real UI:
+
+- One top bar merges identity and actions; Reload, Save and Restore carry hover
+  tooltips (`title`) describing what they do.
+- The lock button is gone; the artifact card's **Edit mode / Review mode** chip
+  toggles the same lock behaviour and reports its pressed state.
+- The artifact card has the artifact selector, `current`/`historical` badge,
+  board state, reviewer field, Approve and Build.
+- The artifact panel owns the `Artifact / Revisions` tabs; history, discard and
+  diff live under Revisions, while approval and Build live in the artifact
+  card.
+- The agent card exposes agent and model selectors; the lower sidebar tabs are
+  `Review / Mapping`.
+- Tested routes: agent catalog, agent switch, model switch and build (including
+  the approval refusal).
+
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 169 tests across 26 files |
+| `bun run test` | 177 tests across 27 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
-| `bun run test:browser` | 2 Playwright tests pass, including auto-reload |
-| Visual check | panel headings, badges, buttons and the live indicator with icons |
+| `bun run test:browser` | 2 Playwright tests pass, including auto-reload and the artifact-card approval flow |
+| Visual check | merged top bar, artifact selector, mode toggle, agent selects and approval-gated Build |
 
 ## Deliberate limitations
 

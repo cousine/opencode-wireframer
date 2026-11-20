@@ -1,7 +1,6 @@
-import { AppHeader } from "@/components/workspace/app-header";
+import { AppTopBar } from "@/components/workspace/app-top-bar";
 import { BoardCanvas } from "@/components/board/board-canvas";
 import { ReviewPanel } from "@/components/workspace/review-panel";
-import { WorkspaceToolbar } from "@/components/workspace/workspace-toolbar";
 import { useWorkspaceBoard } from "@/hooks/use-workspace";
 
 export function App() {
@@ -21,6 +20,17 @@ export function App() {
               : workspace.approved
                 ? "This revision is already approved."
                 : null;
+
+  const buildHint =
+    workspace.source === "fixture"
+      ? "Load an artifact revision to build it."
+      : workspace.viewedDiscarded
+        ? "Discarded revisions cannot be built."
+        : !workspace.isCurrentRevision
+          ? "Switch to the current revision to build it."
+          : !workspace.approved
+            ? "Approve this revision before building."
+            : null;
 
   const reviewSubmitHint =
     workspace.source === "fixture"
@@ -44,14 +54,11 @@ export function App() {
 
   return (
     <div className="flex h-full flex-col bg-muted/30">
-      <AppHeader />
-      <WorkspaceToolbar
-        locked={workspace.locked}
+      <AppTopBar
         canRestore={workspace.canRestore}
         onReloadRevision={workspace.reloadRevision}
         onSaveSnapshot={workspace.saveSnapshot}
         onRestoreSnapshot={workspace.restoreSnapshot}
-        onToggleLock={workspace.toggleLock}
       />
       <main className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 bg-white">
@@ -68,18 +75,13 @@ export function App() {
           status={workspace.status}
           statusVariant={workspace.statusVariant}
           artifactId={workspace.document.id}
+          artifacts={workspace.artifacts}
           title={workspace.document.title}
           revisionId={workspace.revisionId}
           source={workspace.source}
+          isCurrentRevision={workspace.isCurrentRevision}
           boardStatus={workspace.boardStatus}
-          locked={workspace.locked}
-          screens={workspace.document.screens.map((screen) => ({
-            id: screen.id,
-            title: screen.title,
-            width: screen.viewport.width,
-            height: screen.viewport.height,
-            device: screen.viewport.device,
-          }))}
+          mode={workspace.mode}
           annotations={workspace.annotations}
           annotationCounts={workspace.annotationCounts}
           promptPreview={workspace.promptPreview}
@@ -94,6 +96,9 @@ export function App() {
           canApprove={workspace.canApprove}
           approving={workspace.approving}
           approvalHint={approvalHint}
+          canBuild={workspace.canBuild}
+          building={workspace.building}
+          buildHint={buildHint}
           canDiscard={workspace.canDiscard}
           discarding={workspace.discarding}
           discardHint={discardHint}
@@ -108,12 +113,19 @@ export function App() {
           reviewSubmitHint={reviewSubmitHint}
           onSubmitReview={workspace.submitReview}
           agentState={workspace.agentState}
+          agentCatalog={workspace.agentCatalog}
+          switchingAgent={workspace.switchingAgent}
           interruptingAgent={workspace.interruptingAgent}
+          onSwitchAgent={workspace.switchWorkspaceAgent}
+          onSwitchModel={workspace.switchWorkspaceModel}
           onInterruptAgent={workspace.interruptAgent}
           reviewer={workspace.reviewer}
           onReviewerChange={workspace.setReviewer}
+          onSelectArtifact={workspace.selectArtifact}
+          onToggleMode={workspace.toggleMode}
           onSelectRevision={workspace.selectRevision}
           onApproveRevision={workspace.approveCurrent}
+          onBuildRevision={workspace.buildRevision}
           onDiscardRevision={workspace.discardViewedRevision}
           onToggleAnnotation={workspace.toggleAnnotationStatus}
           onUpdateAnnotation={workspace.updateAnnotationNote}

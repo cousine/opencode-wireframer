@@ -1,6 +1,7 @@
 import type { AnnotationDocument } from "@wireframer/annotation-engine";
 import type { SemanticObjectMapping } from "@wireframer/shared";
 import type {
+  AgentCatalog,
   AgentState,
   ArtifactPayload,
   ArtifactState,
@@ -101,6 +102,50 @@ export async function loadAgentState(
   return request<AgentState>(
     `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/agent`,
   );
+}
+
+export async function loadAgentCatalog(
+  artifactId: string,
+  revisionId: string,
+): Promise<AgentCatalog> {
+  return request<AgentCatalog>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/agent/catalog`,
+  );
+}
+
+export async function switchAgent(
+  artifactId: string,
+  revisionId: string,
+  agent: string,
+): Promise<boolean> {
+  const result = await request<{ switched: boolean }>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/agent/switch`,
+    { method: "POST", body: JSON.stringify({ agent }) },
+  );
+  return result.switched;
+}
+
+export async function switchModel(
+  artifactId: string,
+  revisionId: string,
+  model: string,
+): Promise<boolean> {
+  const result = await request<{ switched: boolean }>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/agent/model`,
+    { method: "POST", body: JSON.stringify({ model }) },
+  );
+  return result.switched;
+}
+
+export async function buildApprovedRevision(
+  artifactId: string,
+  revisionId: string,
+): Promise<boolean> {
+  const result = await request<{ delivered: boolean }>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/agent/build`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+  return result.delivered;
 }
 
 export async function interruptAgentSession(
