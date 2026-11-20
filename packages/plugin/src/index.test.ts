@@ -334,6 +334,16 @@ describe("wireframer plugin definition", () => {
         agent: "build",
       });
 
+      // Once the revision is the current UI there is nothing left to build.
+      await store.markCurrentUi("settings-api-keys", "rev-001", "reviewer");
+      const alreadyCurrent = await fetch(`${base}/agent/build`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      }).then((response) => response.json());
+      expect(alreadyCurrent).toEqual({ ok: false, delivered: false });
+      expect(prompt).toHaveBeenCalledTimes(1);
+
       const buildPrompt = prompt.mock.calls.at(-1)?.[0] as {
         sessionID: string;
         delivery: string;

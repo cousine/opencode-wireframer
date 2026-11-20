@@ -263,6 +263,9 @@ export function useWorkspaceBoard() {
       )
     : false;
   const viewedDiscarded = remote?.revision.discarded === true;
+  const isCurrentUi = remote
+    ? remote.manifest.currentUi?.revisionId === remote.revision.id
+    : false;
   const canApprove =
     !!remote &&
     isCurrentRevision &&
@@ -275,6 +278,7 @@ export function useWorkspaceBoard() {
     !!remote &&
     isCurrentRevision &&
     approved &&
+    !isCurrentUi &&
     !viewedDiscarded &&
     agentState?.status !== "working" &&
     !building;
@@ -1058,7 +1062,9 @@ export function useWorkspaceBoard() {
     if (!canBuild) {
       setStatus({
         kind: "error",
-        message: "Build is only available for the approved current revision.",
+        message: isCurrentUi
+          ? "This revision is already the current UI; there is nothing to build."
+          : "Build is only available for the approved current revision.",
       });
       return;
     }
@@ -1085,7 +1091,7 @@ export function useWorkspaceBoard() {
         setBuilding(false);
       }
     })();
-  }, [canBuild]);
+  }, [canBuild, isCurrentUi]);
 
   const submitReview = useCallback(() => {
     const current = latestRef.current.remote;
@@ -1427,6 +1433,7 @@ export function useWorkspaceBoard() {
     revisionId,
     reviewedRevisionId,
     isCurrentRevision,
+    isCurrentUi,
     approved,
     canApprove,
     approving,

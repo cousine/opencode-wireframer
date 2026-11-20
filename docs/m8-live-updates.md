@@ -314,6 +314,9 @@ The follow-up review was approved as `plugin-workspace` rev-011 and applied:
   state is `working`, with a hint explaining why. `onBuildRevision` repeats the
   state check before switching agents, so a raced click cannot interrupt a
   running turn.
+- **No rebuild of the current UI.** The button is also disabled when the viewed
+  revision is already marked `current-ui`, and the callback refuses that case,
+  so the same revision cannot be built twice.
 - **Agent feedback on the board.** `wireframe_feedback` supports:
   - `add` — a pin or area note on semantic element ids, or a screen-level note;
   - `list` — agent-authored notes and their status;

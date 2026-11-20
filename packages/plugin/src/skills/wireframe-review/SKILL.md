@@ -117,9 +117,10 @@ questions and clarifications; put requested changes in a normal revision.
   the build was requested.
 - If the UI changes outside the wireframe loop, capture the new screen as a new
   baseline before proposing further changes.
-- The reviewer's Build action is disabled while your session is `working`.
-  Finish the current run (or mark the revision complete) before expecting a
-  build to start.
+- The reviewer's Build action is disabled while your session is `working`,
+  and once the revision is already `current-ui`. Finish the current run (or
+  mark the revision complete) before expecting a build to start; do not ask for
+  a rebuild when the UI already implements that revision.
 
 ## Approval rules
 

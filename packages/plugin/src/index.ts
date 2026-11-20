@@ -412,6 +412,7 @@ function agentHooks(
       }
 
       let approved = false;
+      let alreadyCurrentUi = false;
       try {
         const manifest = await store.readManifest(request.artifactId);
         approved =
@@ -419,10 +420,12 @@ function agentHooks(
           manifest.approvals.some(
             (approval) => approval.revisionId === request.revisionId,
           );
+        alreadyCurrentUi =
+          manifest.currentUi?.revisionId === request.revisionId;
       } catch {
         return false;
       }
-      if (!approved) {
+      if (!approved || alreadyCurrentUi) {
         return false;
       }
 

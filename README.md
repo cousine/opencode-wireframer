@@ -50,7 +50,7 @@ implementation plan.
 - Agent card: switch agent and model, see ready or working state, reconnect a
   closed session, interrupt the run, and submit the review. Build sits in the
   artifact card and is enabled only for the approved current revision while the
-  agent is idle.
+  agent is idle and the revision is not already `current-ui`.
 - Agent feedback: `wireframe_feedback` adds/list/resolves blue agent notes on
   the board; they inform the reviewer without counting as review notes or
   blocking approval.

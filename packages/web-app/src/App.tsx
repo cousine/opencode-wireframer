@@ -28,11 +28,13 @@ export function App() {
         ? "Discarded revisions cannot be built."
         : !workspace.isCurrentRevision
           ? "Switch to the current revision to build it."
-          : !workspace.approved
-            ? "Approve this revision before building."
-            : workspace.agentState?.status === "working"
-              ? "Wait for the agent to finish its current run before building."
-              : null;
+          : workspace.isCurrentUi
+            ? "This revision is already the current UI; there is nothing to build."
+            : !workspace.approved
+              ? "Approve this revision before building."
+              : workspace.agentState?.status === "working"
+                ? "Wait for the agent to finish its current run before building."
+                : null;
 
   const reviewSubmitHint =
     workspace.source === "fixture"
