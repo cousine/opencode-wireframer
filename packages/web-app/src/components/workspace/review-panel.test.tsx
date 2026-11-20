@@ -41,6 +41,10 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     discardHint: "Load an artifact revision to discard it.",
     diffText: null,
     diffLabel: "Changes in this revision",
+    canSubmitReview: false,
+    submittingReview: false,
+    reviewSubmitHint: "Add or reopen a note before submitting.",
+    onSubmitReview: () => {},
     reviewer: "",
     onReviewerChange: () => {},
     onSelectRevision: () => {},
@@ -172,6 +176,20 @@ describe("ReviewPanel", () => {
     expect(screen.getByTestId("annotation-prompt")).toHaveTextContent(
       "1 annotation to address.",
     );
+  });
+
+  it("submits the review from the Review tab", async () => {
+    const onSubmitReview = vi.fn();
+    renderPanel({
+      canSubmitReview: true,
+      onSubmitReview,
+      annotationCounts: { total: 1, open: 1, resolved: 0 },
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit review to agent" }),
+    );
+    expect(onSubmitReview).toHaveBeenCalledOnce();
   });
 
   it("shows a multi-element selection", () => {

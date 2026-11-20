@@ -1,4 +1,7 @@
-import { parseAnnotationDocument } from "@wireframer/annotation-engine";
+import {
+  formatAnnotationsForPrompt,
+  parseAnnotationDocument,
+} from "@wireframer/annotation-engine";
 import {
   diffWireframeDocuments,
   formatDocumentDiff,
@@ -142,6 +145,38 @@ export class ArtifactService {
 
   async discard(artifactId: string, revisionId: string): Promise<void> {
     await this.store.discardRevision(artifactId, revisionId);
+  }
+
+  async submitReview(
+    artifactId: string,
+    revisionId: string,
+    submittedBy?: string,
+  ): Promise<{
+    prompt: string;
+    submittedAt: string;
+    submittedBy?: string;
+  }> {
+    const revision = await this.store.readRevision(artifactId, revisionId);
+    const prompt = formatAnnotationsForPrompt(revision.annotations, {
+      document: revision.document,
+    });
+    const { submittedAt } = await this.store.submitReview(
+      artifactId,
+      revisionId,
+      submittedBy,
+    );
+    return {
+      prompt,
+      submittedAt,
+      ...(submittedBy ? { submittedBy } : {}),
+    };
+  }
+
+  async markReviewDelivered(
+    artifactId: string,
+    revisionId: string,
+  ): Promise<void> {
+    await this.store.markReviewDelivered(artifactId, revisionId);
   }
 
   async saveAnnotations(

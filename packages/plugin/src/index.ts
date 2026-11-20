@@ -2,7 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Plugin, Skill } from "@opencode/plugin";
-import { ArtifactStore, defaultWireframesRoot } from "@wireframer/core";
+import {
+  ArtifactStore,
+  defaultWireframesRoot,
+  type ReviewSubmissionRequest,
+} from "@wireframer/core";
 import { openWorkspaceUrl } from "./open-workspace";
 import { createWireframeTools, WIREFRAME_NAMESPACE } from "./tools";
 import {
@@ -34,6 +38,23 @@ function resolveSkillPath(): string | null {
 
 const SKILL_DESCRIPTION =
   "Use when a request or plan involves visual or UI changes: capture the existing screen, propose a wireframe revision, and have the user review it before implementing.";
+
+function reviewDeliveryText(request: {
+  artifactId: string;
+  revisionId: string;
+  prompt: string;
+  submittedBy?: string;
+}): string {
+  return [
+    `A wireframe review was submitted for ${request.artifactId} ${request.revisionId}${
+      request.submittedBy ? ` by ${request.submittedBy}` : ""
+    }.`,
+    "",
+    request.prompt,
+    "",
+    "Address these notes with wireframe_revise. Do not implement until the reviewer approves the new revision.",
+  ].join("\n");
+}
 
 const COMMAND_INSTRUCTIONS = [
   "Follow the wireframe review workflow:",
@@ -82,6 +103,7 @@ function registerTools(
   store: ArtifactStore,
   workspaceUrl: () => string | null,
   openWorkspace: boolean,
+  onSession: (sessionID: string) => void,
 ): void {
   editor.namespace({
     name: WIREFRAME_NAMESPACE,
@@ -92,7 +114,19 @@ function registerTools(
     workspaceUrl,
     ...(openWorkspace ? { openWorkspace: openWorkspaceUrl } : {}),
   })) {
-    editor.add(tool as Parameters<ToolEditor["add"]>[0]);
+    const wrapped = {
+      ...tool,
+      execute: async (
+        input: Record<string, unknown>,
+        context?: { sessionID?: string },
+      ) => {
+        if (context?.sessionID) {
+          onSession(context.sessionID);
+        }
+        return tool.execute(input);
+      },
+    };
+    editor.add(wrapped as Parameters<ToolEditor["add"]>[0]);
   }
 }
 
@@ -150,6 +184,7 @@ async function registerCommand(ctx: SetupContext): Promise<void> {
 async function startWorkspace(
   store: ArtifactStore,
   options: WireframerWorkspaceOptions,
+  onReviewSubmitted?: (request: ReviewSubmissionRequest) => Promise<boolean>,
 ): Promise<WorkspaceServer | null> {
   const assetsDir = resolveWorkspaceAssets(options.assetsDir);
   if (!assetsDir) {
@@ -165,6 +200,7 @@ async function startWorkspace(
       assetsDir,
       ...(options.port !== undefined ? { port: options.port } : {}),
       ...(options.host ? { host: options.host } : {}),
+      ...(onReviewSubmitted ? { onReviewSubmitted } : {}),
     });
     console.log(`[wireframer] workspace available at ${server.url}`);
     return server;
@@ -193,16 +229,46 @@ export function createWireframerPlugin(
 ): Plugin.Plugin {
   const store = new ArtifactStore({ rootDir: options.rootDir });
   let server: WorkspaceServer | null = null;
+  let lastSessionID: string | null = null;
 
   return Plugin.define({
     id: PLUGIN_ID,
     async setup(ctx) {
       if (options.workspace) {
-        server = await startWorkspace(store, options.workspace);
+        server = await startWorkspace(
+          store,
+          options.workspace,
+          async (request) => {
+            if (!lastSessionID) {
+              return false;
+            }
+            try {
+              await ctx.session.prompt({
+                sessionID: lastSessionID,
+                delivery: "queue",
+                text: reviewDeliveryText(request),
+              });
+              return true;
+            } catch (error) {
+              console.error(
+                `[wireframer] could not deliver the review: ${error instanceof Error ? error.message : String(error)}`,
+              );
+              return false;
+            }
+          },
+        );
       }
 
       await ctx.tool.transform((editor) =>
-        registerTools(editor, store, () => server?.url ?? null, options.openWorkspace ?? false),
+        registerTools(
+          editor,
+          store,
+          () => server?.url ?? null,
+          options.openWorkspace ?? false,
+          (sessionID) => {
+            lastSessionID = sessionID;
+          },
+        ),
       );
       await registerSkill(ctx, options.skillPath);
       await registerCommand(ctx);
@@ -228,16 +294,46 @@ export default Plugin.define({
         DEFAULT_WORKSPACE_PORT,
     );
 
-    let server = await startWorkspace(store, {
-      port: Number.isFinite(configuredPort)
-        ? configuredPort
-        : DEFAULT_WORKSPACE_PORT,
-    });
+    let lastSessionID: string | null = null;
+    let server = await startWorkspace(
+      store,
+      {
+        port: Number.isFinite(configuredPort)
+          ? configuredPort
+          : DEFAULT_WORKSPACE_PORT,
+      },
+      async (request) => {
+        if (!lastSessionID) {
+          return false;
+        }
+        try {
+          await ctx.session.prompt({
+            sessionID: lastSessionID,
+            delivery: "queue",
+            text: reviewDeliveryText(request),
+          });
+          return true;
+        } catch (error) {
+          console.error(
+            `[wireframer] could not deliver the review: ${error instanceof Error ? error.message : String(error)}`,
+          );
+          return false;
+        }
+      },
+    );
 
     const openWorkspace = shouldOpenWorkspace(ctx.options.openWorkspace);
 
     await ctx.tool.transform((editor) =>
-      registerTools(editor, store, () => server?.url ?? null, openWorkspace),
+      registerTools(
+        editor,
+        store,
+        () => server?.url ?? null,
+        openWorkspace,
+        (sessionID) => {
+          lastSessionID = sessionID;
+        },
+      ),
     );
     await registerSkill(ctx);
     await registerCommand(ctx);

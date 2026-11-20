@@ -564,6 +564,80 @@ export class ArtifactStore {
     );
   }
 
+  /**
+   * Records that the reviewer handed the current revision's annotations back
+   * to the agent. Delivery is optional (a workspace may run without a live
+   * session); the submission stays in the manifest either way.
+   */
+  async submitReview(
+    artifactId: string,
+    revisionId: string,
+    submittedBy?: string,
+  ): Promise<{ manifest: ArtifactManifest; submittedAt: string }> {
+    return this.withLock(artifactId, async () => {
+      const manifest = await this.readManifest(artifactId);
+      if (!manifest.revisions.some((entry) => entry.id === revisionId)) {
+        throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+      }
+
+      const submittedAt = this.now().toISOString();
+      const updated: ArtifactManifest = {
+        ...manifest,
+        updatedAt: submittedAt,
+        reviewSubmissions: [
+          ...(manifest.reviewSubmissions ?? []),
+          {
+            revisionId,
+            submittedAt,
+            ...(submittedBy ? { submittedBy } : {}),
+          },
+        ],
+      };
+      await writeFileAtomic(
+        join(this.artifactDir(artifactId), "manifest.json"),
+        `${JSON.stringify(updated, null, 2)}\n`,
+      );
+      return { manifest: updated, submittedAt };
+    });
+  }
+
+  /** Marks the latest submission for a revision as delivered to a session. */
+  async markReviewDelivered(
+    artifactId: string,
+    revisionId: string,
+  ): Promise<ArtifactManifest> {
+    return this.withLock(artifactId, async () => {
+      const manifest = await this.readManifest(artifactId);
+      const submissions = manifest.reviewSubmissions ?? [];
+      let index = -1;
+      for (let itemIndex = submissions.length - 1; itemIndex >= 0; itemIndex -= 1) {
+        const submission = submissions[itemIndex];
+        if (submission?.revisionId === revisionId && !submission.deliveredAt) {
+          index = itemIndex;
+          break;
+        }
+      }
+      if (index === -1) {
+        return manifest;
+      }
+
+      const deliveredAt = this.now().toISOString();
+      const updatedSubmissions = submissions.map((submission, itemIndex) =>
+        itemIndex === index ? { ...submission, deliveredAt } : submission,
+      );
+      const updated: ArtifactManifest = {
+        ...manifest,
+        updatedAt: deliveredAt,
+        reviewSubmissions: updatedSubmissions,
+      };
+      await writeFileAtomic(
+        join(this.artifactDir(artifactId), "manifest.json"),
+        `${JSON.stringify(updated, null, 2)}\n`,
+      );
+      return updated;
+    });
+  }
+
   /** True when the current revision has an approval record. */
   async isCurrentRevisionApproved(artifactId: string): Promise<boolean> {
     const manifest = await this.readManifest(artifactId);

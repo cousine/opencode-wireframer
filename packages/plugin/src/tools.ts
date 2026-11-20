@@ -259,11 +259,29 @@ export function createWireframeTools(
         const approved = manifest.approvals.some(
           (approval) => approval.revisionId === revisionId,
         );
+        const submission = [...(manifest.reviewSubmissions ?? [])]
+          .reverse()
+          .find((item) => item.revisionId === revisionId);
+
+        if (submission && !submission.deliveredAt) {
+          await store.markReviewDelivered(artifactId, revisionId);
+        }
+
+        const prompt = formatAnnotationsForPrompt(revision.annotations, {
+          document: revision.document,
+        });
+        const content = submission
+          ? [
+              `Review submitted${
+                submission.submittedBy ? ` by ${submission.submittedBy}` : ""
+              } at ${submission.submittedAt}.`,
+              "",
+              prompt,
+            ].join("\n")
+          : prompt;
 
         return {
-          content: formatAnnotationsForPrompt(revision.annotations, {
-            document: revision.document,
-          }),
+          content,
           metadata: {
             ok: true,
             artifactId,
@@ -274,6 +292,8 @@ export function createWireframeTools(
             resolved: stats.resolved,
             approved,
             current: revisionId === manifest.currentRevision,
+            reviewSubmittedAt: submission?.submittedAt ?? null,
+            reviewSubmittedBy: submission?.submittedBy ?? null,
           },
         };
       },

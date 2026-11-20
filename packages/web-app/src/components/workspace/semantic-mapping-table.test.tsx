@@ -127,6 +127,14 @@ describe("SemanticMappingTable", () => {
     await user.click(screen.getByRole("button", { name: "Expand api-keys" }));
     expect(screen.getByText("usage-card")).toBeInTheDocument();
     expect(screen.getByText("usage-copy")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Collapse all" }));
+    expect(screen.queryByText("usage-card")).not.toBeInTheDocument();
+    expect(screen.queryByText("usage-copy")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Expand all" }));
+    expect(screen.getByText("usage-card")).toBeInTheDocument();
+    expect(screen.getByText("usage-copy")).toBeInTheDocument();
   });
 
   it("renders an empty state without rows", () => {

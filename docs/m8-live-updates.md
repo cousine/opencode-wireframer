@@ -96,6 +96,8 @@ Semantic ids in the mapping tab are linked to the board:
 - Parents are derived from the semantic document (`buildSemanticParentLookup`),
   which also works for boards rendered before parent metadata existed; orphans
   stay at the root instead of disappearing.
+- **Expand all / Collapse all** buttons act on every parent node and disable
+  when the tree is already fully expanded or collapsed.
 - **Click anywhere on the row** to select the objects on the canvas, scroll them
   into view and make them the composer target; the sidebar switches to
   **Review** so the note can be written immediately. Rows are focusable and
@@ -125,12 +127,33 @@ The annotation composer has a **Pin / Area** switch:
   editing, moving and autosave behave the same for both.
 - Pressing **Add note** with no selection is disabled.
 
+## Submitting a review to the agent
+
+The Review tab has **Submit review to agent** (enabled when the viewed revision
+has open notes):
+
+1. The workspace posts the submission with the reviewer name.
+2. The manifest records a `reviewSubmissions` entry (revision, timestamp,
+   reviewer, optional `deliveredAt`).
+3. If the plugin knows a live session — the most recent session that used a
+   wireframe tool — it queues a prompt containing the formatted annotations and
+   the instruction to address them with `wireframe_revise`. The submission is
+   marked delivered.
+4. Without a live session (development bridge, no tool call in this process),
+   the review is saved; the status explains that the agent can read it with
+   `wireframe_review`. That tool includes “Review submitted by …” and marks the
+   submission delivered.
+
+Submissions are revision-scoped, so notes from a historical revision can still
+be handed back; the prompt names the revision. Submissions do not bypass
+approval: implementation still requires the current revision to be approved.
+
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 146 tests across 23 files |
+| `bun run test` | 159 tests across 25 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 2 Playwright tests pass, including auto-reload |
 | Visual check | panel headings, badges, buttons and the live indicator with icons |

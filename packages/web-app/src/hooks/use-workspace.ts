@@ -42,6 +42,7 @@ import {
   loadRevisionDiff,
   saveArtifactAnnotations,
   saveArtifactBoard,
+  submitReviewForRevision,
 } from "@/lib/artifacts-api";
 import type { ArtifactPayload, RevisionSummary } from "@wireframer/core";
 import { createSeededAnnotations } from "./seed-annotations";
@@ -122,6 +123,7 @@ export function useWorkspaceBoard() {
   >(null);
   const [approving, setApproving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
+  const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewer, setReviewerState] = useState(() => {
     try {
       return localStorage.getItem(REVIEWER_STORAGE_KEY) ?? "";
@@ -248,6 +250,8 @@ export function useWorkspaceBoard() {
     !viewedDiscarded &&
     !approved &&
     activeRevisionCount > 1;
+  const canSubmitReview =
+    !!remote && annotationCounts.open > 0 && !submittingReview;
 
   const persistAnnotations = useCallback(
     async (next: AnnotationDocument, target: ArtifactPayload | null) => {
@@ -766,6 +770,40 @@ export function useWorkspaceBoard() {
     })();
   }, [applyPayload, refreshDiff, refreshHistory]);
 
+  const submitReview = useCallback(() => {
+    const current = latestRef.current.remote;
+    if (!current) {
+      return;
+    }
+    const artifactId = current.manifest.artifactId;
+    const revisionId = current.revision.id;
+    const submittedBy = reviewerRef.current.trim();
+    setSubmittingReview(true);
+
+    void (async () => {
+      try {
+        const result = await submitReviewForRevision(
+          artifactId,
+          revisionId,
+          submittedBy.length > 0 ? submittedBy : undefined,
+        );
+        setStatus({
+          kind: "success",
+          message: result.delivered
+            ? `Review submitted to the agent session for ${revisionId}.`
+            : `Review saved for ${revisionId}. The agent can read it with wireframe_review.`,
+        });
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Review submission failed: ${errorMessage(error)}`,
+        });
+      } finally {
+        setSubmittingReview(false);
+      }
+    })();
+  }, []);
+
   const saveSnapshot = useCallback(() => {
     if (!api) {
       return;
@@ -1076,6 +1114,8 @@ export function useWorkspaceBoard() {
     canApprove,
     approving,
     discarding,
+    submittingReview,
+    canSubmitReview,
     canDiscard,
     viewedDiscarded,
     viewedKind: remote?.revision.kind ?? null,
@@ -1092,6 +1132,7 @@ export function useWorkspaceBoard() {
     selectRevision,
     approveCurrent,
     discardViewedRevision,
+    submitReview,
     saveSnapshot,
     restoreSnapshot,
     toggleLock,

@@ -88,6 +88,25 @@ export async function loadRevisionDiff(
   );
 }
 
+export interface ReviewSubmissionResult {
+  delivered: boolean;
+  submittedAt: string;
+}
+
+export async function submitReviewForRevision(
+  artifactId: string,
+  revisionId: string,
+  submittedBy?: string,
+): Promise<ReviewSubmissionResult> {
+  return request<ReviewSubmissionResult>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/submit-review`,
+    {
+      method: "POST",
+      body: JSON.stringify(submittedBy ? { submittedBy } : {}),
+    },
+  );
+}
+
 export async function discardRevision(
   artifactId: string,
   revisionId: string,

@@ -44,6 +44,9 @@ implementation plan.
   and centre them.
 - Pin or area notes: annotate selected elements with a numbered pin or a dashed
   area around the whole selection.
+- Submit review: send the open notes back to the agent session, or save them for
+  `wireframe_review` when no live session is known.
+- Mapping tree: expand/collapse individual nodes or all of them.
 - An auto-invoked `wireframe-review` skill and a `/wireframe` command make
   "wireframe it before implementing" the default for visual work.
 - The workspace opens in the browser when `wireframe_workspace` runs (local
@@ -145,14 +148,14 @@ Then:
    and edits are saved automatically.
 2. Review the **Revisions** panel: switch revisions, inspect the semantic diff,
    enter a reviewer name and click **Approve current revision**.
-3. In OpenCode, run `/reload` once after cloning, then ask for a visual change.
+4. In OpenCode, run `/reload` once after cloning, then ask for a visual change.
    The `wireframe-review` skill should capture the current UI, propose the
    change and open the board. You can also use `/wireframe <request>`.
-4. Inspect the board, resolve or add notes, then review the diff against the
+5. Inspect the board, resolve or add notes, then review the diff against the
    captured baseline and approve. Discard a bad revision (with confirmation)
    without deleting its history. When the agent publishes a new revision, the
    board updates automatically.
-5. Call `wireframe_implement` for the change set, or `wireframe_review` to read
+6. Call `wireframe_implement` for the change set, or `wireframe_review` to read
    notes for another pass.
 
 The plugin-hosted workspace listens on `http://127.0.0.1:4319` by default. Use
@@ -176,6 +179,10 @@ After changing a workspace package, rebuild and reload:
 bun run build:plugin
 # then /reload in the session
 ```
+
+The hosted workspace server is replaced on plugin setup; after changing its API
+routes, restart the service once (`opencode service restart`) so the listening
+server picks them up.
 
 If the tools are missing or the log reports a stale named export, restart once
 with `opencode service restart`. A fresh-process sanity check:
@@ -215,6 +222,8 @@ engine replaceable: semantic ids never depend on Excalidraw object ids.
   the monorepo build resolves `packages/web-app/dist`.
 - Autosave is last-write-wins for the board, suitable for one reviewer.
 - `wireframe_implement` returns a brief but does not track implementation state.
+- Review submission targets the most recent session that used a wireframe tool;
+  there is no session picker.
 - Discarded revisions are kept for audit and cannot be restored or compacted
   from the workspace.
 - Multi-select notes have one marker at the group's top-left; there is no

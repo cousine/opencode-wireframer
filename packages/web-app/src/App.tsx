@@ -22,6 +22,15 @@ export function App() {
                 ? "This revision is already approved."
                 : null;
 
+  const reviewSubmitHint =
+    workspace.source === "fixture"
+      ? "Load an artifact revision to submit a review."
+      : workspace.viewedDiscarded
+        ? "Discarded revisions cannot be submitted."
+        : workspace.annotationCounts.open === 0
+          ? "Add or reopen a note before submitting."
+          : null;
+
   const discardHint =
     workspace.source === "fixture"
       ? "Load an artifact revision to discard it."
@@ -94,6 +103,10 @@ export function App() {
               ? "Changes vs current UI"
               : "Changes in this revision"
           }
+          canSubmitReview={workspace.canSubmitReview}
+          submittingReview={workspace.submittingReview}
+          reviewSubmitHint={reviewSubmitHint}
+          onSubmitReview={workspace.submitReview}
           reviewer={workspace.reviewer}
           onReviewerChange={workspace.setReviewer}
           onSelectRevision={workspace.selectRevision}

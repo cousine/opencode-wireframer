@@ -227,7 +227,32 @@ describe("wireframe_review", () => {
       resolved: 1,
       approved: false,
       current: true,
+      reviewSubmittedAt: null,
+      reviewSubmittedBy: null,
     });
+  });
+
+  it("marks a submitted review delivered and includes it in the prompt", async () => {
+    await seedAttachedArtifact();
+    const submitted = await store.submitReview(
+      "settings-api-keys",
+      "rev-001",
+      "Ada",
+    );
+    expect(submitted.manifest.reviewSubmissions?.[0]?.deliveredAt).toBeUndefined();
+
+    const result = await tool("review").execute({
+      artifactId: "settings-api-keys",
+    });
+
+    expect(result.content).toContain("Review submitted by Ada at");
+    expect(result.metadata).toMatchObject({
+      reviewSubmittedBy: "Ada",
+      reviewSubmittedAt: expect.any(String),
+    });
+
+    const manifest = await store.readManifest("settings-api-keys");
+    expect(manifest.reviewSubmissions?.[0]?.deliveredAt).toBeDefined();
   });
 
   it("requires an artifact id and surfaces unknown artifacts", async () => {

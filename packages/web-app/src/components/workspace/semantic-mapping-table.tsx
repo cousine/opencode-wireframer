@@ -1,5 +1,6 @@
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Crosshair, Minus, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { MappingTreeNode } from "@/lib/mapping-tree";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,22 @@ export function SemanticMappingTable({
   onSelect,
 }: SemanticMappingTableProps) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const parentIds = useMemo(() => {
+    const ids: string[] = [];
+    const walk = (nodes: MappingTreeNode[]) => {
+      for (const node of nodes) {
+        if (node.children.length > 0) {
+          ids.push(node.semanticId);
+          walk(node.children);
+        }
+      }
+    };
+    walk(rows);
+    return ids;
+  }, [rows]);
+  const allCollapsed =
+    parentIds.length > 0 && parentIds.every((id) => collapsed.has(id));
+  const allExpanded = parentIds.every((id) => !collapsed.has(id));
 
   const toggle = (semanticId: string) => {
     setCollapsed((current) => {
@@ -126,16 +143,42 @@ export function SemanticMappingTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-md border bg-card shadow-xs">
-      <table className="w-full text-left text-xs">
-        <thead className="bg-muted/60 text-muted-foreground">
-          <tr>
-            <th className="px-2 py-1.5 font-medium">Semantic id</th>
-            <th className="px-2 py-1.5 font-medium">Objects</th>
-          </tr>
-        </thead>
-        <tbody>{renderNodes(rows, 0)}</tbody>
-      </table>
+    <div className="space-y-1">
+      <div className="flex justify-end gap-1">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-6 px-2 text-[10px]"
+          onClick={() => setCollapsed(new Set())}
+          disabled={allExpanded}
+        >
+          <Plus />
+          Expand all
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-6 px-2 text-[10px]"
+          onClick={() => setCollapsed(new Set(parentIds))}
+          disabled={allCollapsed}
+        >
+          <Minus />
+          Collapse all
+        </Button>
+      </div>
+      <div className="overflow-hidden rounded-md border bg-card shadow-xs">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-muted/60 text-muted-foreground">
+            <tr>
+              <th className="px-2 py-1.5 font-medium">Semantic id</th>
+              <th className="px-2 py-1.5 font-medium">Objects</th>
+            </tr>
+          </thead>
+          <tbody>{renderNodes(rows, 0)}</tbody>
+        </table>
+      </div>
     </div>
   );
 }

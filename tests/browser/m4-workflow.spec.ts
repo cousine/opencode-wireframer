@@ -10,6 +10,7 @@ interface ArtifactPayload {
   manifest: {
     currentRevision: string;
     approvals: Array<{ revisionId: string }>;
+    reviewSubmissions?: Array<{ revisionId: string }>;
   };
   annotations: {
     annotations: Array<{
@@ -216,4 +217,18 @@ test("renders a pending revision, attaches the board and persists annotations", 
       return payload.annotations.annotations.at(-1)?.kind;
     })
     .toBe("area");
+
+  // The review can be handed back to the agent from the workspace.
+  await page.getByRole("button", { name: "Submit review to agent" }).click();
+  await expect(
+    page.getByText(/Review saved for rev-001|Review submitted to the agent session/),
+  ).toBeVisible();
+  await expect
+    .poll(async () => {
+      const payload = await readArtifact(page);
+      return (payload.manifest.reviewSubmissions ?? []).some(
+        (submission) => submission.revisionId === "rev-001",
+      );
+    })
+    .toBe(true);
 });

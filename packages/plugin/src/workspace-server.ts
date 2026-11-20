@@ -5,6 +5,7 @@ import {
   ArtifactService,
   ArtifactStore,
   createArtifactHttpHandler,
+  type ReviewSubmissionRequest,
 } from "@wireframer/core";
 
 export interface WorkspaceServerOptions {
@@ -14,6 +15,10 @@ export interface WorkspaceServerOptions {
   /** 0 picks an ephemeral port. Defaults to 4319. */
   port?: number;
   host?: string;
+  /** Delivers submitted reviews to a live agent session. */
+  onReviewSubmitted?: (
+    request: ReviewSubmissionRequest,
+  ) => Promise<boolean>;
 }
 
 export interface WorkspaceServer {
@@ -92,7 +97,12 @@ export async function startWorkspaceServer(
   const assetsRoot = resolve(options.assetsDir);
   const host = options.host ?? "127.0.0.1";
   const service = new ArtifactService(options.store);
-  const apiHandler = createArtifactHttpHandler({ service });
+  const apiHandler = createArtifactHttpHandler({
+    service,
+    ...(options.onReviewSubmitted
+      ? { onReviewSubmitted: options.onReviewSubmitted }
+      : {}),
+  });
 
   const server = createServer((req, res) => {
     void serve(req, res).catch((error: unknown) => {

@@ -16,6 +16,7 @@ import type { RevisionSummary } from "@wireframer/core";
 import { AnnotationComposer } from "./annotation-composer";
 import { AnnotationsPanel } from "./annotations-panel";
 import { DocumentSummary, type DocumentSummaryScreen } from "./document-summary";
+import { ReviewSubmission } from "./review-submission";
 import { RevisionHistory } from "./revision-history";
 import { SectionHeading } from "./section-heading";
 import { SemanticMappingTable } from "./semantic-mapping-table";
@@ -51,6 +52,10 @@ export interface ReviewPanelProps {
   discardHint: string | null;
   diffText: string | null;
   diffLabel: string;
+  canSubmitReview: boolean;
+  submittingReview: boolean;
+  reviewSubmitHint: string | null;
+  onSubmitReview: () => void;
   reviewer: string;
   onReviewerChange: (value: string) => void;
   onSelectRevision: (revisionId: string) => void;
@@ -92,6 +97,10 @@ export function ReviewPanel({
   discardHint,
   diffText,
   diffLabel,
+  canSubmitReview,
+  submittingReview,
+  reviewSubmitHint,
+  onSubmitReview,
   reviewer,
   onReviewerChange,
   onSelectRevision,
@@ -213,6 +222,12 @@ export function ReviewPanel({
               onUpdateBody={onUpdateAnnotation}
               onDelete={onDeleteAnnotation}
               onCopyPrompt={onCopyPrompt}
+            />
+            <ReviewSubmission
+              canSubmit={canSubmitReview}
+              submitting={submittingReview}
+              hint={reviewSubmitHint}
+              onSubmit={onSubmitReview}
             />
           </section>
         </TabsContent>

@@ -3,9 +3,21 @@ import type { ArtifactService } from "./artifact-service";
 
 const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
 
+export interface ReviewSubmissionRequest {
+  artifactId: string;
+  revisionId: string;
+  prompt: string;
+  submittedAt: string;
+  submittedBy?: string;
+}
+
 export interface ArtifactHttpHandlerOptions {
   service: ArtifactService;
   maxBodyBytes?: number;
+  /** Delivers a submitted review to a live agent; true marks it delivered. */
+  onReviewSubmitted?: (
+    request: ReviewSubmissionRequest,
+  ) => Promise<boolean>;
 }
 
 /**
@@ -18,7 +30,7 @@ export interface ArtifactHttpHandlerOptions {
 export function createArtifactHttpHandler(
   options: ArtifactHttpHandlerOptions,
 ): (req: IncomingMessage, res: ServerResponse) => Promise<boolean> {
-  const { service } = options;
+  const { service, onReviewSubmitted } = options;
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
 
   return async (req, res) => {
@@ -29,7 +41,15 @@ export function createArtifactHttpHandler(
     }
 
     try {
-      await route(req, res, url, segments, service, maxBodyBytes);
+      await route(
+        req,
+        res,
+        url,
+        segments,
+        service,
+        maxBodyBytes,
+        onReviewSubmitted,
+      );
     } catch (error) {
       sendJson(res, 500, {
         error: error instanceof Error ? error.message : String(error),
@@ -46,6 +66,7 @@ async function route(
   segments: string[],
   service: ArtifactService,
   maxBodyBytes: number,
+  onReviewSubmitted?: ArtifactHttpHandlerOptions["onReviewSubmitted"],
 ): Promise<void> {
   const [, , artifactId, revisions, revisionId, resource] = segments;
 
@@ -106,6 +127,53 @@ async function route(
         : undefined;
     await service.approve(artifactId, revisionId, approvedBy);
     sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
+    resource === "submit-review" &&
+    req.method === "POST"
+  ) {
+    const body = (await readJsonBody(req, maxBodyBytes)) as {
+      submittedBy?: unknown;
+    };
+    const submittedBy =
+      typeof body?.submittedBy === "string" && body.submittedBy.trim()
+        ? body.submittedBy.trim()
+        : undefined;
+    const submission = await service.submitReview(
+      artifactId,
+      revisionId,
+      submittedBy,
+    );
+
+    let delivered = false;
+    if (onReviewSubmitted) {
+      try {
+        delivered = await onReviewSubmitted({
+          artifactId,
+          revisionId,
+          prompt: submission.prompt,
+          submittedAt: submission.submittedAt,
+          ...(submission.submittedBy
+            ? { submittedBy: submission.submittedBy }
+            : {}),
+        });
+      } catch {
+        delivered = false;
+      }
+    }
+    if (delivered) {
+      await service.markReviewDelivered(artifactId, revisionId);
+    }
+
+    sendJson(res, 200, {
+      ok: true,
+      delivered,
+      submittedAt: submission.submittedAt,
+    });
     return;
   }
 

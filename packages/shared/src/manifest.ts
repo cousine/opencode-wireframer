@@ -41,6 +41,14 @@ export interface ApprovalRecord {
   approvedBy?: string;
 }
 
+/** A reviewer-triggered handoff of annotations back to the agent. */
+export interface ReviewSubmission {
+  revisionId: string;
+  submittedAt: string;
+  submittedBy?: string;
+  deliveredAt?: string;
+}
+
 export interface ArtifactManifest {
   schemaVersion: 1;
   artifactId: string;
@@ -50,6 +58,7 @@ export interface ArtifactManifest {
   currentRevision: string;
   revisions: RevisionEntry[];
   approvals: ApprovalRecord[];
+  reviewSubmissions?: ReviewSubmission[];
 }
 
 export const RevisionEntrySchema: z.ZodType<RevisionEntry> = z.object({
@@ -72,6 +81,13 @@ export const ApprovalRecordSchema: z.ZodType<ApprovalRecord> = z.object({
   approvedBy: z.string().optional(),
 });
 
+export const ReviewSubmissionSchema: z.ZodType<ReviewSubmission> = z.object({
+  revisionId: z.string().regex(REVISION_ID_PATTERN),
+  submittedAt: z.string(),
+  submittedBy: z.string().optional(),
+  deliveredAt: z.string().optional(),
+});
+
 export const ArtifactManifestSchema: z.ZodType<ArtifactManifest> = z.object({
   schemaVersion: z.literal(1),
   artifactId: z.string().min(1).max(120),
@@ -81,6 +97,7 @@ export const ArtifactManifestSchema: z.ZodType<ArtifactManifest> = z.object({
   currentRevision: z.string().regex(REVISION_ID_PATTERN),
   revisions: z.array(RevisionEntrySchema).min(1),
   approvals: z.array(ApprovalRecordSchema),
+  reviewSubmissions: z.array(ReviewSubmissionSchema).optional(),
 });
 
 export function parseArtifactManifest(input: unknown): ArtifactManifest {

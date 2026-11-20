@@ -376,6 +376,46 @@ describe("artifact store", () => {
     ).rejects.toThrow(/unknown revision "rev-404"/);
   });
 
+  it("records review submissions and marks them delivered", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createDocumentArtifact({ document });
+
+    await expect(
+      store.submitReview("settings-api-keys", "rev-002", "reviewer"),
+    ).rejects.toThrow(/Unknown revision/);
+
+    await store.addDocumentRevision(document.id, { document });
+    const { manifest, submittedAt } = await store.submitReview(
+      "settings-api-keys",
+      "rev-001",
+      "reviewer",
+    );
+    expect(manifest.reviewSubmissions).toEqual([
+      {
+        revisionId: "rev-001",
+        submittedAt,
+        submittedBy: "reviewer",
+      },
+    ]);
+    expect(manifest.currentRevision).toBe("rev-002");
+
+    const delivered = await store.markReviewDelivered(
+      "settings-api-keys",
+      "rev-001",
+    );
+    expect(delivered.reviewSubmissions?.[0]?.deliveredAt).toBeDefined();
+    expect(delivered.reviewSubmissions?.[0]?.submittedBy).toBe("reviewer");
+
+    const again = await store.markReviewDelivered(
+      "settings-api-keys",
+      "rev-001",
+    );
+    expect(again.reviewSubmissions?.[0]?.deliveredAt).toBe(
+      delivered.reviewSubmissions?.[0]?.deliveredAt,
+    );
+  });
+
   it("only approves revisions with an attached board, and revising invalidates approval", async () => {
     const store = makeStore();
     const document = createSettingsApiKeysDocument();

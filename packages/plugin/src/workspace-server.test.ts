@@ -199,6 +199,37 @@ describe("workspace server", () => {
     };
     expect(state.boardStatus).toBe("attached");
     expect(state.approvedRevisionId).toBe("rev-001");
+
+    const submitted = await fetch(
+      `${server.url}/api/wireframes/settings-api-keys/revisions/rev-001/submit-review`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submittedBy: "Ada" }),
+      },
+    );
+    expect(submitted.status).toBe(200);
+    expect(await submitted.json()).toMatchObject({
+      ok: true,
+      delivered: false,
+    });
+
+    const withSubmission = (await fetch(
+      `${server.url}/api/wireframes/settings-api-keys`,
+    ).then((response) => response.json())) as {
+      manifest: {
+        reviewSubmissions?: Array<{
+          submittedBy?: string;
+          deliveredAt?: string;
+        }>;
+      };
+    };
+    expect(withSubmission.manifest.reviewSubmissions?.[0]?.submittedBy).toBe(
+      "Ada",
+    );
+    expect(
+      withSubmission.manifest.reviewSubmissions?.[0]?.deliveredAt,
+    ).toBeUndefined();
   });
 
   it("falls back to the next free port", async () => {
@@ -217,6 +248,48 @@ describe("workspace server", () => {
       expect(response.status).toBe(200);
     } finally {
       await fallback.close();
+    }
+  });
+
+  it("delivers a submitted review through the session callback", async () => {
+    let delivered = 0;
+    const deliveringServer = await startWorkspaceServer({
+      store,
+      assetsDir,
+      port: 0,
+      onReviewSubmitted: async () => {
+        delivered += 1;
+        return true;
+      },
+    });
+    try {
+      const response = await fetch(
+        `${deliveringServer.url}/api/wireframes/settings-api-keys/revisions/rev-001/submit-review`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        },
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        ok: true,
+        delivered: true,
+      });
+      expect(delivered).toBe(1);
+
+      const payload = (await fetch(
+        `${deliveringServer.url}/api/wireframes/settings-api-keys`,
+      ).then((result) => result.json())) as {
+        manifest: {
+          reviewSubmissions?: Array<{ deliveredAt?: string }>;
+        };
+      };
+      expect(
+        payload.manifest.reviewSubmissions?.at(-1)?.deliveredAt,
+      ).toBeDefined();
+    } finally {
+      await deliveringServer.close();
     }
   });
 
