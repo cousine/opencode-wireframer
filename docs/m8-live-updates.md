@@ -222,8 +222,7 @@ Revision 3 (`rev-003`) follows a second review:
 - The artifact area gains **Artifact / Revisions** tabs; revision history,
   approval, discard and diff move under the Revisions tab.
 - An **Approve revision** action lives in the artifact card.
-- The agent card gains agent and model selectors plus **Build approved
-  revision**, which switches to the build agent and starts the build.
+- The agent card gains agent and model selectors.
 - The lower tab bar is now **Review / Mapping**.
 
 A follow-up note asked the artifact card to show whether the viewed revision is
@@ -237,6 +236,15 @@ Another note asked for an artifact selector. The card now starts with an
 workspace (the real implementation will load the artifact and update the
 `?artifact=` URL). The duplicate artifact-id line was removed because the
 selector shows it.
+
+The build action moved from the agent card into the artifact card, beside
+Approve revision. It stays disabled unless the revision is approved, then
+switches to the build agent and starts the build.
+
+The semantic diff now includes each element's semantic parent in its
+fingerprint, so moving an element between containers (for example Build from
+the agent card to the artifact card) is reported as a change instead of being
+invisible to the no-op guard.
 
 ## Verification results
 

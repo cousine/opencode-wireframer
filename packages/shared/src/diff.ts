@@ -84,27 +84,33 @@ function indexElements(document: WireframeDocument): Map<string, string> {
 
   for (const screen of document.screens) {
     if (screen.layout.id) {
-      entries.set(screen.layout.id, JSON.stringify(screen.layout));
+      entries.set(
+        screen.layout.id,
+        JSON.stringify({ parentId: screen.id, node: screen.layout }),
+      );
     }
     for (const child of screen.layout.children) {
-      walk(child);
+      walk(child, screen.id);
     }
   }
 
   return entries;
 
-  function walk(child: LayoutChild): void {
+  function walk(child: LayoutChild, parentId: string): void {
     if (isLayoutNode(child)) {
       if (child.id) {
-        entries.set(child.id, JSON.stringify(child));
+        entries.set(
+          child.id,
+          JSON.stringify({ parentId, node: child }),
+        );
       }
-      child.children.forEach(walk);
+      child.children.forEach((nested) => walk(nested, parentId));
       return;
     }
 
-    entries.set(child.id, JSON.stringify(child));
+    entries.set(child.id, JSON.stringify({ parentId, node: child }));
     if (hasChildren(child)) {
-      child.children.forEach(walk);
+      child.children.forEach((nested) => walk(nested, child.id));
     }
   }
 }

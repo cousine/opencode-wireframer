@@ -4,6 +4,7 @@ import {
   formatDocumentDiff,
   hasDiffChanges,
   createSettingsApiKeysDocument,
+  type LayoutChild,
   type WireframeDocument,
 } from "./index";
 
@@ -73,6 +74,34 @@ describe("semantic document diff", () => {
     ]);
     expect(diff.elements.removed).toEqual(["mobile-help"]);
     expect(diff.screens.changed).toEqual([]);
+  });
+
+  it("detects elements moved between containers", () => {
+    const before = createSettingsApiKeysDocument();
+    const after = structuredClone(before);
+    const screen = after.screens[0]!;
+
+    const card = screen.layout.children.find(
+      (child) =>
+        "type" in child &&
+        child.type === "card" &&
+        child.id === "usage-card",
+    ) as { children: LayoutChild[] } | undefined;
+    expect(card).toBeDefined();
+
+    const column = card!.children[0] as { children: LayoutChild[] };
+    const index = column.children.findIndex(
+      (child) => "id" in child && child.id === "upgrade-plan",
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+
+    const [moved] = column.children.splice(index, 1);
+    screen.layout.children.push(moved!);
+
+    const diff = diffWireframeDocuments(before, after);
+    expect(diff.elements.added).toEqual([]);
+    expect(diff.elements.removed).toEqual([]);
+    expect(diff.elements.changed).toContain("upgrade-plan");
   });
 
   it("detects screen metadata changes", () => {

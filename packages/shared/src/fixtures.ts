@@ -295,6 +295,10 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
           text("artifact-title", "Wireframer review workspace", { height: 20 }),
           button("approve-revision", "Approve revision", {
             height: 28,
+            variant: "secondary",
+          }),
+          button("build-revision", "Build approved revision", {
+            height: 28,
             variant: "primary",
           }),
         ],
@@ -329,10 +333,6 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         height: 30,
       },
       button("interrupt-agent", "Interrupt", { height: 28 }),
-      button("build-revision", "Build approved revision", {
-        height: 28,
-        variant: "primary",
-      }),
       button("submit-review", "Submit review to agent", {
         height: 28,
         variant: "ghost",
@@ -438,7 +438,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Default Review tab. One top bar holds identity and actions. The artifact card has an artifact selector and marks the viewed revision as current or historical. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, approval, discard and diff. Agent and model can be switched; Build switches to the build agent and builds the approved revision. Hover tooltips: Reload revision — re-render; Save snapshot — persist the board; Restore snapshot — load it.",
+          "Default Review tab. One top bar holds identity and actions. The artifact card has an artifact selector, marks the viewed revision as current or historical, and owns Approve plus Build. Build is enabled only when the revision is approved and switches to the build agent. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, approval, discard and diff. Agent and model can be switched; Build switches to the build agent and builds the approved revision. Hover tooltips: Reload revision — re-render; Save snapshot — persist the board; Restore snapshot — load it.",
         layout: {
           type: "column",
           gap: 0,
