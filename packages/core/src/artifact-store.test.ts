@@ -100,8 +100,9 @@ describe("artifact store", () => {
 
     const stored = await store.readRevision("settings-api-keys", "rev-001");
     expect(stored.document).toEqual(document);
-    expect(stored.mapping.entries[0]?.semanticId).toBe("page-header");
-    expect(JSON.parse(stored.board).revisionId).toBe("rev-001");
+    expect(stored.boardStatus).toBe("attached");
+    expect(stored.mapping?.entries[0]?.semanticId).toBe("page-header");
+    expect(JSON.parse(stored.board!).revisionId).toBe("rev-001");
     expect(stored.annotations).toEqual(
       createAnnotationDocument({
         artifactId: "settings-api-keys",
@@ -304,6 +305,141 @@ describe("artifact store", () => {
       const entries = await readdir(directory);
       expect(entries.filter((entry) => entry.includes(".tmp-"))).toEqual([]);
     }
+  });
+
+  it("creates a pending revision from a document and attaches the board later", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+
+    let manifest = await store.createDocumentArtifact({ document });
+    expect(manifest.currentRevision).toBe("rev-001");
+
+    let revision = await store.readRevision("settings-api-keys", "rev-001");
+    expect(revision.boardStatus).toBe("pending");
+    expect(revision.board).toBeNull();
+    expect(revision.mapping).toBeNull();
+    expect(revision.entry.boardFile).toBeUndefined();
+
+    const files = await readdir(
+      join(rootDir, "settings-api-keys", "revisions", "rev-001"),
+    );
+    expect(files.sort()).toEqual(["annotations.json", "document.json"]);
+
+    const attached = await store.attachBoard(
+      "settings-api-keys",
+      "rev-001",
+      {
+        board: boardPayload("settings-api-keys", "rev-001"),
+        mapping: mappingPayload("settings-api-keys", "rev-001"),
+      },
+    );
+    expect(attached.revision.boardStatus).toBe("attached");
+    manifest = await store.readManifest("settings-api-keys");
+    expect(manifest.revisions[0]?.boardFile).toBe(
+      "revisions/rev-001/board.json",
+    );
+
+    revision = await store.readRevision("settings-api-keys", "rev-001");
+    expect(revision.boardStatus).toBe("attached");
+    expect(revision.board).toContain('"rev-001"');
+    expect(revision.mapping?.artifactId).toBe("settings-api-keys");
+  });
+
+  it("adds pending revisions based on the current revision", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createDocumentArtifact({ document });
+
+    const revised = {
+      ...document,
+      title: "API Key Management v2",
+      metadata: { change: "renamed button" },
+    };
+    const added = await store.addDocumentRevision("settings-api-keys", {
+      document: revised,
+    });
+
+    expect(added.revision.id).toBe("rev-002");
+    expect(added.revision.boardStatus).toBe("pending");
+    expect(added.revision.basedOn).toBe("rev-001");
+    expect(added.manifest.currentRevision).toBe("rev-002");
+
+    const stored = await store.readRevision("settings-api-keys", "rev-002");
+    expect(stored.document.title).toBe("API Key Management v2");
+    expect(stored.board).toBeNull();
+
+    await expect(
+      store.addDocumentRevision("settings-api-keys", {
+        document: revised,
+        basedOn: "rev-404",
+      }),
+    ).rejects.toThrow(/unknown revision "rev-404"/);
+  });
+
+  it("only approves revisions with an attached board, and revising invalidates approval", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createDocumentArtifact({ document });
+
+    await expect(
+      store.approveCurrentRevision("settings-api-keys"),
+    ).rejects.toThrow(/has no rendered board yet/);
+
+    await store.attachBoard("settings-api-keys", "rev-001", {
+      board: boardPayload("settings-api-keys", "rev-001"),
+      mapping: mappingPayload("settings-api-keys", "rev-001"),
+    });
+
+    const approved = await store.approveCurrentRevision(
+      "settings-api-keys",
+      "reviewer",
+    );
+    expect(approved.approvals).toHaveLength(1);
+    expect(approved.approvals[0]?.approvedBy).toBe("reviewer");
+    expect(await store.isCurrentRevisionApproved("settings-api-keys")).toBe(
+      true,
+    );
+
+    await store.addDocumentRevision("settings-api-keys", { document });
+    expect(await store.isCurrentRevisionApproved("settings-api-keys")).toBe(
+      false,
+    );
+
+    await store.attachBoard("settings-api-keys", "rev-002", {
+      board: boardPayload("settings-api-keys", "rev-002"),
+      mapping: mappingPayload("settings-api-keys", "rev-002"),
+    });
+    await store.approveCurrentRevision("settings-api-keys");
+    expect(await store.isCurrentRevisionApproved("settings-api-keys")).toBe(
+      true,
+    );
+  });
+
+  it("rejects boards attached to the wrong artifact or revision", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createDocumentArtifact({ document });
+
+    await expect(
+      store.attachBoard("settings-api-keys", "rev-001", {
+        board: boardPayload("another-artifact", "rev-001"),
+        mapping: mappingPayload("another-artifact", "rev-001"),
+      }),
+    ).rejects.toThrow(/belongs to artifact/);
+
+    await expect(
+      store.attachBoard("settings-api-keys", "rev-001", {
+        board: boardPayload("settings-api-keys", "rev-002"),
+        mapping: mappingPayload("settings-api-keys", "rev-002"),
+      }),
+    ).rejects.toThrow(/belongs to revision/);
+
+    await expect(
+      store.attachBoard("settings-api-keys", "rev-001", {
+        board: boardPayload("settings-api-keys", "rev-001"),
+        mapping: mappingPayload("settings-api-keys", "rev-002"),
+      }),
+    ).rejects.toThrow(/Mapping belongs to revision/);
   });
 
   it("resolves the default workspace layout", () => {

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "bun server/dev.ts",
     "build": "vite build",
     "preview": "vite preview"
   },
@@ -20,10 +20,12 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwind-merge": "^3.3.0",
-    "@wireframer/annotation-engine": "workspace:*"
+    "@wireframer/annotation-engine": "workspace:*",
+    "@wireframer/core": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^24",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",

@@ -2,7 +2,18 @@ import {
   annotationStats,
   formatAnnotationsForPrompt,
 } from "@wireframer/annotation-engine";
-import { ArtifactStore } from "@wireframer/core";
+import {
+  ArtifactStore,
+  boardStatusOf,
+  type StoredRevision,
+} from "@wireframer/core";
+import {
+  diffWireframeDocuments,
+  formatDocumentDiff,
+  isEmptyDiff,
+  safeParseWireframeDocument,
+  type WireframeDocument,
+} from "@wireframer/shared";
 
 /** Minimal structural shapes for OpenCode V2 server tools. */
 export interface WireframeToolResult {
@@ -25,6 +36,23 @@ const EMPTY_INPUT = {
   properties: {},
   additionalProperties: false,
 } as const;
+
+function documentInput(extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    type: "object",
+    properties: {
+      document: {
+        type: "object",
+        additionalProperties: true,
+        description:
+          "Complete semantic wireframe document (schemaVersion 1). It must include id, title and screens with layout primitives.",
+      },
+      ...extra,
+    },
+    required: ["document"],
+    additionalProperties: false,
+  };
+}
 
 function reviewInput(): Record<string, unknown> {
   return {
@@ -56,22 +84,51 @@ function stringInput(
     : undefined;
 }
 
-async function describeArtifact(store: ArtifactStore, artifactId: string) {
-  const manifest = await store.readManifest(artifactId);
-  const revision = await store.readCurrentRevision(artifactId);
+function parseDocumentInput(
+  value: unknown,
+):
+  | { ok: true; document: WireframeDocument }
+  | { ok: false; content: string } {
+  let raw = value;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return { ok: false, content: "The document argument is not valid JSON." };
+    }
+  }
+
+  const parsed = safeParseWireframeDocument(raw);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.slice(0, 8).map((issue) => {
+      const path = issue.path.length > 0 ? issue.path.join(".") : "(root)";
+      return `- ${path}: ${issue.message}`;
+    });
+    return {
+      ok: false,
+      content: ["The semantic document is invalid:", ...issues].join("\n"),
+    };
+  }
+  return { ok: true, document: parsed.data };
+}
+
+async function artifactExists(
+  store: ArtifactStore,
+  artifactId: string,
+): Promise<boolean> {
+  return (await store.listArtifacts()).includes(artifactId);
+}
+
+function describeRevision(
+  revision: StoredRevision,
+  options: { approved: boolean },
+): string {
   const stats = annotationStats(revision.annotations);
-  const approved = manifest.approvals.some(
-    (approval) => approval.revisionId === manifest.currentRevision,
-  );
-  return {
-    artifactId,
-    title: manifest.title,
-    revisionId: manifest.currentRevision,
-    revisions: manifest.revisions.length,
-    open: stats.open,
-    resolved: stats.resolved,
-    approved,
-  };
+  return [
+    `revision: ${revision.entry.id} · board ${revision.boardStatus}`,
+    `annotations: ${stats.open} open / ${stats.resolved} resolved`,
+    `approved: ${options.approved ? "yes" : "no"}`,
+  ].join("\n");
 }
 
 /**
@@ -88,7 +145,7 @@ export function createWireframeTools(
     {
       name: "status",
       description:
-        "List wireframe artifacts with their current revision, annotation counts and approval state.",
+        "List wireframe artifacts with their current revision, board state, annotation counts and approval state.",
       input: EMPTY_INPUT as unknown as Record<string, unknown>,
       options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
       async execute() {
@@ -103,12 +160,28 @@ export function createWireframeTools(
 
         const artifacts = [];
         for (const artifactId of artifactIds) {
-          artifacts.push(await describeArtifact(store, artifactId));
+          const manifest = await store.readManifest(artifactId);
+          const revision = await store.readCurrentRevision(artifactId);
+          const stats = annotationStats(revision.annotations);
+          const approved = manifest.approvals.some(
+            (approval) => approval.revisionId === manifest.currentRevision,
+          );
+          artifacts.push({
+            artifactId,
+            title: manifest.title,
+            revisionId: manifest.currentRevision,
+            revisions: manifest.revisions.length,
+            boardStatus: revision.boardStatus,
+            basedOn: revision.entry.basedOn,
+            open: stats.open,
+            resolved: stats.resolved,
+            approved,
+          });
         }
 
         const lines = artifacts.map(
           (artifact) =>
-            `- ${artifact.artifactId} · ${artifact.revisionId} · ${artifact.open} open / ${artifact.resolved} resolved annotation${artifact.resolved === 1 ? "" : "s"} · ${artifact.approved ? "approved" : "not approved"} · "${artifact.title}"`,
+            `- ${artifact.artifactId} · ${artifact.revisionId} · board ${artifact.boardStatus} · ${artifact.open} open / ${artifact.resolved} resolved annotation${artifact.resolved === 1 ? "" : "s"} · ${artifact.approved ? "approved" : "not approved"} · "${artifact.title}"`,
         );
 
         return {
@@ -134,7 +207,8 @@ export function createWireframeTools(
         }
 
         const manifest = await store.readManifest(artifactId);
-        const revisionId = stringInput(input, "revisionId") ?? manifest.currentRevision;
+        const revisionId =
+          stringInput(input, "revisionId") ?? manifest.currentRevision;
         const revision = await store.readRevision(artifactId, revisionId);
         const stats = annotationStats(revision.annotations);
         const approved = manifest.approvals.some(
@@ -149,10 +223,235 @@ export function createWireframeTools(
             ok: true,
             artifactId,
             revisionId,
+            boardStatus: revision.boardStatus,
             open: stats.open,
             resolved: stats.resolved,
             approved,
             current: revisionId === manifest.currentRevision,
+          },
+        };
+      },
+    },
+    {
+      name: "generate",
+      description:
+        "Create a new wireframe artifact from a semantic document. The revision is created without a board; the browser workspace renders and attaches it.",
+      input: documentInput({
+        title: {
+          type: "string",
+          description: "Optional display title. Defaults to the document title.",
+        },
+      }),
+      options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
+      async execute(input) {
+        const parsed = parseDocumentInput(input.document);
+        if (!parsed.ok) {
+          return {
+            content: parsed.content,
+            metadata: { ok: false, reason: "invalid-document" },
+          };
+        }
+
+        const document = parsed.document;
+        if (await artifactExists(store, document.id)) {
+          return {
+            content: `Artifact "${document.id}" already exists. Use wireframe_revise to add a revision, or choose another document id.`,
+            metadata: {
+              ok: false,
+              reason: "artifact-exists",
+              artifactId: document.id,
+            },
+          };
+        }
+
+        const title = stringInput(input, "title");
+        const manifest = await store.createDocumentArtifact({
+          document,
+          ...(title ? { title } : {}),
+        });
+        const revisionId = manifest.currentRevision;
+
+        return {
+          content: [
+            `Generated ${document.id} at ${revisionId}.`,
+            "",
+            describeRevision(
+              await store.readCurrentRevision(document.id),
+              { approved: false },
+            ),
+            "",
+            "Ask the reviewer to open the wireframe workspace so the board is rendered and attached. Approval is not possible until the board exists.",
+          ].join("\n"),
+          metadata: {
+            ok: true,
+            artifactId: document.id,
+            revisionId,
+            boardStatus: "pending",
+            screens: document.screens.length,
+          },
+        };
+      },
+    },
+    {
+      name: "revise",
+      description:
+        "Add a new revision to an artifact from an updated semantic document. The previous revision and its annotations stay untouched.",
+      input: documentInput({
+        artifactId: {
+          type: "string",
+          description: "Artifact to revise. Required when the document id differs.",
+        },
+      }),
+      options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
+      async execute(input) {
+        const parsed = parseDocumentInput(input.document);
+        if (!parsed.ok) {
+          return {
+            content: parsed.content,
+            metadata: { ok: false, reason: "invalid-document" },
+          };
+        }
+
+        const document = parsed.document;
+        const artifactId = stringInput(input, "artifactId") ?? document.id;
+        if (document.id !== artifactId) {
+          return {
+            content: `Document id "${document.id}" does not match artifact "${artifactId}".`,
+            metadata: { ok: false, reason: "artifact-mismatch" },
+          };
+        }
+        if (!(await artifactExists(store, artifactId))) {
+          return {
+            content: `Unknown artifact "${artifactId}". Use wireframe_generate for the first revision.`,
+            metadata: { ok: false, reason: "unknown-artifact" },
+          };
+        }
+
+        const previous = await store.readCurrentRevision(artifactId);
+        const diff = diffWireframeDocuments(previous.document, document);
+        if (isEmptyDiff(diff)) {
+          return {
+            content:
+              "No semantic changes compared with the current revision, so no revision was created. Change at least one stable id or value.",
+            metadata: {
+              ok: false,
+              reason: "no-semantic-changes",
+              artifactId,
+              revisionId: previous.entry.id,
+            },
+          };
+        }
+
+        const { manifest, revision } = await store.addDocumentRevision(
+          artifactId,
+          { document, basedOn: previous.entry.id },
+        );
+        const previousStats = annotationStats(previous.annotations);
+
+        return {
+          content: [
+            `Created ${revision.id} for ${artifactId} based on ${previous.entry.id}.`,
+            "",
+            "Semantic diff:",
+            formatDocumentDiff(diff),
+            "",
+            `Previous revision has ${previousStats.open} open annotation${previousStats.open === 1 ? "" : "s"}; this revision starts with none.`,
+            "",
+            "Ask the reviewer to open the workspace to render the new board before approval.",
+          ].join("\n"),
+          metadata: {
+            ok: true,
+            artifactId,
+            revisionId: revision.id,
+            basedOn: previous.entry.id,
+            currentRevision: manifest.currentRevision,
+            boardStatus: boardStatusOf(revision),
+            diff,
+          },
+        };
+      },
+    },
+    {
+      name: "approve",
+      description:
+        "Approve the current revision of an artifact. Only current revisions with a rendered board can be approved; approval is invalidated by the next revision.",
+      input: {
+        type: "object",
+        properties: {
+          artifactId: {
+            type: "string",
+            description: "Artifact to approve.",
+          },
+          revisionId: {
+            type: "string",
+            description:
+              "Optional revision id. It must be the current revision.",
+          },
+          approvedBy: {
+            type: "string",
+            description: "Optional reviewer name recorded with the approval.",
+          },
+        },
+        required: ["artifactId"],
+        additionalProperties: false,
+      },
+      options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
+      async execute(input) {
+        const artifactId = stringInput(input, "artifactId");
+        if (!artifactId) {
+          return {
+            content: "artifactId is required.",
+            metadata: { ok: false, reason: "missing-artifact-id" },
+          };
+        }
+
+        const manifest = await store.readManifest(artifactId);
+        const revisionId =
+          stringInput(input, "revisionId") ?? manifest.currentRevision;
+        if (revisionId !== manifest.currentRevision) {
+          return {
+            content: `Only the current revision can be approved: "${revisionId}" is not "${manifest.currentRevision}".`,
+            metadata: {
+              ok: false,
+              reason: "stale-revision",
+              artifactId,
+              revisionId,
+              currentRevision: manifest.currentRevision,
+            },
+          };
+        }
+
+        const revision = await store.readRevision(artifactId, revisionId);
+        if (revision.boardStatus === "pending") {
+          return {
+            content: `${revisionId} has no rendered board yet. Open the wireframe workspace so the board is attached, then approve.`,
+            metadata: {
+              ok: false,
+              reason: "board-pending",
+              artifactId,
+              revisionId,
+            },
+          };
+        }
+
+        const approvedBy = stringInput(input, "approvedBy");
+        const updated = await store.approveRevision(
+          artifactId,
+          revisionId,
+          approvedBy,
+        );
+        const approval = updated.approvals.find(
+          (item) => item.revisionId === revisionId,
+        );
+
+        return {
+          content: `Approved ${artifactId} at ${revisionId}. The implementation plan may proceed; the next revision will require a new approval.`,
+          metadata: {
+            ok: true,
+            artifactId,
+            revisionId,
+            approvedAt: approval?.approvedAt,
+            approvedBy: approval?.approvedBy,
           },
         };
       },

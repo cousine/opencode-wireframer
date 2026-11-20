@@ -2,6 +2,7 @@ import type { WorkspaceMappingRow } from "@/hooks/use-workspace";
 import { Badge } from "@/components/ui/badge";
 import type { Annotation } from "@wireframer/annotation-engine";
 import type { SemanticRef } from "@wireframer/board-adapter";
+import { AnnotationComposer } from "./annotation-composer";
 import { AnnotationsPanel } from "./annotations-panel";
 import { DocumentSummary, type DocumentSummaryScreen } from "./document-summary";
 import { SemanticMappingTable } from "./semantic-mapping-table";
@@ -14,6 +15,8 @@ export interface ReviewPanelProps {
   artifactId: string;
   title: string;
   revisionId: string;
+  source: "fixture" | "artifact";
+  boardStatus: "pending" | "attached" | "local";
   locked: boolean;
   screens: DocumentSummaryScreen[];
   annotations: Annotation[];
@@ -23,6 +26,7 @@ export interface ReviewPanelProps {
   snapshot: string | null;
   selectedRef: SemanticRef | null;
   onToggleAnnotation: (annotationId: string) => void;
+  onAddAnnotation: (body: string) => void;
   onCopyPrompt: () => void;
 }
 
@@ -32,6 +36,8 @@ export function ReviewPanel({
   artifactId,
   title,
   revisionId,
+  source,
+  boardStatus,
   locked,
   screens,
   annotations,
@@ -41,8 +47,15 @@ export function ReviewPanel({
   snapshot,
   selectedRef,
   onToggleAnnotation,
+  onAddAnnotation,
   onCopyPrompt,
 }: ReviewPanelProps) {
+  const selectedTarget = selectedRef
+    ? `${selectedRef.wireframeElementId ?? selectedRef.screenId}${
+        selectedRef.primitive ? ` · ${selectedRef.primitive}` : ""
+      }`
+    : null;
+
   return (
     <aside className="flex w-80 shrink-0 flex-col gap-5 overflow-y-auto bg-background p-4">
       <section className="space-y-2">
@@ -53,6 +66,8 @@ export function ReviewPanel({
           artifactId={artifactId}
           title={title}
           revisionId={revisionId}
+          source={source}
+          boardStatus={boardStatus}
           locked={locked}
           screens={screens}
         />
@@ -85,6 +100,10 @@ export function ReviewPanel({
         <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Annotations
         </h2>
+        <AnnotationComposer
+          target={selectedTarget}
+          onSubmit={onAddAnnotation}
+        />
         <AnnotationsPanel
           annotations={annotations}
           stats={annotationCounts}

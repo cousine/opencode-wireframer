@@ -27,17 +27,22 @@ import {
  * .opencode/wireframes/<artifactId>/
  *   manifest.json
  *   revisions/rev-001/document.json
- *   revisions/rev-001/board.json
- *   revisions/rev-001/mapping.json
+ *   revisions/rev-001/board.json       (once attached)
+ *   revisions/rev-001/mapping.json     (once attached)
  *   revisions/rev-001/annotations.json
  * ```
  *
- * Revisions are immutable: a new revision always gets a new directory, so an
- * approval can never silently point at changed content.
+ * Revision content is immutable: a new revision always gets a new directory.
+ * A revision created by the agent starts without a board (`pending`) because
+ * Excalidraw needs a browser canvas; the workspace renders and attaches it.
+ * Annotations and the attached board are mutable review state for that
+ * revision, while the semantic document never changes in place.
  */
 
 const SAFE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const REVISION_SEGMENT = /^rev-(\d{3,})$/;
+
+export type BoardStatus = "pending" | "attached";
 
 export interface ArtifactStoreOptions {
   /** Directory that holds one folder per artifact. */
@@ -57,17 +62,44 @@ export interface CreateArtifactInput extends RevisionPayload {
   title?: string;
 }
 
+export interface CreateDocumentArtifactInput {
+  document: WireframeDocument;
+  title?: string;
+}
+
+export interface AddDocumentRevisionInput {
+  document: WireframeDocument;
+  /** Defaults to the artifact's current revision. */
+  basedOn?: string;
+}
+
+export interface AttachBoardInput {
+  board: string;
+  mapping: SemanticObjectMapping;
+}
+
 export interface StoredRevision {
   entry: RevisionEntry;
   document: WireframeDocument;
-  board: string;
-  mapping: SemanticObjectMapping;
+  /** Null while the revision is pending a browser render. */
+  board: string | null;
+  /** Null while the revision is pending a browser render. */
+  mapping: SemanticObjectMapping | null;
   annotations: AnnotationDocument;
+  boardStatus: BoardStatus;
 }
 
 export interface AddedRevision {
   manifest: ArtifactManifest;
   revision: RevisionEntry;
+}
+
+/** Legacy entries without the field are attached when they have board files. */
+export function boardStatusOf(entry: RevisionEntry): BoardStatus {
+  if (entry.boardStatus) {
+    return entry.boardStatus;
+  }
+  return entry.boardFile && entry.mappingFile ? "attached" : "pending";
 }
 
 function assertSegment(name: string, value: string): void {
@@ -90,6 +122,17 @@ function nextRevisionId(manifest: ArtifactManifest): string {
     return match ? Math.max(max, Number(match[1])) : max;
   }, 0);
   return `rev-${String(highest + 1).padStart(3, "0")}`;
+}
+
+function assertDocumentBelongsTo(
+  document: WireframeDocument,
+  artifactId: string,
+): void {
+  if (document.id !== artifactId) {
+    throw new Error(
+      `Document id "${document.id}" does not match artifact "${artifactId}"`,
+    );
+  }
 }
 
 function assertBoardSnapshot(
@@ -127,6 +170,26 @@ function assertBoardSnapshot(
       `Board payload belongs to revision "${String(snapshot.revisionId)}", not "${revisionId}"`,
     );
   }
+}
+
+function validateBoardAndMapping(
+  artifactId: string,
+  revisionId: string,
+  input: AttachBoardInput,
+): { board: string; mapping: SemanticObjectMapping } {
+  const mapping = parseSemanticObjectMapping(input.mapping);
+  assertBoardSnapshot(input.board, artifactId, revisionId);
+  if (mapping.artifactId !== artifactId) {
+    throw new Error(
+      `Mapping belongs to artifact "${mapping.artifactId}", not "${artifactId}"`,
+    );
+  }
+  if (mapping.revisionId !== revisionId) {
+    throw new Error(
+      `Mapping belongs to revision "${mapping.revisionId}", not "${revisionId}"`,
+    );
+  }
+  return { board: input.board, mapping };
 }
 
 /** Writes a file through a temporary sibling so readers never see partial JSON. */
@@ -214,76 +277,112 @@ export class ArtifactStore {
     return manifest;
   }
 
+  /** Creates an artifact whose first revision already has a board. */
   async createArtifact(input: CreateArtifactInput): Promise<ArtifactManifest> {
     const document = parseWireframeDocument(input.document);
     const artifactId = document.id;
-    const directory = this.artifactDir(artifactId);
-
-    if (await this.exists(directory)) {
-      throw new Error(`Artifact "${artifactId}" already exists`);
-    }
-
-    return this.withLock(artifactId, async () => {
-      if (await this.exists(directory)) {
-        throw new Error(`Artifact "${artifactId}" already exists`);
-      }
-
-      const revisionId = "rev-001";
-      const timestamp = this.now().toISOString();
-      const revision = await this.writeRevision({
-        artifactId,
-        revisionId,
-        payload: { ...input, document },
-        timestamp,
-      });
-
-      const manifest: ArtifactManifest = {
-        schemaVersion: 1,
-        artifactId,
-        title: input.title ?? document.title,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        currentRevision: revisionId,
-        revisions: [revision],
-        approvals: [],
-      };
-      await writeFileAtomic(
-        join(directory, "manifest.json"),
-        `${JSON.stringify(manifest, null, 2)}\n`,
-      );
-      return manifest;
+    return this.createArtifactWith(artifactId, {
+      document,
+      title: input.title,
+      board: input.board,
+      mapping: input.mapping,
     });
   }
 
+  /**
+   * Creates an artifact from a semantic document alone. The first revision is
+   * pending until the workspace renders and attaches its board.
+   */
+  async createDocumentArtifact(
+    input: CreateDocumentArtifactInput,
+  ): Promise<ArtifactManifest> {
+    const document = parseWireframeDocument(input.document);
+    return this.createArtifactWith(document.id, {
+      document,
+      title: input.title,
+    });
+  }
+
+  /** Adds a revision with a board already attached. */
   async addRevision(
     artifactId: string,
     input: RevisionPayload,
   ): Promise<AddedRevision> {
     const document = parseWireframeDocument(input.document);
+    return this.addRevisionWith(artifactId, {
+      document,
+      board: input.board,
+      mapping: input.mapping,
+    });
+  }
+
+  /** Adds a pending revision generated from a semantic document. */
+  async addDocumentRevision(
+    artifactId: string,
+    input: AddDocumentRevisionInput,
+  ): Promise<AddedRevision> {
+    const document = parseWireframeDocument(input.document);
+    return this.addRevisionWith(artifactId, {
+      document,
+      basedOn: input.basedOn,
+    });
+  }
+
+  /**
+   * Stores the rendered board and semantic mapping for a revision.
+   *
+   * Called by the browser workspace once it has rendered the revision. Safe to
+   * call again after visual edits: the board is the authoritative record of
+   * the user's view, while the semantic document stays untouched.
+   */
+  async attachBoard(
+    artifactId: string,
+    revisionId: string,
+    input: AttachBoardInput,
+  ): Promise<AddedRevision> {
+    const { board, mapping } = validateBoardAndMapping(
+      artifactId,
+      revisionId,
+      input,
+    );
 
     return this.withLock(artifactId, async () => {
       const manifest = await this.readManifest(artifactId);
-      const revisionId = nextRevisionId(manifest);
-      const timestamp = this.now().toISOString();
+      const index = manifest.revisions.findIndex(
+        (entry) => entry.id === revisionId,
+      );
+      const existing = manifest.revisions[index];
+      if (!existing) {
+        throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+      }
 
-      const revision = await this.writeRevision({
-        artifactId,
-        revisionId,
-        payload: { ...input, document },
-        timestamp,
-      });
+      const paths = this.revisionPaths(revisionId);
+      const entry: RevisionEntry = {
+        ...existing,
+        boardFile: existing.boardFile ?? paths.boardFile,
+        mappingFile: existing.mappingFile ?? paths.mappingFile,
+        boardStatus: "attached",
+      };
+
+      const directory = this.artifactDir(artifactId);
+      await writeFileAtomic(join(directory, entry.boardFile!), board);
+      await writeFileAtomic(
+        join(directory, entry.mappingFile!),
+        `${serializeSemanticObjectMapping(mapping)}\n`,
+      );
 
       const updated: ArtifactManifest = {
         ...manifest,
-        updatedAt: timestamp,
-        currentRevision: revisionId,
-        revisions: [...manifest.revisions, revision],
+        updatedAt: this.now().toISOString(),
+        revisions: manifest.revisions.map((item, itemIndex) =>
+          itemIndex === index ? entry : item,
+        ),
       };
       await writeFileAtomic(
-        join(this.artifactDir(artifactId), "manifest.json"),
+        join(directory, "manifest.json"),
         `${JSON.stringify(updated, null, 2)}\n`,
       );
-      return { manifest: updated, revision };
+      return { manifest: updated, revision: entry };
     });
   }
 
@@ -313,8 +412,10 @@ export class ArtifactStore {
   }
 
   /**
-   * Records approval for a revision. Adding a later revision changes
-   * `currentRevision`, so the approval no longer covers the current content.
+   * Records approval for a revision. A revision without an attached board
+   * cannot be approved: the reviewer has not seen it yet. Adding a later
+   * revision changes `currentRevision`, so the approval no longer covers the
+   * current content.
    */
   async approveRevision(
     artifactId: string,
@@ -323,8 +424,14 @@ export class ArtifactStore {
   ): Promise<ArtifactManifest> {
     return this.withLock(artifactId, async () => {
       const manifest = await this.readManifest(artifactId);
-      if (!manifest.revisions.some((entry) => entry.id === revisionId)) {
+      const entry = manifest.revisions.find((item) => item.id === revisionId);
+      if (!entry) {
         throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+      }
+      if (boardStatusOf(entry) === "pending") {
+        throw new Error(
+          `Revision "${revisionId}" has no rendered board yet; open the workspace and render it before approving`,
+        );
       }
       if (manifest.approvals.some((item) => item.revisionId === revisionId)) {
         return manifest;
@@ -348,6 +455,19 @@ export class ArtifactStore {
     });
   }
 
+  /** Approves the artifact's current revision. */
+  async approveCurrentRevision(
+    artifactId: string,
+    approvedBy?: string,
+  ): Promise<ArtifactManifest> {
+    const manifest = await this.readManifest(artifactId);
+    return this.approveRevision(
+      artifactId,
+      manifest.currentRevision,
+      approvedBy,
+    );
+  }
+
   /** True when the current revision has an approval record. */
   async isCurrentRevisionApproved(artifactId: string): Promise<boolean> {
     const manifest = await this.readManifest(artifactId);
@@ -359,10 +479,9 @@ export class ArtifactStore {
   /**
    * Saves review annotations for one revision.
    *
-   * Unlike the semantic document, board snapshot and mapping, annotations are
-   * mutable: reviewers add and resolve notes while a revision is under review.
-   * The revision itself stays immutable, and annotations are always scoped to
-   * exactly one revision.
+   * Unlike the semantic document, annotations are mutable: reviewers add and
+   * resolve notes while a revision is under review. They are always scoped to
+   * exactly one revision, so the next revision starts clean.
    */
   async saveAnnotations(
     artifactId: string,
@@ -395,49 +514,150 @@ export class ArtifactStore {
     });
   }
 
-  private async writeRevision(input: {
-    artifactId: string;
-    revisionId: string;
-    payload: RevisionPayload;
-    timestamp: string;
-  }): Promise<RevisionEntry> {
-    const { artifactId, revisionId, payload } = input;
-    assertRevisionId(revisionId);
+  private async createArtifactWith(
+    artifactId: string,
+    input: {
+      document: WireframeDocument;
+      title?: string;
+      board?: string;
+      mapping?: SemanticObjectMapping;
+    },
+  ): Promise<ArtifactManifest> {
+    const directory = this.artifactDir(artifactId);
+    assertDocumentBelongsTo(input.document, artifactId);
 
-    const document = parseWireframeDocument(payload.document);
-    const mapping = parseSemanticObjectMapping(payload.mapping);
-    assertBoardSnapshot(payload.board, artifactId, revisionId);
-    if (mapping.revisionId !== revisionId) {
-      throw new Error(
-        `Mapping belongs to revision "${mapping.revisionId}", not "${revisionId}"`,
-      );
-    }
-    if (mapping.artifactId !== artifactId) {
-      throw new Error(
-        `Mapping belongs to artifact "${mapping.artifactId}", not "${artifactId}"`,
-      );
+    if (await this.exists(directory)) {
+      throw new Error(`Artifact "${artifactId}" already exists`);
     }
 
+    return this.withLock(artifactId, async () => {
+      if (await this.exists(directory)) {
+        throw new Error(`Artifact "${artifactId}" already exists`);
+      }
+
+      const revisionId = "rev-001";
+      const timestamp = this.now().toISOString();
+      const revision = await this.createRevision({
+        artifactId,
+        revisionId,
+        document: input.document,
+        timestamp,
+        ...(input.board && input.mapping
+          ? { board: input.board, mapping: input.mapping }
+          : {}),
+      });
+
+      const manifest: ArtifactManifest = {
+        schemaVersion: 1,
+        artifactId,
+        title: input.title ?? input.document.title,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        currentRevision: revisionId,
+        revisions: [revision],
+        approvals: [],
+      };
+      await writeFileAtomic(
+        join(directory, "manifest.json"),
+        `${JSON.stringify(manifest, null, 2)}\n`,
+      );
+      return manifest;
+    });
+  }
+
+  private async addRevisionWith(
+    artifactId: string,
+    input: {
+      document: WireframeDocument;
+      board?: string;
+      mapping?: SemanticObjectMapping;
+      basedOn?: string;
+    },
+  ): Promise<AddedRevision> {
+    assertDocumentBelongsTo(input.document, artifactId);
+
+    return this.withLock(artifactId, async () => {
+      const manifest = await this.readManifest(artifactId);
+      const revisionId = nextRevisionId(manifest);
+      const timestamp = this.now().toISOString();
+      const basedOn = input.basedOn ?? manifest.currentRevision;
+
+      if (!manifest.revisions.some((entry) => entry.id === basedOn)) {
+        throw new Error(
+          `Cannot base revision on unknown revision "${basedOn}" of "${artifactId}"`,
+        );
+      }
+
+      const revision = await this.createRevision({
+        artifactId,
+        revisionId,
+        document: input.document,
+        timestamp,
+        basedOn,
+        ...(input.board && input.mapping
+          ? { board: input.board, mapping: input.mapping }
+          : {}),
+      });
+
+      const updated: ArtifactManifest = {
+        ...manifest,
+        updatedAt: timestamp,
+        currentRevision: revisionId,
+        revisions: [...manifest.revisions, revision],
+      };
+      await writeFileAtomic(
+        join(this.artifactDir(artifactId), "manifest.json"),
+        `${JSON.stringify(updated, null, 2)}\n`,
+      );
+      return { manifest: updated, revision };
+    });
+  }
+
+  private revisionPaths(revisionId: string): {
+    semanticFile: string;
+    boardFile: string;
+    mappingFile: string;
+    annotationsFile: string;
+  } {
     const relative = (...parts: string[]) =>
       ["revisions", revisionId, ...parts].join("/");
-    const entry: RevisionEntry = {
-      id: revisionId,
-      createdAt: input.timestamp,
+    return {
       semanticFile: relative("document.json"),
       boardFile: relative("board.json"),
       mappingFile: relative("mapping.json"),
       annotationsFile: relative("annotations.json"),
     };
+  }
+
+  private async createRevision(input: {
+    artifactId: string;
+    revisionId: string;
+    document: WireframeDocument;
+    timestamp: string;
+    basedOn?: string;
+    board?: string;
+    mapping?: SemanticObjectMapping;
+  }): Promise<RevisionEntry> {
+    const { artifactId, revisionId } = input;
+    assertRevisionId(revisionId);
+
+    const paths = this.revisionPaths(revisionId);
+    const entry: RevisionEntry = {
+      id: revisionId,
+      createdAt: input.timestamp,
+      semanticFile: paths.semanticFile,
+      annotationsFile: paths.annotationsFile,
+      boardStatus: input.board ? "attached" : "pending",
+      ...(input.board && input.mapping
+        ? { boardFile: paths.boardFile, mappingFile: paths.mappingFile }
+        : {}),
+      ...(input.basedOn ? { basedOn: input.basedOn } : {}),
+    };
 
     const directory = this.artifactDir(artifactId);
     await writeFileAtomic(
       join(directory, entry.semanticFile),
-      `${serializeWireframeDocument(document)}\n`,
-    );
-    await writeFileAtomic(join(directory, entry.boardFile), payload.board);
-    await writeFileAtomic(
-      join(directory, entry.mappingFile),
-      `${serializeSemanticObjectMapping(mapping)}\n`,
+      `${serializeWireframeDocument(input.document)}\n`,
     );
     await writeFileAtomic(
       join(directory, entry.annotationsFile),
@@ -445,6 +665,20 @@ export class ArtifactStore {
         createAnnotationDocument({ artifactId, revisionId }),
       )}\n`,
     );
+
+    if (input.board && input.mapping) {
+      const { board, mapping } = validateBoardAndMapping(
+        artifactId,
+        revisionId,
+        { board: input.board, mapping: input.mapping },
+      );
+      await writeFileAtomic(join(directory, entry.boardFile!), board);
+      await writeFileAtomic(
+        join(directory, entry.mappingFile!),
+        `${serializeSemanticObjectMapping(mapping)}\n`,
+      );
+    }
+
     return entry;
   }
 
@@ -456,15 +690,41 @@ export class ArtifactStore {
     const document = parseWireframeDocument(
       await readJson(join(directory, entry.semanticFile)),
     );
-    const mapping = parseSemanticObjectMapping(
-      await readJson(join(directory, entry.mappingFile)),
-    );
     const annotations = parseAnnotationDocument(
       await readJson(join(directory, entry.annotationsFile)),
     );
+
+    const status = boardStatusOf(entry);
+    if (status === "pending") {
+      return {
+        entry,
+        document,
+        annotations,
+        board: null,
+        mapping: null,
+        boardStatus: "pending",
+      };
+    }
+
+    if (!entry.boardFile || !entry.mappingFile) {
+      throw new Error(
+        `Revision "${entry.id}" is marked attached but has no board files`,
+      );
+    }
+
+    const mapping = parseSemanticObjectMapping(
+      await readJson(join(directory, entry.mappingFile)),
+    );
     const board = await readFile(join(directory, entry.boardFile), "utf8");
     assertBoardSnapshot(board, artifactId, entry.id);
-    return { entry, document, board, mapping, annotations };
+    return {
+      entry,
+      document,
+      annotations,
+      board,
+      mapping,
+      boardStatus: "attached",
+    };
   }
 
   private async exists(path: string): Promise<boolean> {

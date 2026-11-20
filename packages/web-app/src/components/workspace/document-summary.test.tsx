@@ -6,6 +6,8 @@ const props: DocumentSummaryProps = {
   artifactId: "settings-api-keys",
   title: "API Key Management",
   revisionId: "rev-001",
+  source: "artifact",
+  boardStatus: "attached",
   locked: false,
   screens: [
     {
@@ -33,6 +35,21 @@ describe("DocumentSummary", () => {
     expect(screen.getByText("API Key Management")).toBeInTheDocument();
     expect(screen.getByText("rev-001")).toBeInTheDocument();
     expect(screen.getByText("edit mode")).toBeInTheDocument();
+    expect(screen.getByText("board attached")).toBeInTheDocument();
+    expect(screen.getByText("source: artifact store")).toBeInTheDocument();
+  });
+
+  it("shows a pending board and the fixture source", () => {
+    render(
+      <DocumentSummary
+        {...props}
+        source="fixture"
+        boardStatus="pending"
+      />,
+    );
+
+    expect(screen.getByText("board pending")).toBeInTheDocument();
+    expect(screen.getByText("source: reference fixture")).toBeInTheDocument();
   });
 
   it("lists every screen with its viewport", () => {

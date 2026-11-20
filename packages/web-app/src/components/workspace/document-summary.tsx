@@ -12,27 +12,43 @@ export interface DocumentSummaryProps {
   artifactId: string;
   title: string;
   revisionId: string;
+  source: "fixture" | "artifact";
+  boardStatus: "pending" | "attached" | "local";
   locked: boolean;
   screens: DocumentSummaryScreen[];
 }
+
+const BOARD_LABEL: Record<DocumentSummaryProps["boardStatus"], string> = {
+  pending: "board pending",
+  attached: "board attached",
+  local: "local only",
+};
 
 export function DocumentSummary({
   artifactId,
   title,
   revisionId,
+  source,
+  boardStatus,
   locked,
   screens,
 }: DocumentSummaryProps) {
   return (
     <div className="space-y-2 rounded-md border p-2 text-xs">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant="secondary">{revisionId}</Badge>
+        <Badge variant={boardStatus === "attached" ? "default" : "outline"}>
+          {BOARD_LABEL[boardStatus]}
+        </Badge>
         <Badge variant={locked ? "default" : "outline"}>
           {locked ? "review mode" : "edit mode"}
         </Badge>
       </div>
       <p className="font-medium">{title}</p>
       <code className="block font-mono text-muted-foreground">{artifactId}</code>
+      <p className="text-[10px] text-muted-foreground">
+        source: {source === "artifact" ? "artifact store" : "reference fixture"}
+      </p>
       <ul className="space-y-1 border-t pt-2">
         {screens.map((screen) => (
           <li key={screen.id} className="flex items-baseline justify-between gap-2">

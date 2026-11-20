@@ -40,7 +40,13 @@ describe("wireframer plugin definition", () => {
       description:
         "Inspect semantic wireframes and turn review annotations into revision prompts.",
     });
-    expect(added.map((tool) => tool.name)).toEqual(["status", "review"]);
+    expect(added.map((tool) => tool.name)).toEqual([
+      "status",
+      "review",
+      "generate",
+      "revise",
+      "approve",
+    ]);
     expect(added.every((tool) => tool.description.length > 20)).toBe(true);
   });
 });

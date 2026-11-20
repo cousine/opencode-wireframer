@@ -34,6 +34,8 @@ export function App() {
           artifactId={workspace.document.id}
           title={workspace.document.title}
           revisionId={workspace.revisionId}
+          source={workspace.source}
+          boardStatus={workspace.boardStatus}
           locked={workspace.locked}
           screens={workspace.document.screens.map((screen) => ({
             id: screen.id,
@@ -49,6 +51,7 @@ export function App() {
           snapshot={workspace.snapshotPreview}
           selectedRef={workspace.selectedRef}
           onToggleAnnotation={workspace.toggleAnnotationStatus}
+          onAddAnnotation={workspace.addAnnotationNote}
           onCopyPrompt={workspace.copyPrompt}
         />
       </main>

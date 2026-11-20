@@ -8,7 +8,10 @@ import {
   resolveAnnotation,
 } from "@wireframer/annotation-engine";
 import { ArtifactStore } from "@wireframer/core";
-import { createSettingsApiKeysDocument } from "@wireframer/shared";
+import {
+  createSettingsApiKeysDocument,
+  type WireframeDocument,
+} from "@wireframer/shared";
 import { createWireframeTools } from "./tools";
 
 let rootDir: string;
@@ -27,19 +30,30 @@ function boardPayload(artifactId: string, revisionId: string): string {
   });
 }
 
-async function seedArtifact() {
+function mappingPayload(artifactId: string, revisionId: string) {
+  return {
+    schemaVersion: 1 as const,
+    artifactId,
+    revisionId,
+    generatedAt: "2026-11-20T10:00:00.000Z",
+    screens: [{ screenId: "api-keys", frameObjectId: "wf-frame-api-keys" }],
+    entries: [],
+  };
+}
+
+async function attach(store: ArtifactStore, artifactId: string, revisionId: string) {
+  await store.attachBoard(artifactId, revisionId, {
+    board: boardPayload(artifactId, revisionId),
+    mapping: mappingPayload(artifactId, revisionId),
+  });
+}
+
+async function seedAttachedArtifact() {
   const document = createSettingsApiKeysDocument();
   await store.createArtifact({
     document,
     board: boardPayload(document.id, "rev-001"),
-    mapping: {
-      schemaVersion: 1,
-      artifactId: document.id,
-      revisionId: "rev-001",
-      generatedAt: "2026-11-20T10:00:00.000Z",
-      screens: [{ screenId: "api-keys", frameObjectId: "wf-frame-api-keys" }],
-      entries: [],
-    },
+    mapping: mappingPayload(document.id, "rev-001"),
   });
 
   let annotations = createAnnotationDocument({
@@ -76,6 +90,33 @@ async function seedArtifact() {
   return document;
 }
 
+function withButtonLabel(document: WireframeDocument, label: string): WireframeDocument {
+  const copy = structuredClone(document);
+  const walk = (children: unknown[]): void => {
+    for (const child of children) {
+      const node = child as { id?: string; type?: string; label?: string; children?: unknown[] };
+      if (node.type === "button" && node.id === "create-key") {
+        node.label = label;
+      }
+      if (Array.isArray(node.children)) {
+        walk(node.children);
+      }
+    }
+  };
+  for (const screen of copy.screens) {
+    walk(screen.layout.children);
+  }
+  return copy;
+}
+
+function tool(name: string) {
+  const found = createWireframeTools(store).find((item) => item.name === name);
+  if (!found) {
+    throw new Error(`Missing tool ${name}`);
+  }
+  return found;
+}
+
 beforeEach(async () => {
   rootDir = await mkdtemp(join(tmpdir(), "wireframer-plugin-"));
   store = new ArtifactStore({ rootDir });
@@ -85,23 +126,22 @@ afterEach(async () => {
   await rm(rootDir, { recursive: true, force: true });
 });
 
-describe("wireframe plugin tools", () => {
-  it("lists artifacts with revision, annotation counts and approval state", async () => {
-    await seedArtifact();
-    const tools = createWireframeTools(store);
-    const status = tools.find((tool) => tool.name === "status")!;
+describe("wireframe_status", () => {
+  it("lists artifacts with revision, board, annotation and approval state", async () => {
+    await seedAttachedArtifact();
 
-    const result = await status.execute({});
+    const result = await tool("status").execute({});
 
     expect(result.content).toContain("## Wireframe artifacts");
     expect(result.content).toContain(
-      "- settings-api-keys · rev-001 · 1 open / 1 resolved annotation · not approved",
+      "- settings-api-keys · rev-001 · board attached · 1 open / 1 resolved annotation · not approved",
     );
     expect(result.metadata).toMatchObject({
       artifacts: [
         {
           artifactId: "settings-api-keys",
           revisionId: "rev-001",
+          boardStatus: "attached",
           open: 1,
           resolved: 1,
           approved: false,
@@ -111,21 +151,20 @@ describe("wireframe plugin tools", () => {
   });
 
   it("reports an empty workspace", async () => {
-    const tools = createWireframeTools(store);
-    const result = await tools
-      .find((tool) => tool.name === "status")!
-      .execute({});
+    const result = await tool("status").execute({});
 
     expect(result.content).toContain("No wireframe artifacts");
     expect(result.metadata).toEqual({ artifacts: [] });
   });
+});
 
+describe("wireframe_review", () => {
   it("turns open annotations into the revision prompt", async () => {
-    await seedArtifact();
-    const tools = createWireframeTools(store);
-    const review = tools.find((tool) => tool.name === "review")!;
+    await seedAttachedArtifact();
 
-    const result = await review.execute({ artifactId: "settings-api-keys" });
+    const result = await tool("review").execute({
+      artifactId: "settings-api-keys",
+    });
 
     expect(result.content).toContain(
       "## Wireframe review — settings-api-keys @ rev-001",
@@ -138,6 +177,7 @@ describe("wireframe plugin tools", () => {
       ok: true,
       artifactId: "settings-api-keys",
       revisionId: "rev-001",
+      boardStatus: "attached",
       open: 1,
       resolved: 1,
       approved: false,
@@ -145,33 +185,215 @@ describe("wireframe plugin tools", () => {
     });
   });
 
-  it("accepts an explicit revision and requires an artifact id", async () => {
-    await seedArtifact();
-    const review = createWireframeTools(store).find(
-      (tool) => tool.name === "review",
-    )!;
+  it("requires an artifact id and surfaces unknown artifacts", async () => {
+    await seedAttachedArtifact();
 
-    const revision = await review.execute({
-      artifactId: "settings-api-keys",
-      revisionId: "rev-001",
-    });
-    expect(revision.metadata).toMatchObject({ current: true });
-
-    const missing = await review.execute({});
+    const missing = await tool("review").execute({});
     expect(missing.metadata).toEqual({
       ok: false,
       reason: "missing-artifact-id",
     });
     expect(missing.content).toContain("wireframe_status");
-  });
-
-  it("surfaces unknown artifacts as errors", async () => {
-    const review = createWireframeTools(store).find(
-      (tool) => tool.name === "review",
-    )!;
 
     await expect(
-      review.execute({ artifactId: "does-not-exist" }),
+      tool("review").execute({ artifactId: "does-not-exist" }),
     ).rejects.toThrow(/Unknown artifact "does-not-exist"/);
+  });
+});
+
+describe("wireframe_generate", () => {
+  it("creates a pending artifact from a valid document", async () => {
+    const document = createSettingsApiKeysDocument();
+
+    const result = await tool("generate").execute({ document });
+
+    expect(result.metadata).toMatchObject({
+      ok: true,
+      artifactId: "settings-api-keys",
+      revisionId: "rev-001",
+      boardStatus: "pending",
+      screens: 2,
+    });
+    expect(result.content).toContain("Generated settings-api-keys at rev-001.");
+    expect(result.content).toContain("board pending");
+    expect(result.content).toContain("open the wireframe workspace");
+
+    const revision = await store.readRevision("settings-api-keys", "rev-001");
+    expect(revision.boardStatus).toBe("pending");
+    expect(revision.board).toBeNull();
+  });
+
+  it("returns readable validation errors without writing an artifact", async () => {
+    const result = await tool("generate").execute({
+      document: { schemaVersion: 1, id: "broken", title: "Broken", screens: [] },
+    });
+
+    expect(result.metadata).toEqual({
+      ok: false,
+      reason: "invalid-document",
+    });
+    expect(result.content).toContain("The semantic document is invalid:");
+    expect(result.content).toContain("screens");
+    expect(await store.listArtifacts()).toEqual([]);
+  });
+
+  it("accepts a JSON string document", async () => {
+    const result = await tool("generate").execute({
+      document: JSON.stringify(createSettingsApiKeysDocument()),
+    });
+
+    expect(result.metadata).toMatchObject({ ok: true, revisionId: "rev-001" });
+  });
+
+  it("refuses to overwrite an existing artifact", async () => {
+    await tool("generate").execute({ document: createSettingsApiKeysDocument() });
+    const again = await tool("generate").execute({
+      document: createSettingsApiKeysDocument(),
+    });
+
+    expect(again.metadata).toMatchObject({
+      ok: false,
+      reason: "artifact-exists",
+      artifactId: "settings-api-keys",
+    });
+    expect(again.content).toContain("wireframe_revise");
+  });
+});
+
+describe("wireframe_revise", () => {
+  it("creates a pending revision with a semantic diff", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("generate").execute({ document });
+    await store.saveAnnotations(
+      document.id,
+      "rev-001",
+      addAnnotation(
+        createAnnotationDocument({
+          artifactId: document.id,
+          revisionId: "rev-001",
+        }),
+        {
+          id: "ann-001",
+          kind: "pin",
+          target: { screenId: "api-keys" },
+          rect: { x: 112, y: 212, width: 24, height: 24 },
+          body: "Rename the action.",
+        },
+      ),
+    );
+
+    const result = await tool("revise").execute({
+      document: withButtonLabel(document, "Add key"),
+    });
+
+    expect(result.metadata).toMatchObject({
+      ok: true,
+      artifactId: "settings-api-keys",
+      revisionId: "rev-002",
+      basedOn: "rev-001",
+      boardStatus: "pending",
+      diff: {
+        elements: { added: [], removed: [], changed: ["create-key"] },
+      },
+    });
+    expect(result.content).toContain("Created rev-002");
+    expect(result.content).toContain("Elements: ~1 changed");
+    expect(result.content).toContain("Previous revision has 1 open annotation");
+
+    const manifest = await store.readManifest(document.id);
+    expect(manifest.currentRevision).toBe("rev-002");
+    const previous = await store.readRevision(document.id, "rev-001");
+    expect(previous.document.screens[0]?.title).toBe("API Keys");
+  });
+
+  it("refuses a no-op revision and unknown artifacts", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("generate").execute({ document });
+
+    const noop = await tool("revise").execute({ document });
+    expect(noop.metadata).toMatchObject({
+      ok: false,
+      reason: "no-semantic-changes",
+    });
+
+    const unknown = await tool("revise").execute({
+      artifactId: "missing",
+      document: { ...document, id: "missing" },
+    });
+    expect(unknown.metadata).toMatchObject({
+      ok: false,
+      reason: "unknown-artifact",
+    });
+
+    const mismatch = await tool("revise").execute({
+      artifactId: "other",
+      document,
+    });
+    expect(mismatch.metadata).toMatchObject({
+      ok: false,
+      reason: "artifact-mismatch",
+    });
+  });
+});
+
+describe("wireframe_approve", () => {
+  it("refuses a revision without a rendered board", async () => {
+    await tool("generate").execute({ document: createSettingsApiKeysDocument() });
+
+    const result = await tool("approve").execute({
+      artifactId: "settings-api-keys",
+    });
+
+    expect(result.metadata).toMatchObject({
+      ok: false,
+      reason: "board-pending",
+      revisionId: "rev-001",
+    });
+    expect(result.content).toContain("no rendered board");
+  });
+
+  it("approves the current revision and invalidates it on revise", async () => {
+    const document = createSettingsApiKeysDocument();
+    await tool("generate").execute({ document });
+    await attach(store, document.id, "rev-001");
+
+    const result = await tool("approve").execute({
+      artifactId: document.id,
+      approvedBy: "reviewer",
+    });
+    expect(result.metadata).toMatchObject({
+      ok: true,
+      artifactId: document.id,
+      revisionId: "rev-001",
+      approvedBy: "reviewer",
+    });
+    expect(await store.isCurrentRevisionApproved(document.id)).toBe(true);
+
+    await tool("revise").execute({
+      document: withButtonLabel(document, "Add key"),
+    });
+    expect(await store.isCurrentRevisionApproved(document.id)).toBe(false);
+
+    const stale = await tool("approve").execute({
+      artifactId: document.id,
+      revisionId: "rev-001",
+    });
+    expect(stale.metadata).toMatchObject({
+      ok: false,
+      reason: "stale-revision",
+      currentRevision: "rev-002",
+    });
+
+    const status = await tool("status").execute({});
+    expect(status.content).toContain("rev-002 · board pending");
+    expect(status.content).toContain("not approved");
+  });
+
+  it("requires an artifact id", async () => {
+    const result = await tool("approve").execute({});
+    expect(result.metadata).toEqual({
+      ok: false,
+      reason: "missing-artifact-id",
+    });
   });
 });

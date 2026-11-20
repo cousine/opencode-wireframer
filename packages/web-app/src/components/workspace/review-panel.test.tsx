@@ -9,6 +9,8 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     artifactId: "settings-api-keys",
     title: "API Key Management",
     revisionId: "rev-001",
+    source: "fixture",
+    boardStatus: "local",
     locked: false,
     screens: [
       {
@@ -26,6 +28,7 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     snapshot: null,
     selectedRef: null,
     onToggleAnnotation: () => {},
+    onAddAnnotation: () => {},
     onCopyPrompt: () => {},
     ...overrides,
   };

@@ -6,7 +6,8 @@ import { getAnnotationRef, withAnnotationRef } from "./annotation-ref";
 import { WIREFRAME_PALETTE as PALETTE } from "./palette";
 
 const FONT_FAMILY = 2;
-const BADGE_SIZE = 24;
+export const ANNOTATION_BADGE_SIZE = 24;
+const BADGE_SIZE = ANNOTATION_BADGE_SIZE;
 const BODY_WIDTH = 240;
 const BODY_FONT_SIZE = 13;
 const BODY_LINE_HEIGHT = 18;
