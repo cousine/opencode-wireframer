@@ -89,10 +89,12 @@ Semantic ids in the mapping tab are linked to the board:
   header height.
 - The frame is recomputed on scene changes and on `onScrollChange`, so it stays
   aligned while scrolling or zooming.
-- **Click** the semantic id (crosshair icon) to select the objects on the canvas,
-  scroll them into view and make them the composer target; the sidebar switches
-  to **Review** so the note can be written immediately. Selection is not
-  recorded in the undo stack and the status line confirms the target.
+- **Click anywhere on the row** to select the objects on the canvas, scroll them
+  into view and make them the composer target; the sidebar switches to
+  **Review** so the note can be written immediately. Rows are focusable and
+  respond to Enter/Space, and the whole row shows the pointer/hover treatment.
+  Selection is not recorded in the undo stack and the status line confirms the
+  target.
 - Rows highlight on focus as well, so keyboard navigation previews the target.
 
 The scene-to-viewport conversion uses Excalidraw's

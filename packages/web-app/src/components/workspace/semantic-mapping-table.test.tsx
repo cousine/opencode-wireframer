@@ -52,8 +52,8 @@ describe("SemanticMappingTable", () => {
       />,
     );
 
-    const target = screen.getByRole("button", {
-      name: "Highlight create-key on the canvas",
+    const target = screen.getByRole("row", {
+      name: "Select create-key on the canvas",
     });
     await userEvent.hover(target);
     expect(onHighlight).toHaveBeenCalledWith("create-key");
@@ -63,6 +63,10 @@ describe("SemanticMappingTable", () => {
 
     await userEvent.click(target);
     expect(onSelect).toHaveBeenCalledWith("create-key");
+
+    target.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledTimes(2);
   });
 
   it("renders an empty state without rows", () => {

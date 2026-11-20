@@ -105,8 +105,8 @@ describe("ReviewPanel", () => {
 
     await userEvent.click(screen.getByRole("tab", { name: "Mapping" }));
     await userEvent.click(
-      screen.getByRole("button", {
-        name: "Highlight create-key on the canvas",
+      screen.getByRole("row", {
+        name: "Select create-key on the canvas",
       }),
     );
 

@@ -178,8 +178,8 @@ test("renders a pending revision, attaches the board and persists annotations", 
 
   // Mapping rows highlight the matching board object and select it on click.
   await page.getByRole("tab", { name: "Mapping" }).click();
-  const mapping = page.getByRole("button", {
-    name: "Highlight create-key on the canvas",
+  const mapping = page.getByRole("row", {
+    name: "Select create-key on the canvas",
   });
   await mapping.hover();
   await expect(page.getByTestId("mapping-highlight")).toBeVisible();
