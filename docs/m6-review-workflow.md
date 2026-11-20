@@ -87,6 +87,23 @@ a URL:
 Opening happens on the explicit `wireframe_workspace` call, not on plugin load,
 so starting OpenCode does not spawn browser windows.
 
+## Installation and ports
+
+The plugin installs from the bundled directory:
+
+- project-local: `"plugins": ["./packages/plugin"]`;
+- other projects: the absolute path to `packages/plugin`;
+- all projects: the same entry in `~/.config/opencode/opencode.json`.
+
+Because OpenCode creates one plugin instance per location, two locations would
+otherwise both want port 4319. `startWorkspaceServerWithFallback` tries the
+configured port and the next nine, and each instance returns its own URL from
+`wireframe_workspace`. This was verified with the repository instance on 4319
+and the global home instance on 4320 at the same time.
+
+Artifacts are per location: a global install still reads
+`<project>/.opencode/wireframes`.
+
 ## Verification results
 
 | Check | Result |
@@ -96,6 +113,7 @@ so starting OpenCode does not spawn browser windows.
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 2 Playwright tests pass |
 | Live plugin | 8 tools, `wireframe-review` skill auto-invoked |
+| Global install | Plugin active for the home location; workspace served on 4320 while the repository instance held 4319 |
 | Capture flow | tool tests cover new artifact, baseline-on-existing, no-op refusal, approval rejection and baseline change set |
 
 ## Deliberate limitations

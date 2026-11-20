@@ -8,7 +8,11 @@ import {
 } from "@wireframer/annotation-engine";
 import { ArtifactStore } from "@wireframer/core";
 import { createSettingsApiKeysDocument } from "@wireframer/shared";
-import { startWorkspaceServer, type WorkspaceServer } from "./workspace-server";
+import {
+  startWorkspaceServer,
+  startWorkspaceServerWithFallback,
+  type WorkspaceServer,
+} from "./workspace-server";
 
 let rootDir: string;
 let store: ArtifactStore;
@@ -169,6 +173,25 @@ describe("workspace server", () => {
     expect(updated.revision.boardStatus).toBe("attached");
     expect(updated.manifest.approvals[0]?.approvedBy).toBe("reviewer");
     expect(updated.annotations.annotations[0]?.status).toBe("resolved");
+  });
+
+  it("falls back to the next free port", async () => {
+    const fallback = await startWorkspaceServerWithFallback(
+      {
+        store,
+        assetsDir,
+        port: server.port,
+        attempts: 3,
+      },
+    );
+    try {
+      expect(fallback.port).not.toBe(server.port);
+      expect(fallback.port).toBeGreaterThan(server.port);
+      const response = await fetch(`${fallback.url}/api/wireframes`);
+      expect(response.status).toBe(200);
+    } finally {
+      await fallback.close();
+    }
   });
 
   it("refuses path traversal", async () => {

@@ -22,6 +22,45 @@ export interface WorkspaceServer {
   close: () => Promise<void>;
 }
 
+/**
+ * Starts the workspace server on the first free port at or after `port`.
+ *
+ * OpenCode can load the plugin for several locations (a project and the global
+ * home location, or several projects), so a fixed port would make all but the
+ * first instance unavailable.
+ */
+export async function startWorkspaceServerWithFallback(
+  options: WorkspaceServerOptions & { attempts?: number },
+): Promise<WorkspaceServer> {
+  const basePort = options.port ?? 4319;
+  if (basePort === 0) {
+    return startWorkspaceServer(options);
+  }
+
+  const attempts = options.attempts ?? 10;
+  let lastError: unknown;
+
+  for (let offset = 0; offset < attempts; offset += 1) {
+    try {
+      return await startWorkspaceServer({
+        ...options,
+        port: basePort + offset,
+      });
+    } catch (error) {
+      if (!isAddressInUse(error)) {
+        throw error;
+      }
+      lastError = error;
+    }
+  }
+
+  throw lastError ?? new Error("No free workspace port found");
+}
+
+function isAddressInUse(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException | undefined)?.code === "EADDRINUSE";
+}
+
 const CONTENT_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",

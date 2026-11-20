@@ -5,7 +5,10 @@ import { Plugin, Skill } from "@opencode/plugin";
 import { ArtifactStore, defaultWireframesRoot } from "@wireframer/core";
 import { openWorkspaceUrl } from "./open-workspace";
 import { createWireframeTools, WIREFRAME_NAMESPACE } from "./tools";
-import { startWorkspaceServer, type WorkspaceServer } from "./workspace-server";
+import {
+  startWorkspaceServerWithFallback,
+  type WorkspaceServer,
+} from "./workspace-server";
 
 export const PLUGIN_ID = "wireframer";
 export const DEFAULT_WORKSPACE_PORT = 4319;
@@ -157,7 +160,7 @@ async function startWorkspace(
   }
 
   try {
-    const server = await startWorkspaceServer({
+    const server = await startWorkspaceServerWithFallback({
       store,
       assetsDir,
       ...(options.port !== undefined ? { port: options.port } : {}),
@@ -247,5 +250,8 @@ export default Plugin.define({
 });
 
 export { createWireframeTools } from "./tools";
-export { startWorkspaceServer } from "./workspace-server";
+export {
+  startWorkspaceServer,
+  startWorkspaceServerWithFallback,
+} from "./workspace-server";
 export type { WorkspaceServer } from "./workspace-server";

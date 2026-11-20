@@ -70,6 +70,46 @@ bun run typecheck:all
 bun run verify        # typecheck + unit tests + build
 ```
 
+## Install
+
+This repository already loads the plugin through its own `opencode.json`:
+
+```jsonc
+{ "plugins": ["./packages/plugin"] }
+```
+
+For another project, reference the built package by absolute path:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["/Users/cousine/projects/opencode-wireframer/packages/plugin"]
+}
+```
+
+For all projects, add the same entry to
+`~/.config/opencode/opencode.json`. Artifacts live in each project's
+`.opencode/wireframes/`.
+
+Options use the object form:
+
+```jsonc
+"plugins": [
+  {
+    "package": "/Users/cousine/projects/opencode-wireframer/packages/plugin",
+    "options": { "workspacePort": 4319, "openWorkspace": false }
+  }
+]
+```
+
+The workspace server tries the configured port and then the next nine, so
+several OpenCode locations can run at once. Each location gets its own URL;
+`wireframe_workspace` returns the right one. `openWorkspace` defaults to true;
+`WIREFRAMER_OPEN_WORKSPACE=0` disables it.
+
+The plugin is not published to npm yet, so `"plugins": ["opencode-wireframer"]`
+does not work.
+
 ## Try the full loop
 
 ```sh
@@ -155,4 +195,5 @@ engine replaceable: semantic ids never depend on Excalidraw object ids.
   the monorepo build resolves `packages/web-app/dist`.
 - Autosave is last-write-wins for the board, suitable for one reviewer.
 - `wireframe_implement` returns a brief but does not track implementation state.
-- No CI workflow or registry publish yet.
+- The plugin is only installable from a local build; npm publishing, packaged
+  workspace assets and CI remain open.
