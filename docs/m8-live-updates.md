@@ -332,6 +332,14 @@ The follow-up review was approved as `plugin-workspace` rev-011 and applied:
 The skill and build prompt now explain agent feedback and the busy Build gate.
 `current-ui` remains a per-revision mark: rev-011 was marked after verification.
 
+## Tooltip focus fix
+
+Tooltips previously used `group-focus-within`, so a mouse click left the
+trigger focused and the tooltip stayed visible after the pointer moved away.
+They now reveal only on `:hover` or a `:focus-visible` descendant. Keyboard
+focus still shows the tooltip; a mouse click does not pin it. A Playwright test
+covers the hover, click-away and keyboard paths.
+
 ## Verification results
 
 | Check | Result |
@@ -339,7 +347,7 @@ The skill and build prompt now explain agent feedback and the busy Build gate.
 | `bun run typecheck:all` | pass |
 | `bun run test` | 189 tests across 27 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
-| `bun run test:browser` | 2 Playwright tests pass, including auto-reload and the artifact-card approval flow |
+| `bun run test:browser` | 3 Playwright tests pass, including auto-reload, artifact-card approval and tooltip focus |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
 
 ## Deliberate limitations

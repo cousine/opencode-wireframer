@@ -19,7 +19,7 @@ export function Tooltip({ content, children, align = "center" }: TooltipProps) {
       <span
         role="tooltip"
         className={cn(
-          "pointer-events-none absolute top-full z-50 mt-2 w-max max-w-64 rounded-md bg-primary px-2 py-1 text-[11px] leading-snug font-normal text-primary-foreground opacity-0 shadow-md transition-opacity group-hover/tooltip:opacity-100 group-focus-within/tooltip:opacity-100",
+          "pointer-events-none absolute top-full z-50 mt-2 w-max max-w-64 rounded-md bg-primary px-2 py-1 text-[11px] leading-snug font-normal text-primary-foreground opacity-0 shadow-md transition-opacity group-hover/tooltip:opacity-100 group-has-[:focus-visible]/tooltip:opacity-100",
           align === "end"
             ? "right-0"
             : "left-1/2 -translate-x-1/2",
