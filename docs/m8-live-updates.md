@@ -340,14 +340,31 @@ They now reveal only on `:hover` or a `:focus-visible` descendant. Keyboard
 focus still shows the tooltip; a mouse click does not pin it. A Playwright test
 covers the hover, click-away and keyboard paths.
 
+## Annotation navigation
+
+Annotations are linked in both directions:
+
+- Clicking an annotation marker or comment on the board switches the sidebar to
+  **Review**, scrolls the matching card into view, and runs a short
+  ease-in-out flash. Agent feedback flashes blue; reviewer notes flash amber.
+  Repeated clicks restart the flash.
+- Clicking an annotation card focuses its board objects: the canvas scrolls to
+  them, selects every object belonging to the group, and moves them above the
+  wireframe using a high fractional index. The status line confirms the focus.
+- The sidebar card ignores clicks on Resolve/Dismiss, Edit/Delete and the
+  inline editor, so actions do not unexpectedly jump the canvas.
+
+Coverage: a pure test for the front-index helper, component tests for card
+selection and flash, and a Playwright flow for card-to-board focus.
+
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 189 tests across 27 files |
+| `bun run test` | 194 tests across 28 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
-| `bun run test:browser` | 3 Playwright tests pass, including auto-reload, artifact-card approval and tooltip focus |
+| `bun run test:browser` | 4 Playwright tests pass, including auto-reload, artifact-card approval, tooltip focus and annotation navigation |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
 
 ## Deliberate limitations

@@ -72,6 +72,7 @@ export function App() {
             highlightSemanticId={workspace.highlightedSemanticId}
             onApiReady={workspace.connectApi}
             onSelectionChange={workspace.handleSelectionChange}
+            onAnnotationSelect={workspace.focusAnnotationInSidebar}
             onSceneChange={workspace.syncSceneMapping}
           />
         </div>
@@ -92,8 +93,11 @@ export function App() {
           snapshot={workspace.snapshotPreview}
           selectedRefs={workspace.selectedRefs}
           highlightedSemanticId={workspace.highlightedSemanticId}
+          focusedAnnotationId={workspace.focusedAnnotationId}
+          annotationFlash={workspace.annotationFlash}
           onHighlightMapping={workspace.highlightMapping}
           onSelectMapping={workspace.focusSemanticElement}
+          onFocusAnnotation={workspace.focusAnnotationOnBoard}
           revisions={workspace.history}
           viewedRevisionId={workspace.reviewedRevisionId}
           canApprove={workspace.canApprove}

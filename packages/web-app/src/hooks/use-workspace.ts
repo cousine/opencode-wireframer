@@ -31,6 +31,7 @@ import {
   serializeBoard,
   type SemanticRef,
 } from "@wireframer/board-adapter";
+import { bringAnnotationToFront } from "@/lib/annotation-focus";
 import { selectionArea, selectionBounds } from "@/lib/selection";
 import {
   approveRevision as approveArtifactRevision,
@@ -202,6 +203,10 @@ export function useWorkspaceBoard() {
   const [highlightedSemanticId, setHighlightedSemanticId] = useState<
     string | null
   >(null);
+  const [focusedAnnotationId, setFocusedAnnotationId] = useState<string | null>(
+    null,
+  );
+  const [annotationFlash, setAnnotationFlash] = useState(0);
   const selectedRef = selectedRefs[0] ?? null;
   const [canRestore, setCanRestore] = useState(hasStoredSnapshot);
   const signatureRef = useRef(
@@ -1247,6 +1252,48 @@ export function useWorkspaceBoard() {
     setHighlightedSemanticId(semanticId);
   }, []);
 
+  const focusAnnotationInSidebar = useCallback((annotationId: string) => {
+    setFocusedAnnotationId(annotationId);
+    setAnnotationFlash((value) => value + 1);
+  }, []);
+
+  const focusAnnotationOnBoard = useCallback((annotationId: string) => {
+    const currentApi = latestRef.current.api;
+    if (!currentApi) {
+      return;
+    }
+    const focus = bringAnnotationToFront(
+      currentApi.getSceneElements(),
+      annotationId,
+    );
+    if (focus.selected.length === 0) {
+      setStatus({
+        kind: "error",
+        message: `Annotation ${annotationId} is not on the board.`,
+      });
+      return;
+    }
+
+    currentApi.updateScene({
+      elements: focus.elements,
+      appState: {
+        selectedElementIds: Object.fromEntries(
+          focus.selected.map((element) => [element.id, true]),
+        ),
+      },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    currentApi.scrollToContent(focus.selected, {
+      fitToContent: false,
+      animate: true,
+      duration: 300,
+    });
+    setStatus({
+      kind: "success",
+      message: `Focused ${annotationId} on the board.`,
+    });
+  }, []);
+
   const focusSemanticElement = useCallback((semanticId: string) => {
     const currentApi = latestRef.current.api;
     if (!currentApi) {
@@ -1477,6 +1524,10 @@ export function useWorkspaceBoard() {
     toggleMode: toggleLock,
     mode: locked ? ("review" as const) : ("edit" as const),
     handleSelectionChange,
+    focusedAnnotationId,
+    annotationFlash,
+    focusAnnotationInSidebar,
+    focusAnnotationOnBoard,
     toggleAnnotationStatus,
     updateAnnotationNote,
     deleteAnnotationNote,

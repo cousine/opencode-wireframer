@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Annotation } from "@wireframer/annotation-engine";
@@ -24,9 +24,12 @@ describe("AnnotationsPanel", () => {
         annotations={[annotation]}
         stats={{ total: 2, open: 1, resolved: 1 }}
         prompt={prompt}
+        focusedAnnotationId={null}
+        flashNonce={0}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
+        onFocusAnnotation={vi.fn()}
         onCopyPrompt={vi.fn()}
       />,
     );
@@ -51,9 +54,12 @@ describe("AnnotationsPanel", () => {
         ]}
         stats={{ total: 1, open: 1, resolved: 0 }}
         prompt={prompt}
+        focusedAnnotationId={null}
+        flashNonce={0}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
+        onFocusAnnotation={vi.fn()}
         onCopyPrompt={vi.fn()}
       />,
     );
@@ -67,15 +73,41 @@ describe("AnnotationsPanel", () => {
     expect(screen.getByRole("button", { name: "Resolve" })).toBeInTheDocument();
   });
 
+  it("scrolls to and flashes a focused annotation", async () => {
+    render(
+      <AnnotationsPanel
+        annotations={[annotation]}
+        stats={{ total: 1, open: 1, resolved: 0 }}
+        prompt={prompt}
+        focusedAnnotationId="ann-001"
+        flashNonce={1}
+        onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
+        onFocusAnnotation={vi.fn()}
+        onCopyPrompt={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-annotation-id="ann-001"]'),
+      ).toHaveClass("annotation-flash");
+    });
+  });
+
   it("renders an empty state", () => {
     render(
       <AnnotationsPanel
         annotations={[]}
         stats={{ total: 0, open: 0, resolved: 0 }}
         prompt={prompt}
+        focusedAnnotationId={null}
+        flashNonce={0}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
+        onFocusAnnotation={vi.fn()}
         onCopyPrompt={vi.fn()}
       />,
     );
@@ -94,9 +126,12 @@ describe("AnnotationsPanel", () => {
         annotations={[annotation]}
         stats={{ total: 1, open: 1, resolved: 0 }}
         prompt={prompt}
+        focusedAnnotationId={null}
+        flashNonce={0}
         onToggleStatus={onToggleStatus}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
+        onFocusAnnotation={vi.fn()}
         onCopyPrompt={onCopyPrompt}
       />,
     );

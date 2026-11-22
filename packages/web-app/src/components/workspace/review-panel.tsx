@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Archive,
   ListTree,
@@ -42,8 +42,11 @@ export interface ReviewPanelProps {
   snapshot: string | null;
   selectedRefs: SemanticRef[];
   highlightedSemanticId: string | null;
+  focusedAnnotationId: string | null;
+  annotationFlash: number;
   onHighlightMapping: (semanticId: string | null) => void;
   onSelectMapping: (semanticId: string) => void;
+  onFocusAnnotation: (annotationId: string) => void;
   revisions: RevisionSummary[];
   viewedRevisionId: string | null;
   canApprove: boolean;
@@ -102,8 +105,11 @@ export function ReviewPanel({
   snapshot,
   selectedRefs,
   highlightedSemanticId,
+  focusedAnnotationId,
+  annotationFlash,
   onHighlightMapping,
   onSelectMapping,
+  onFocusAnnotation,
   revisions,
   viewedRevisionId,
   canApprove,
@@ -145,6 +151,13 @@ export function ReviewPanel({
   onCopyPrompt,
 }: ReviewPanelProps) {
   const [tab, setTab] = useState("review");
+
+  useEffect(() => {
+    if (focusedAnnotationId) {
+      setTab("review");
+    }
+  }, [annotationFlash, focusedAnnotationId]);
+
   const selectedTarget =
     selectedRefs.length === 0
       ? null
@@ -272,9 +285,12 @@ export function ReviewPanel({
               annotations={annotations}
               stats={annotationCounts}
               prompt={promptPreview}
+              focusedAnnotationId={focusedAnnotationId}
+              flashNonce={annotationFlash}
               onToggleStatus={onToggleAnnotation}
               onUpdateBody={onUpdateAnnotation}
               onDelete={onDeleteAnnotation}
+              onFocusAnnotation={onFocusAnnotation}
               onCopyPrompt={onCopyPrompt}
             />
           </section>

@@ -5,7 +5,10 @@ import type {
   ExcalidrawImperativeAPI,
 } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { SemanticRef } from "@wireframer/board-adapter";
+import {
+  getAnnotationRef,
+  type SemanticRef,
+} from "@wireframer/board-adapter";
 import {
   selectedSemanticRefs,
   semanticHighlightFrame,
@@ -22,6 +25,8 @@ export interface BoardCanvasProps {
   highlightSemanticId?: string | null;
   onApiReady: (api: ExcalidrawImperativeAPI) => void;
   onSelectionChange: (refs: SemanticRef[]) => void;
+  /** Fired when the user clicks an annotation marker or its comment. */
+  onAnnotationSelect?: (annotationId: string) => void;
   onSceneChange?: (elements: readonly OrderedExcalidrawElement[]) => void;
 }
 
@@ -43,6 +48,7 @@ export function BoardCanvas({
   highlightSemanticId,
   onApiReady,
   onSelectionChange,
+  onAnnotationSelect,
   onSceneChange,
 }: BoardCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -107,6 +113,29 @@ export function BoardCanvas({
     [highlightSemanticId, onSceneChange, onSelectionChange, updateHighlight],
   );
 
+  const handlePointerUp = useCallback(() => {
+    if (!api || !onAnnotationSelect) {
+      return;
+    }
+    const appState = api.getAppState();
+    const selected = new Set(
+      Object.keys(appState.selectedElementIds ?? {}),
+    );
+    if (selected.size === 0) {
+      return;
+    }
+    for (const element of api.getSceneElements()) {
+      if (!selected.has(element.id)) {
+        continue;
+      }
+      const ref = getAnnotationRef(element);
+      if (ref) {
+        onAnnotationSelect(ref.annotationId);
+        return;
+      }
+    }
+  }, [api, onAnnotationSelect]);
+
   const handleScrollChange = useCallback(() => {
     if (api && highlightSemanticId) {
       updateHighlight(
@@ -128,6 +157,7 @@ export function BoardCanvas({
         initialData={initialData}
         theme={THEME.LIGHT}
         onChange={handleChange}
+        onPointerUp={handlePointerUp}
         onScrollChange={handleScrollChange}
         UIOptions={{
           canvasActions: {

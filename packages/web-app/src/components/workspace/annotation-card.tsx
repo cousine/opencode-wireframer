@@ -10,6 +10,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import {
   annotationSource,
   type Annotation,
@@ -19,6 +20,10 @@ export interface AnnotationCardProps {
   annotation: Annotation;
   /** 1-based position in the current list, shown as the board marker number. */
   index: number;
+  /** The short pulse after navigating here from the board. */
+  flashing?: boolean;
+  /** Clicking the card focuses the annotation on the board. */
+  onSelect?: (annotationId: string) => void;
   onToggleStatus: (annotationId: string) => void;
   onUpdateBody: (annotationId: string, body: string) => void;
   onDelete: (annotationId: string) => void;
@@ -27,6 +32,8 @@ export interface AnnotationCardProps {
 export function AnnotationCard({
   annotation,
   index,
+  flashing = false,
+  onSelect,
   onToggleStatus,
   onUpdateBody,
   onDelete,
@@ -50,8 +57,21 @@ export function AnnotationCard({
 
   return (
     <article
-      className="space-y-1.5 rounded-md border bg-card p-2 text-xs shadow-xs"
+      className={cn(
+        "space-y-1.5 rounded-md border bg-card p-2 text-xs shadow-xs",
+        flashing && "annotation-flash",
+        onSelect && "cursor-pointer transition-colors hover:border-primary/40",
+      )}
       data-annotation-id={annotation.id}
+      data-source={isAgent ? "agent" : "reviewer"}
+      title={onSelect ? "Click to focus this annotation on the board" : undefined}
+      onClick={(event) => {
+        const target = event.target as HTMLElement;
+        if (target.closest("button, textarea, input, a")) {
+          return;
+        }
+        onSelect?.(annotation.id);
+      }}
     >
       <div className="flex items-center gap-2">
         <span

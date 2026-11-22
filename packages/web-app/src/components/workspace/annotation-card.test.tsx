@@ -74,6 +74,46 @@ describe("AnnotationCard", () => {
     expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
   });
 
+  it("focuses the annotation on the board when the card is clicked", async () => {
+    const onSelect = vi.fn();
+    const onToggleStatus = vi.fn();
+    render(
+      <AnnotationCard
+        annotation={annotation}
+        index={1}
+        onSelect={onSelect}
+        onToggleStatus={onToggleStatus}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    await userEvent.click(screen.getByText(annotation.body));
+    expect(onSelect).toHaveBeenCalledWith("ann-001");
+
+    onSelect.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Resolve" }));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
+  });
+
+  it("applies the flash class without changing the annotation", () => {
+    render(
+      <AnnotationCard
+        annotation={annotation}
+        index={1}
+        flashing
+        onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(
+      document.querySelector('[data-annotation-id="ann-001"]'),
+    ).toHaveClass("annotation-flash");
+  });
+
   it("shows a multi-element target", () => {
     render(
       <AnnotationCard

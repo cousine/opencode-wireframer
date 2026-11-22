@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { Bot, ClipboardCopy, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,9 +11,12 @@ export interface AnnotationsPanelProps {
   annotations: Annotation[];
   stats: { total: number; open: number; resolved: number };
   prompt: string;
+  focusedAnnotationId: string | null;
+  flashNonce: number;
   onToggleStatus: (annotationId: string) => void;
   onUpdateBody: (annotationId: string, body: string) => void;
   onDelete: (annotationId: string) => void;
+  onFocusAnnotation: (annotationId: string) => void;
   onCopyPrompt: () => void;
 }
 
@@ -20,11 +24,31 @@ export function AnnotationsPanel({
   annotations,
   stats,
   prompt,
+  focusedAnnotationId,
+  flashNonce,
   onToggleStatus,
   onUpdateBody,
   onDelete,
+  onFocusAnnotation,
   onCopyPrompt,
 }: AnnotationsPanelProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [flashingId, setFlashingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!focusedAnnotationId) {
+      return;
+    }
+    const target = panelRef.current?.querySelector<HTMLElement>(
+      `[data-annotation-id="${focusedAnnotationId}"]`,
+    );
+    if (typeof target?.scrollIntoView === "function") {
+      target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    setFlashingId(focusedAnnotationId);
+    const timer = setTimeout(() => setFlashingId(null), 1200);
+    return () => clearTimeout(timer);
+  }, [flashNonce, focusedAnnotationId]);
   const agentNotes = annotations.filter(
     (annotation) => annotationSource(annotation) === "agent",
   );
@@ -38,7 +62,7 @@ export function AnnotationsPanel({
     annotations.findIndex((annotation) => annotation.id === annotationId) + 1;
 
   return (
-    <div className="space-y-2">
+    <div ref={panelRef} className="space-y-2">
       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
         <span data-testid="annotation-stats">
           {stats.open} open · {stats.resolved} resolved
@@ -66,6 +90,8 @@ export function AnnotationsPanel({
               key={annotation.id}
               annotation={annotation}
               index={indexOf(annotation.id)}
+              flashing={flashingId === annotation.id}
+              onSelect={onFocusAnnotation}
               onToggleStatus={onToggleStatus}
               onUpdateBody={onUpdateBody}
               onDelete={onDelete}
@@ -85,6 +111,8 @@ export function AnnotationsPanel({
               key={annotation.id}
               annotation={annotation}
               index={indexOf(annotation.id)}
+              flashing={flashingId === annotation.id}
+              onSelect={onFocusAnnotation}
               onToggleStatus={onToggleStatus}
               onUpdateBody={onUpdateBody}
               onDelete={onDelete}
