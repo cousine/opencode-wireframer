@@ -51,9 +51,11 @@ export function renderAnnotations(
 
   return {
     elements: centerAnnotationNumbers(
-      convertToExcalidrawElements(skeletons, {
-        regenerateIds: false,
-      }),
+      canonicalizeAnnotationLabels(
+        convertToExcalidrawElements(skeletons, {
+          regenerateIds: false,
+        }),
+      ),
     ),
   };
 }
@@ -89,6 +91,64 @@ function centerAnnotationNumbers(
       ...element,
       x: badge.x + (badge.width - element.width) / 2,
       y: badge.y + (badge.height - element.height) / 2,
+    };
+  });
+}
+
+/**
+ * Bound text created from a rectangle label needs the annotation identity of
+ * its container, and a stable id so `replaceBoardAnnotations` can remove it.
+ */
+function canonicalizeAnnotationLabels(
+  elements: readonly OrderedExcalidrawElement[],
+): OrderedExcalidrawElement[] {
+  const byId = new Map(elements.map((element) => [element.id, element]));
+  const renamed = new Map<string, string>();
+
+  for (const element of elements) {
+    if (element.type !== "text" || !element.containerId) {
+      continue;
+    }
+    const container = byId.get(element.containerId);
+    if (!container || !container.id.endsWith("--body-background")) {
+      continue;
+    }
+    renamed.set(
+      element.id,
+      container.id.replace(/--body-background$/, "--body"),
+    );
+  }
+
+  if (renamed.size === 0) {
+    return elements as OrderedExcalidrawElement[];
+  }
+
+  return elements.map((element) => {
+    const boundElements = element.boundElements
+      ? element.boundElements.map((bound) => ({
+          ...bound,
+          id: renamed.get(bound.id) ?? bound.id,
+        }))
+      : element.boundElements;
+    const newId = renamed.get(element.id);
+    if (!newId || element.type !== "text" || !element.containerId) {
+      return boundElements === element.boundElements
+        ? element
+        : { ...element, boundElements };
+    }
+    const container = byId.get(element.containerId);
+    const ref = container ? getAnnotationRef(container) : undefined;
+    return {
+      ...element,
+      id: newId,
+      boundElements,
+      ...(container
+        ? {
+            groupIds: [...container.groupIds],
+            locked: container.locked,
+          }
+        : {}),
+      ...(ref ? { customData: withAnnotationRef(ref.annotation) } : {}),
     };
   });
 }
@@ -255,23 +315,14 @@ function annotationSkeletons(
     backgroundColor: PALETTE.surface,
     strokeWidth: 1,
     roundness: { type: 3 },
-    ...base,
-  } as ExcalidrawElementSkeleton);
-
-  skeletons.push({
-    type: "text",
-    id: `wf-annotation-${annotation.id}--body`,
-    x: bodyLeft,
-    y: bodyTop,
-    width: BODY_WIDTH,
-    height: lines * BODY_LINE_HEIGHT,
-    text: wrapped,
-    originalText: wrapped,
-    fontSize: BODY_FONT_SIZE,
-    fontFamily: FONT_FAMILY,
-    textAlign: "left",
-    verticalAlign: "top",
-    strokeColor: resolved ? PALETTE.inkMuted : PALETTE.ink,
+    label: {
+      text: wrapped,
+      fontSize: BODY_FONT_SIZE,
+      fontFamily: FONT_FAMILY,
+      textAlign: "left",
+      verticalAlign: "middle",
+      strokeColor: resolved ? PALETTE.inkMuted : PALETTE.ink,
+    },
     ...base,
   } as ExcalidrawElementSkeleton);
 

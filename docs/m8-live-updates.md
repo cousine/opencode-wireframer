@@ -362,7 +362,9 @@ annotation is a workspace mode rather than a native Excalidraw tool:
 
 - Annotation bodies now wrap at 32 characters and use Excalidraw's actual
   1.25 × font-size line height, with symmetric 7 px padding inside the rounded
-  bubble. Long notes no longer run past the bubble edge or sit top-heavy.
+  bubble. The text is a bound label on the bubble, so Excalidraw centers it with
+  the same layout pass that draws the border; long notes no longer run past the
+  edge or sit top-heavy.
 - The top bar has a **Hide annotations / Show annotations** toggle. It removes
   the marker objects from the scene without deleting notes; the sidebar list
   stays intact. Focusing a note while hidden explains how to show it again.
