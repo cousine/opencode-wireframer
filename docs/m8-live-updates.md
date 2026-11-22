@@ -376,11 +376,12 @@ annotation is a workspace mode rather than a native Excalidraw tool:
 
 ## Annotation readability and visibility
 
-- Annotation bodies now wrap at 32 characters and use Excalidraw's actual
-  1.25 × font-size line height. The text is bound to a transparent inset frame
-  inside the visible bubble, giving a 16 px left inset and a 20 px trailing
-  inset; Excalidraw centers it vertically against that frame. Lines no longer
-  crowd either rounded edge.
+- Annotation bodies use 14 px text and Excalidraw's 1.25 line box (17.5 px,
+  which is 35 whole device pixels at 2×). The text is bound to a transparent
+  inset frame inside the visible bubble, giving a 16 px left inset and a 20 px
+  trailing inset. Body text stays full-contrast ink in every state; resolved
+  notes are indicated by the muted marker and border, so the text itself stays
+  crisp instead of turning soft gray.
 - The top bar has a **Hide annotations / Show annotations** toggle. It removes
   the marker objects from the scene without deleting notes; the sidebar list
   stays intact. Focusing a note while hidden explains how to show it again.

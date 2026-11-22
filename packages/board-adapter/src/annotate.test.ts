@@ -134,7 +134,7 @@ describe("annotation rendering", () => {
     expect(getAnnotationRef(marker)?.status).toBe("resolved");
 
     const body = elements.find((element) => element.id.endsWith("--body"))!;
-    expect(body.strokeColor).toBe("#6b7280");
+    expect(body.strokeColor).toBe("#111827");
   });
 
   it("renders agent feedback with a distinct blue marker", () => {

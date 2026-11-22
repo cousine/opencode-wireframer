@@ -12,10 +12,13 @@ const FONT_FAMILY = 2;
 export const ANNOTATION_BADGE_SIZE = 24;
 const BADGE_SIZE = ANNOTATION_BADGE_SIZE;
 const BODY_BUBBLE_WIDTH = 264;
-const BODY_FONT_SIZE = 13;
-/** Excalidraw's default line height is 1.25 × fontSize. */
+const BODY_FONT_SIZE = 14;
+/**
+ * Excalidraw's default 1.25 × fontSize gives 17.5 at 14 px. On a 2× display
+ * that is a whole number of device pixels (35), so multi-line text stays sharp.
+ */
 const BODY_LINE_HEIGHT = BODY_FONT_SIZE * 1.25;
-const BODY_WRAP = 32;
+const BODY_WRAP = 30;
 /** Bubble insets around the transparent text frame. */
 const BODY_LEFT_PADDING = 16;
 const BODY_RIGHT_PADDING = 20;
@@ -353,7 +356,7 @@ function annotationSkeletons(
       fontFamily: FONT_FAMILY,
       textAlign: "left",
       verticalAlign: "middle",
-      strokeColor: resolved ? PALETTE.inkMuted : PALETTE.ink,
+      strokeColor: PALETTE.ink,
     },
     ...base,
   } as ExcalidrawElementSkeleton);
