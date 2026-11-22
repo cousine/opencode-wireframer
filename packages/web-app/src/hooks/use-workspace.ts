@@ -33,6 +33,7 @@ import {
   type SemanticRef,
 } from "@wireframer/board-adapter";
 import { bringAnnotationToFront } from "@/lib/annotation-focus";
+import type { InlineAnnotationInput } from "@/lib/annotation-tool";
 import { selectionArea, selectionBounds } from "@/lib/selection";
 import {
   approveRevision as approveArtifactRevision,
@@ -186,6 +187,8 @@ export function useWorkspaceBoard() {
   );
   const [annotationsVisible, setAnnotationsVisible] = useState(true);
   const annotationsVisibleRef = useRef(true);
+  const [annotateMode, setAnnotateMode] = useState(false);
+  const annotateModeRef = useRef(false);
   const boardElements = useMemo(
     () =>
       annotationsVisible
@@ -1314,6 +1317,21 @@ export function useWorkspaceBoard() {
     });
   }, []);
 
+  const toggleAnnotateMode = useCallback(() => {
+    const next = !annotateModeRef.current;
+    annotateModeRef.current = next;
+    setAnnotateMode(next);
+    if (next && !annotationsVisibleRef.current) {
+      toggleAnnotations();
+    }
+    setStatus({
+      kind: "success",
+      message: next
+        ? "Annotate mode on. Click an element or drag an area to add a note."
+        : "Annotate mode off.",
+    });
+  }, [toggleAnnotations]);
+
   const focusAnnotationOnBoard = useCallback((annotationId: string) => {
     if (!annotationsVisibleRef.current) {
       setStatus({
@@ -1516,6 +1534,40 @@ export function useWorkspaceBoard() {
     ],
   );
 
+  const addInlineAnnotation = useCallback(
+    (input: InlineAnnotationInput) => {
+      let next = annotationDocument;
+      const added: string[] = [];
+      for (const target of input.targets) {
+        if (target.elementIds.length === 0) {
+          continue;
+        }
+        next = addAnnotation(next, {
+          kind: input.kind,
+          target: {
+            screenId: target.screenId,
+            wireframeElementIds: target.elementIds,
+          },
+          rect: target.rect,
+          body: input.body,
+          author: "reviewer",
+        });
+        const created = next.annotations[next.annotations.length - 1];
+        if (created) {
+          added.push(created.id);
+        }
+      }
+      if (added.length === 0) {
+        return;
+      }
+      applyAnnotations(
+        next,
+        `Added ${input.kind === "area" ? "an area" : "a pin"} note ${added.join(", ")} from the canvas.`,
+      );
+    },
+    [annotationDocument, applyAnnotations],
+  );
+
   const copyPrompt = useCallback(() => {
     void (async () => {
       try {
@@ -1595,6 +1647,9 @@ export function useWorkspaceBoard() {
     bringAnnotationForward,
     annotationsVisible,
     toggleAnnotations,
+    annotateMode,
+    toggleAnnotateMode,
+    addInlineAnnotation,
     toggleAnnotationStatus,
     updateAnnotationNote,
     deleteAnnotationNote,

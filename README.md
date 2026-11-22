@@ -36,6 +36,8 @@ implementation plan.
   click a card to scroll to the annotation, select it and bring it to front.
 - Annotation visibility toggle in the top bar hides markers on the canvas while
   keeping the notes in the sidebar.
+- Canvas annotate mode: click an element or drag an area, then write the note in
+  an inline composer on the board (not a native Excalidraw tool).
 - Live updates: the workspace polls a lightweight state endpoint and reloads
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live

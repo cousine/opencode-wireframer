@@ -2,6 +2,7 @@ import {
   Eye,
   EyeOff,
   History,
+  PenLine,
   RotateCcw,
   Save,
 } from "lucide-react";
@@ -11,10 +12,12 @@ import { Tooltip } from "@/components/ui/tooltip";
 export interface AppTopBarProps {
   canRestore: boolean;
   annotationsVisible: boolean;
+  annotateMode: boolean;
   onReloadRevision: () => void;
   onSaveSnapshot: () => void;
   onRestoreSnapshot: () => void;
   onToggleAnnotations: () => void;
+  onToggleAnnotate: () => void;
 }
 
 const HINTS = {
@@ -23,15 +26,19 @@ const HINTS = {
   restore: "Restore snapshot — load the saved board for this revision.",
   show: "Show annotation markers on the canvas.",
   hide: "Hide annotation markers on the canvas; notes stay in the sidebar.",
+  annotate: "Annotate mode: click an element or drag an area, then write a note on the canvas.",
+  stopAnnotate: "Stop annotating the canvas.",
 } as const;
 
 export function AppTopBar({
   canRestore,
   annotationsVisible,
+  annotateMode,
   onReloadRevision,
   onSaveSnapshot,
   onRestoreSnapshot,
   onToggleAnnotations,
+  onToggleAnnotate,
 }: AppTopBarProps) {
   return (
     <header className="flex h-[52px] shrink-0 items-center gap-6 border-b bg-background px-4">
@@ -68,6 +75,20 @@ export function AppTopBar({
           >
             <History />
             Restore snapshot
+          </Button>
+        </Tooltip>
+        <Tooltip
+          content={annotateMode ? HINTS.stopAnnotate : HINTS.annotate}
+          align="end"
+        >
+          <Button
+            size="sm"
+            variant={annotateMode ? "default" : "outline"}
+            aria-pressed={annotateMode}
+            onClick={onToggleAnnotate}
+          >
+            <PenLine />
+            {annotateMode ? "Stop annotating" : "Annotate"}
           </Button>
         </Tooltip>
         <Tooltip

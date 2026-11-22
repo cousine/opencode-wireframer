@@ -61,10 +61,12 @@ export function App() {
       <AppTopBar
         canRestore={workspace.canRestore}
         annotationsVisible={workspace.annotationsVisible}
+        annotateMode={workspace.annotateMode}
         onReloadRevision={workspace.reloadRevision}
         onSaveSnapshot={workspace.saveSnapshot}
         onRestoreSnapshot={workspace.restoreSnapshot}
         onToggleAnnotations={workspace.toggleAnnotations}
+        onToggleAnnotate={workspace.toggleAnnotateMode}
       />
       <main className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 bg-white">
@@ -76,6 +78,8 @@ export function App() {
             onSelectionChange={workspace.handleSelectionChange}
             onAnnotationSelect={workspace.focusAnnotationInSidebar}
             onAnnotationBringToFront={workspace.bringAnnotationForward}
+            annotateMode={workspace.annotateMode}
+            onInlineAnnotation={workspace.addInlineAnnotation}
             onSceneChange={workspace.syncSceneMapping}
           />
         </div>

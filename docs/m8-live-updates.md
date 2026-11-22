@@ -340,6 +340,24 @@ They now reveal only on `:hover` or a `:focus-visible` descendant. Keyboard
 focus still shows the tooltip; a mouse click does not pin it. A Playwright test
 covers the hover, click-away and keyboard paths.
 
+## Canvas annotate mode
+
+Because Excalidraw 0.18 has no public custom-tool API, direct canvas
+annotation is a workspace mode rather than a native Excalidraw tool:
+
+- **Annotate** in the top bar overlays the canvas with a crosshair layer.
+  Clicking a semantic element targets it; dragging selects the elements whose
+  centres fall inside the drag rectangle.
+- A small inline composer appears at the pointer, with Pin/Area, a note field,
+  Cancel and Add note. Cmd/Ctrl+Enter submits, Escape cancels.
+- The hit test ignores annotation objects and the screen frame and picks the
+  smallest semantic object under the pointer, so a button wins over the table
+  or card containing it.
+- Adding enables annotations first if they were hidden, then saves and renders
+  the marker through the normal annotation path.
+- The mode stays active for consecutive notes; **Stop annotating** or the
+  top-bar toggle exits it.
+
 ## Annotation readability and visibility
 
 - Annotation bodies now wrap at 32 characters and use Excalidraw's actual
@@ -375,9 +393,9 @@ selection and flash, and a Playwright flow for card-to-board focus.
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 195 tests across 28 files |
+| `bun run test` | 199 tests across 29 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
-| `bun run test:browser` | 5 Playwright tests pass, including annotation navigation and the visibility toggle |
+| `bun run test:browser` | 6 Playwright tests pass, including canvas annotate mode and the visibility toggle |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
 
 ## Deliberate limitations

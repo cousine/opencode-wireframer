@@ -1,5 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Excalidraw, THEME } from "@excalidraw/excalidraw";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import {
+  Excalidraw,
+  THEME,
+  viewportCoordsToSceneCoords,
+} from "@excalidraw/excalidraw";
 import type {
   AppState,
   ExcalidrawImperativeAPI,
@@ -9,13 +20,30 @@ import {
   getAnnotationRef,
   type SemanticRef,
 } from "@wireframer/board-adapter";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  semanticTargetAtPoint,
+  semanticTargetsInRect,
+  type InlineAnnotationInput,
+  type SemanticTarget,
+} from "@/lib/annotation-tool";
 import {
   selectedSemanticRefs,
+  selectionArea,
+  selectionBounds,
   semanticHighlightFrame,
   toContainerFrame,
   type HighlightFrame,
 } from "@/lib/selection";
 import "@excalidraw/excalidraw/index.css";
+
+interface OverlayPoint {
+  clientX: number;
+  clientY: number;
+  sceneX: number;
+  sceneY: number;
+}
 
 export interface BoardCanvasProps {
   /** Objects of the revision being reviewed. Excalidraw owns them after mount. */
@@ -29,6 +57,9 @@ export interface BoardCanvasProps {
   onAnnotationSelect?: (annotationId: string) => void;
   /** Brings an annotation above the wireframe without moving the viewport. */
   onAnnotationBringToFront?: (annotationId: string) => void;
+  /** Enables the canvas annotate overlay and inline note composer. */
+  annotateMode?: boolean;
+  onInlineAnnotation?: (input: InlineAnnotationInput) => void;
   onSceneChange?: (elements: readonly OrderedExcalidrawElement[]) => void;
 }
 
@@ -52,6 +83,8 @@ export function BoardCanvas({
   onSelectionChange,
   onAnnotationSelect,
   onAnnotationBringToFront,
+  annotateMode = false,
+  onInlineAnnotation,
   onSceneChange,
 }: BoardCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -59,6 +92,17 @@ export function BoardCanvas({
   const [highlightFrame, setHighlightFrame] = useState<HighlightFrame | null>(
     null,
   );
+  const [dragStart, setDragStart] = useState<OverlayPoint | null>(null);
+  const dragStartRef = useRef<OverlayPoint | null>(null);
+  const [pendingAnnotation, setPendingAnnotation] = useState<{
+    targets: SemanticTarget[];
+    kind: "pin" | "area";
+    left: number;
+    top: number;
+  } | null>(null);
+  const [inlineKind, setInlineKind] = useState<"pin" | "area">("pin");
+  const [noteDraft, setNoteDraft] = useState("");
+  const [dragFrame, setDragFrame] = useState<HighlightFrame | null>(null);
 
   const initialData = useMemo(
     () => ({
@@ -140,6 +184,190 @@ export function BoardCanvas({
     }
   }, [api, onAnnotationBringToFront, onAnnotationSelect]);
 
+  useEffect(() => {
+    if (!annotateMode) {
+      setDragStart(null);
+      setDragFrame(null);
+      setPendingAnnotation(null);
+      setNoteDraft("");
+    }
+  }, [annotateMode]);
+
+  const overlayPoint = useCallback(
+    (event: ReactPointerEvent<HTMLElement>): OverlayPoint | null => {
+      if (!api) {
+        return null;
+      }
+      const scene = viewportCoordsToSceneCoords(
+        { clientX: event.clientX, clientY: event.clientY },
+        api.getAppState(),
+      );
+      return {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        sceneX: scene.x,
+        sceneY: scene.y,
+      };
+    },
+    [api],
+  );
+
+  const dragFrameFor = useCallback(
+    (start: OverlayPoint, current: OverlayPoint): HighlightFrame | null => {
+      const container = containerRef.current;
+      if (!container) {
+        return null;
+      }
+      const rect = container.getBoundingClientRect();
+      return {
+        left: Math.min(start.clientX, current.clientX) - rect.left,
+        top: Math.min(start.clientY, current.clientY) - rect.top,
+        width: Math.abs(current.clientX - start.clientX),
+        height: Math.abs(current.clientY - start.clientY),
+      };
+    },
+    [],
+  );
+
+  const handleAnnotatePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!annotateMode || !api) {
+        return;
+      }
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      const point = overlayPoint(event);
+      if (!point) {
+        return;
+      }
+      setPendingAnnotation(null);
+      setNoteDraft("");
+      dragStartRef.current = point;
+      setDragStart(point);
+      setDragFrame(dragFrameFor(point, point));
+    },
+    [annotateMode, api, dragFrameFor, overlayPoint],
+  );
+
+  const handleAnnotatePointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!dragStartRef.current) {
+        return;
+      }
+      const point = overlayPoint(event);
+      if (!point) {
+        return;
+      }
+      setDragFrame(dragFrameFor(dragStartRef.current, point));
+    },
+    [dragFrameFor, dragStart, overlayPoint],
+  );
+
+  const finishAnnotateDrag = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (!dragStartRef.current || !api) {
+        return;
+      }
+      const point = overlayPoint(event);
+      const start = dragStartRef.current;
+      dragStartRef.current = null;
+      setDragStart(null);
+      setDragFrame(null);
+      if (!point) {
+        return;
+      }
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+
+      const distance = Math.hypot(
+        point.clientX - start.clientX,
+        point.clientY - start.clientY,
+      );
+      const elements = api.getSceneElements();
+      let targets: SemanticTarget[] = [];
+      let kind: "pin" | "area" = "pin";
+
+      if (distance < 5) {
+        const target = semanticTargetAtPoint(elements, {
+          x: point.sceneX,
+          y: point.sceneY,
+        });
+        if (target) {
+          targets = [target];
+        }
+      } else {
+        kind = "area";
+        targets = semanticTargetsInRect(elements, {
+          x: Math.min(start.sceneX, point.sceneX),
+          y: Math.min(start.sceneY, point.sceneY),
+          width: Math.abs(point.sceneX - start.sceneX),
+          height: Math.abs(point.sceneY - start.sceneY),
+        });
+      }
+
+      if (targets.length === 0) {
+        return;
+      }
+      const container = containerRef.current;
+      if (!container) {
+        return;
+      }
+      const rect = container.getBoundingClientRect();
+      const left = Math.min(
+        Math.max(8, point.clientX - rect.left + 8),
+        Math.max(8, rect.width - 300),
+      );
+      const top = Math.min(
+        Math.max(8, point.clientY - rect.top + 8),
+        Math.max(8, rect.height - 210),
+      );
+      setPendingAnnotation({ targets, kind, left, top });
+      setInlineKind(kind);
+      setNoteDraft("");
+    },
+    [api, overlayPoint],
+  );
+
+  const submitInlineAnnotation = useCallback(() => {
+    if (
+      !pendingAnnotation ||
+      !api ||
+      !onInlineAnnotation ||
+      noteDraft.trim().length === 0
+    ) {
+      return;
+    }
+    const elements = api.getSceneElements();
+    const byScreen = new Map<string, string[]>();
+    for (const target of pendingAnnotation.targets) {
+      const bucket = byScreen.get(target.screenId) ?? [];
+      bucket.push(...target.elementIds);
+      byScreen.set(target.screenId, bucket);
+    }
+    const targets = [...byScreen.entries()].map(([screenId, elementIds]) => ({
+      screenId,
+      elementIds: [...new Set(elementIds)],
+      rect:
+        inlineKind === "area"
+          ? selectionArea(elements, elementIds)
+          : selectionBounds(elements, elementIds),
+    }));
+    onInlineAnnotation({
+      kind: inlineKind,
+      body: noteDraft.trim(),
+      targets,
+    });
+    setPendingAnnotation(null);
+    setNoteDraft("");
+  }, [api, inlineKind, noteDraft, onInlineAnnotation, pendingAnnotation]);
+
+  const cancelAnnotateDrag = useCallback(() => {
+    dragStartRef.current = null;
+    setDragStart(null);
+    setDragFrame(null);
+  }, []);
+
   const handleScrollChange = useCallback(() => {
     if (api && highlightSemanticId) {
       updateHighlight(
@@ -182,6 +410,118 @@ export function BoardCanvas({
             height: `${highlightFrame.height}px`,
           }}
         />
+      ) : null}
+      {annotateMode ? (
+        <div
+          data-testid="annotate-overlay"
+          className="absolute inset-0 z-30 cursor-crosshair touch-none"
+          onPointerDown={handleAnnotatePointerDown}
+          onPointerMove={handleAnnotatePointerMove}
+          onPointerUp={finishAnnotateDrag}
+          onPointerCancel={cancelAnnotateDrag}
+        >
+          {dragFrame && dragFrame.width > 1 && dragFrame.height > 1 ? (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute rounded-sm border-2 border-dashed border-primary bg-primary/10"
+              style={{
+                left: `${dragFrame.left}px`,
+                top: `${dragFrame.top}px`,
+                width: `${dragFrame.width}px`,
+                height: `${dragFrame.height}px`,
+              }}
+            />
+          ) : null}
+
+          {pendingAnnotation ? (
+            <div
+              data-testid="inline-annotation"
+              className="absolute z-40 w-72 space-y-1.5 rounded-lg border bg-card p-2 shadow-xl"
+              style={{
+                left: `${pendingAnnotation.left}px`,
+                top: `${pendingAnnotation.top}px`,
+              }}
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                New annotation · {pendingAnnotation.targets.length} target
+                {pendingAnnotation.targets.length === 1 ? "" : "s"}
+              </p>
+              <p className="truncate text-[10px] text-muted-foreground">
+                {pendingAnnotation.targets
+                  .flatMap((target) => target.elementIds)
+                  .join(", ")}
+              </p>
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={inlineKind === "pin" ? "secondary" : "ghost"}
+                  className="h-6 flex-1 px-2 text-[11px]"
+                  onClick={() => setInlineKind("pin")}
+                >
+                  Pin
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={inlineKind === "area" ? "secondary" : "ghost"}
+                  className="h-6 flex-1 px-2 text-[11px]"
+                  onClick={() => setInlineKind("area")}
+                >
+                  Area
+                </Button>
+              </div>
+              <Textarea
+                autoFocus
+                aria-label="Canvas annotation note"
+                value={noteDraft}
+                onChange={(event) => setNoteDraft(event.target.value)}
+                placeholder="What should change?"
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setPendingAnnotation(null);
+                    setNoteDraft("");
+                  } else if (
+                    event.key === "Enter" &&
+                    (event.metaKey || event.ctrlKey)
+                  ) {
+                    event.preventDefault();
+                    submitInlineAnnotation();
+                  }
+                }}
+              />
+              <div className="flex justify-end gap-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 px-2 text-[11px]"
+                  onClick={() => {
+                    setPendingAnnotation(null);
+                    setNoteDraft("");
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-6 px-2 text-[11px]"
+                  disabled={noteDraft.trim().length === 0}
+                  onClick={submitInlineAnnotation}
+                >
+                  Add note
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-md bg-primary px-3 py-1 text-xs text-primary-foreground shadow-md">
+              Click an element or drag an area to annotate
+            </div>
+          )}
+        </div>
       ) : null}
     </div>
   );

@@ -7,10 +7,12 @@ function renderTopBar(overrides: Partial<AppTopBarProps> = {}) {
   const props: AppTopBarProps = {
     canRestore: true,
     annotationsVisible: true,
+    annotateMode: false,
     onReloadRevision: vi.fn(),
     onSaveSnapshot: vi.fn(),
     onRestoreSnapshot: vi.fn(),
     onToggleAnnotations: vi.fn(),
+    onToggleAnnotate: vi.fn(),
     ...overrides,
   };
   render(<AppTopBar {...props} />);
@@ -36,11 +38,12 @@ describe("AppTopBar", () => {
   it("describes each action as a tooltip", () => {
     renderTopBar();
 
-    expect(screen.getAllByRole("tooltip")).toHaveLength(4);
+    expect(screen.getAllByRole("tooltip")).toHaveLength(5);
     expect(screen.getByText(/re-render the current revision/)).toBeInTheDocument();
     expect(screen.getByText(/persist the board/)).toBeInTheDocument();
     expect(screen.getByText(/load the saved board/)).toBeInTheDocument();
     expect(screen.getByText(/Hide annotation markers/)).toBeInTheDocument();
+    expect(screen.getByText(/Annotate mode/)).toBeInTheDocument();
   });
 
   it("invokes the matching callback for each action", async () => {
@@ -56,6 +59,9 @@ describe("AppTopBar", () => {
       screen.getByRole("button", { name: "Restore snapshot" }),
     );
     await userEvent.click(
+      screen.getByRole("button", { name: "Annotate" }),
+    );
+    await userEvent.click(
       screen.getByRole("button", { name: "Hide annotations" }),
     );
 
@@ -63,6 +69,15 @@ describe("AppTopBar", () => {
     expect(props.onSaveSnapshot).toHaveBeenCalledOnce();
     expect(props.onRestoreSnapshot).toHaveBeenCalledOnce();
     expect(props.onToggleAnnotations).toHaveBeenCalledOnce();
+    expect(props.onToggleAnnotate).toHaveBeenCalledOnce();
+  });
+
+  it("shows the annotate mode state", () => {
+    renderTopBar({ annotateMode: true });
+
+    expect(
+      screen.getByRole("button", { name: "Stop annotating" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("labels the annotation toggle by the current visibility", () => {

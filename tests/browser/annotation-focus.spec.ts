@@ -13,6 +13,20 @@ test("clicking an annotation card focuses it on the board", async ({ page }) => 
   ).toBeVisible();
 });
 
+test("enters and leaves canvas annotate mode", async ({ page }) => {
+  await page.goto("/?artifact=packaged-api-keys");
+  await expect(page.locator(".excalidraw")).toBeVisible();
+
+  await page.getByRole("button", { name: "Annotate" }).click();
+  await expect(page.getByTestId("annotate-overlay")).toBeVisible();
+  await expect(
+    page.getByText("Click an element or drag an area to annotate"),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Stop annotating" }).click();
+  await expect(page.getByTestId("annotate-overlay")).toHaveCount(0);
+});
+
 test("toggles annotation markers on the canvas", async ({ page }) => {
   await page.goto("/?artifact=packaged-api-keys");
   await expect(page.locator(".excalidraw")).toBeVisible();
