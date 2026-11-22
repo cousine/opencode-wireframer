@@ -17,6 +17,8 @@ const BODY_FONT_SIZE = 13;
 const BODY_LINE_HEIGHT = BODY_FONT_SIZE * 1.25;
 const BODY_WRAP = 32;
 const BODY_PADDING = 7;
+/** Extra space on the trailing edge so text never touches the bubble border. */
+const BODY_RIGHT_PADDING = 28;
 const BODY_GAP = 8;
 
 export interface RenderAnnotationsOptions {
@@ -300,7 +302,7 @@ function annotationSkeletons(
   const bubble = {
     x: bodyLeft - BODY_PADDING,
     y: bodyTop - BODY_PADDING,
-    width: BODY_WIDTH + BODY_PADDING * 2,
+    width: BODY_WIDTH + BODY_PADDING + BODY_RIGHT_PADDING,
     height: lines * BODY_LINE_HEIGHT + BODY_PADDING * 2,
   };
 
