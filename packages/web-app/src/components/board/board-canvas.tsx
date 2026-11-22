@@ -139,6 +139,34 @@ export function BoardCanvas({
     [onApiReady],
   );
 
+  // Excalidraw can paint once with a stale canvas size/bitmap when the flex
+  // layout or fonts settle after the first frame. A refresh (and a resize
+  // observer for later layout changes) forces a sharp redraw without requiring
+  // the user to zoom.
+  useEffect(() => {
+    if (!api) {
+      return;
+    }
+    const container = containerRef.current;
+    let frame = 0;
+    const refresh = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => api.refresh());
+    };
+
+    refresh();
+    const observer = new ResizeObserver(refresh);
+    if (container) {
+      observer.observe(container);
+    }
+    void document.fonts?.ready.then(refresh).catch(() => {});
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [api]);
+
   useEffect(() => {
     if (!api) {
       return;

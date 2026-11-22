@@ -340,6 +340,22 @@ They now reveal only on `:hover` or a `:focus-visible` descendant. Keyboard
 focus still shows the tooltip; a mouse click does not pin it. A Playwright test
 covers the hover, click-away and keyboard paths.
 
+## First-paint sharpness
+
+Excalidraw can paint the static canvas before the flex layout or fonts settle,
+leaving some objects looking soft until a zoom change forces a new bitmap.
+`BoardCanvas` now:
+
+- calls `api.refresh()` on the next animation frame after the Excalidraw API is
+  ready,
+- refreshes again after the revision scene is replaced,
+- watches the board container with a `ResizeObserver` and refreshes when its
+  size changes,
+- refreshes after `document.fonts.ready`.
+
+The backing store already matches `devicePixelRatio`; this fixes the stale
+first-frame bitmap rather than a resolution mismatch.
+
 ## Canvas annotate mode
 
 Because Excalidraw 0.18 has no public custom-tool API, direct canvas
