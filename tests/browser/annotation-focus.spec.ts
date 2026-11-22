@@ -12,3 +12,19 @@ test("clicking an annotation card focuses it on the board", async ({ page }) => 
     page.getByText("Focused ann-101 on the board."),
   ).toBeVisible();
 });
+
+test("toggles annotation markers on the canvas", async ({ page }) => {
+  await page.goto("/?artifact=packaged-api-keys");
+  await expect(page.locator(".excalidraw")).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide annotations" }).click();
+  await expect(
+    page.getByText("Annotations hidden on the canvas. Notes remain in the sidebar."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Show annotations" }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Show annotations" }).click();
+  await expect(page.getByText("Annotations shown on the canvas.")).toBeVisible();
+});

@@ -1,25 +1,37 @@
-import { History, RotateCcw, Save } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  History,
+  RotateCcw,
+  Save,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 
 export interface AppTopBarProps {
   canRestore: boolean;
+  annotationsVisible: boolean;
   onReloadRevision: () => void;
   onSaveSnapshot: () => void;
   onRestoreSnapshot: () => void;
+  onToggleAnnotations: () => void;
 }
 
 const HINTS = {
   reload: "Reload revision — re-render the current revision from the artifact store.",
   save: "Save snapshot — persist the board for the current revision.",
   restore: "Restore snapshot — load the saved board for this revision.",
+  show: "Show annotation markers on the canvas.",
+  hide: "Hide annotation markers on the canvas; notes stay in the sidebar.",
 } as const;
 
 export function AppTopBar({
   canRestore,
+  annotationsVisible,
   onReloadRevision,
   onSaveSnapshot,
   onRestoreSnapshot,
+  onToggleAnnotations,
 }: AppTopBarProps) {
   return (
     <header className="flex h-[52px] shrink-0 items-center gap-6 border-b bg-background px-4">
@@ -56,6 +68,20 @@ export function AppTopBar({
           >
             <History />
             Restore snapshot
+          </Button>
+        </Tooltip>
+        <Tooltip
+          content={annotationsVisible ? HINTS.hide : HINTS.show}
+          align="end"
+        >
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={!annotationsVisible}
+            onClick={onToggleAnnotations}
+          >
+            {annotationsVisible ? <EyeOff /> : <Eye />}
+            {annotationsVisible ? "Hide annotations" : "Show annotations"}
           </Button>
         </Tooltip>
       </div>

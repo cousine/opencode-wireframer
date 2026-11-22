@@ -34,6 +34,8 @@ implementation plan.
   prompt lists every target and the marker sits at the group's union.
 - Linked annotations: click a marker to scroll and flash its sidebar card;
   click a card to scroll to the annotation, select it and bring it to front.
+- Annotation visibility toggle in the top bar hides markers on the canvas while
+  keeping the notes in the sidebar.
 - Live updates: the workspace polls a lightweight state endpoint and reloads
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live

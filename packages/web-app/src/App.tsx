@@ -60,9 +60,11 @@ export function App() {
     <div className="flex h-full flex-col bg-muted/30">
       <AppTopBar
         canRestore={workspace.canRestore}
+        annotationsVisible={workspace.annotationsVisible}
         onReloadRevision={workspace.reloadRevision}
         onSaveSnapshot={workspace.saveSnapshot}
         onRestoreSnapshot={workspace.restoreSnapshot}
+        onToggleAnnotations={workspace.toggleAnnotations}
       />
       <main className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 bg-white">
@@ -73,6 +75,7 @@ export function App() {
             onApiReady={workspace.connectApi}
             onSelectionChange={workspace.handleSelectionChange}
             onAnnotationSelect={workspace.focusAnnotationInSidebar}
+            onAnnotationBringToFront={workspace.bringAnnotationForward}
             onSceneChange={workspace.syncSceneMapping}
           />
         </div>

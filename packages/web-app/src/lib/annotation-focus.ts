@@ -28,11 +28,14 @@ export function bringAnnotationToFront(
 
   const selectedIds = new Set(selected.map((element) => element.id));
   const rest = elements.filter((element) => !selectedIds.has(element.id));
-  const highest = elements.reduce(
+  const highest = rest.reduce(
     (max, element) => (element.index > max ? element.index : max),
     "",
   );
-  const base = highest.startsWith("zzzz") ? `${highest}zzzz` : "zzzz";
+  let base = "zzzz";
+  while (base <= highest) {
+    base = `z${base}`;
+  }
   const front = selected.map((element, position) => ({
     ...element,
     index: `${base}${String(position).padStart(6, "0")}`,

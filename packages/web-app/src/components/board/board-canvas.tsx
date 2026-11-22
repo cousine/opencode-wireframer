@@ -27,6 +27,8 @@ export interface BoardCanvasProps {
   onSelectionChange: (refs: SemanticRef[]) => void;
   /** Fired when the user clicks an annotation marker or its comment. */
   onAnnotationSelect?: (annotationId: string) => void;
+  /** Brings an annotation above the wireframe without moving the viewport. */
+  onAnnotationBringToFront?: (annotationId: string) => void;
   onSceneChange?: (elements: readonly OrderedExcalidrawElement[]) => void;
 }
 
@@ -49,6 +51,7 @@ export function BoardCanvas({
   onApiReady,
   onSelectionChange,
   onAnnotationSelect,
+  onAnnotationBringToFront,
   onSceneChange,
 }: BoardCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -130,11 +133,12 @@ export function BoardCanvas({
       }
       const ref = getAnnotationRef(element);
       if (ref) {
+        onAnnotationBringToFront?.(ref.annotationId);
         onAnnotationSelect(ref.annotationId);
         return;
       }
     }
-  }, [api, onAnnotationSelect]);
+  }, [api, onAnnotationBringToFront, onAnnotationSelect]);
 
   const handleScrollChange = useCallback(() => {
     if (api && highlightSemanticId) {

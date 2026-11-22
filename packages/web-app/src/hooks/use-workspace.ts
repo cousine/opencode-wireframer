@@ -22,6 +22,7 @@ import {
 import {
   extractAnnotationsWithGeometry,
   findBySemanticId,
+  getAnnotationRef,
   getSemanticRef,
   indexBySemanticId,
   isAnnotationElement,
@@ -176,13 +177,24 @@ export function useWorkspaceBoard() {
       }),
     [document, revisionId],
   );
+  const baseElements = useMemo(
+    () =>
+      (loadedElements ?? rendered.elements).filter(
+        (element) => getAnnotationRef(element) === undefined,
+      ),
+    [loadedElements, rendered.elements],
+  );
+  const [annotationsVisible, setAnnotationsVisible] = useState(true);
+  const annotationsVisibleRef = useRef(true);
   const boardElements = useMemo(
     () =>
-      replaceBoardAnnotations(
-        loadedElements ?? rendered.elements,
-        annotationDocument.annotations,
-      ),
-    [loadedElements, rendered.elements, annotationDocument.annotations],
+      annotationsVisible
+        ? replaceBoardAnnotations(
+            baseElements,
+            annotationDocument.annotations,
+          )
+        : baseElements,
+    [annotationsVisible, baseElements, annotationDocument.annotations],
   );
 
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null);
@@ -325,11 +337,13 @@ export function useWorkspaceBoard() {
       latestRef.current.annotations = next;
       const currentApi = latestRef.current.api;
       if (currentApi) {
+        const base = currentApi
+          .getSceneElements()
+          .filter((element) => getAnnotationRef(element) === undefined);
         currentApi.updateScene({
-          elements: replaceBoardAnnotations(
-            currentApi.getSceneElements(),
-            next.annotations,
-          ),
+          elements: annotationsVisibleRef.current
+            ? replaceBoardAnnotations(base, next.annotations)
+            : base,
           captureUpdate: CaptureUpdateAction.IMMEDIATELY,
         });
       }
@@ -1257,7 +1271,57 @@ export function useWorkspaceBoard() {
     setAnnotationFlash((value) => value + 1);
   }, []);
 
+  const bringAnnotationForward = useCallback((annotationId: string) => {
+    const currentApi = latestRef.current.api;
+    if (!currentApi) {
+      return;
+    }
+    const focus = bringAnnotationToFront(
+      currentApi.getSceneElements(),
+      annotationId,
+    );
+    if (focus.selected.length === 0) {
+      return;
+    }
+    currentApi.updateScene({
+      elements: focus.elements,
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+  }, []);
+
+  const toggleAnnotations = useCallback(() => {
+    const next = !annotationsVisibleRef.current;
+    annotationsVisibleRef.current = next;
+    setAnnotationsVisible(next);
+
+    const currentApi = latestRef.current.api;
+    if (currentApi) {
+      const base = currentApi
+        .getSceneElements()
+        .filter((element) => getAnnotationRef(element) === undefined);
+      currentApi.updateScene({
+        elements: next
+          ? replaceBoardAnnotations(base, latestRef.current.annotations.annotations)
+          : base,
+        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      });
+    }
+    setStatus({
+      kind: "success",
+      message: next
+        ? "Annotations shown on the canvas."
+        : "Annotations hidden on the canvas. Notes remain in the sidebar.",
+    });
+  }, []);
+
   const focusAnnotationOnBoard = useCallback((annotationId: string) => {
+    if (!annotationsVisibleRef.current) {
+      setStatus({
+        kind: "error",
+        message: "Annotations are hidden. Show them to focus this note.",
+      });
+      return;
+    }
     const currentApi = latestRef.current.api;
     if (!currentApi) {
       return;
@@ -1528,6 +1592,9 @@ export function useWorkspaceBoard() {
     annotationFlash,
     focusAnnotationInSidebar,
     focusAnnotationOnBoard,
+    bringAnnotationForward,
+    annotationsVisible,
+    toggleAnnotations,
     toggleAnnotationStatus,
     updateAnnotationNote,
     deleteAnnotationNote,

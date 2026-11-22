@@ -340,6 +340,19 @@ They now reveal only on `:hover` or a `:focus-visible` descendant. Keyboard
 focus still shows the tooltip; a mouse click does not pin it. A Playwright test
 covers the hover, click-away and keyboard paths.
 
+## Annotation readability and visibility
+
+- Annotation bodies now wrap at 32 characters and use Excalidraw's actual
+  1.25 × font-size line height, with symmetric 7 px padding inside the rounded
+  bubble. Long notes no longer run past the bubble edge or sit top-heavy.
+- The top bar has a **Hide annotations / Show annotations** toggle. It removes
+  the marker objects from the scene without deleting notes; the sidebar list
+  stays intact. Focusing a note while hidden explains how to show it again.
+- Clicking an annotation on the canvas now brings its whole object group above
+  the wireframe, in addition to flashing its sidebar card. The reindex uses a
+  high base above the unselected scene, so repeated clicks do not grow indices.
+- Sidebar cards still scroll to and select the annotation on the board.
+
 ## Annotation navigation
 
 Annotations are linked in both directions:
@@ -362,9 +375,9 @@ selection and flash, and a Playwright flow for card-to-board focus.
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 194 tests across 28 files |
+| `bun run test` | 195 tests across 28 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
-| `bun run test:browser` | 4 Playwright tests pass, including auto-reload, artifact-card approval, tooltip focus and annotation navigation |
+| `bun run test:browser` | 5 Playwright tests pass, including annotation navigation and the visibility toggle |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
 
 ## Deliberate limitations

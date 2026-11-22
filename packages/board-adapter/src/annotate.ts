@@ -11,10 +11,12 @@ import { WIREFRAME_PALETTE as PALETTE } from "./palette";
 const FONT_FAMILY = 2;
 export const ANNOTATION_BADGE_SIZE = 24;
 const BADGE_SIZE = ANNOTATION_BADGE_SIZE;
-const BODY_WIDTH = 240;
+const BODY_WIDTH = 232;
 const BODY_FONT_SIZE = 13;
-const BODY_LINE_HEIGHT = 18;
-const BODY_WRAP = 38;
+/** Excalidraw's default line height is 1.25 × fontSize. */
+const BODY_LINE_HEIGHT = BODY_FONT_SIZE * 1.25;
+const BODY_WRAP = 32;
+const BODY_PADDING = 7;
 const BODY_GAP = 8;
 
 export interface RenderAnnotationsOptions {
@@ -236,10 +238,10 @@ function annotationSkeletons(
       ? annotation.rect.x + 4
       : annotation.rect.x;
   const bubble = {
-    x: bodyLeft - 6,
-    y: bodyTop - 5,
-    width: BODY_WIDTH + 12,
-    height: lines * BODY_LINE_HEIGHT + 10,
+    x: bodyLeft - BODY_PADDING,
+    y: bodyTop - BODY_PADDING,
+    width: BODY_WIDTH + BODY_PADDING * 2,
+    height: lines * BODY_LINE_HEIGHT + BODY_PADDING * 2,
   };
 
   skeletons.push({
