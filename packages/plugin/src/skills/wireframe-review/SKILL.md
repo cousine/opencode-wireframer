@@ -19,7 +19,9 @@ or empty screens. Skip them for pure backend, data or logic changes.
    the screen as it is now.
 2. **Propose the change** by calling `wireframe_revise` with the updated
    document. The revision is created on top of the baseline, so the diff shows
-   exactly what will change.
+   exactly what will change. For a generated or revised screen, add a few
+   `wireframe_feedback` notes on the elements that changed or need explanation
+   (see Agent feedback below).
 3. **Open the review board**: call `wireframe_workspace` and give the user the
    URL. Do not implement before the revision is approved.
 4. **Wait for review.** The user annotates the board; call `wireframe_review`
@@ -71,6 +73,26 @@ or empty screens. Skip them for pure backend, data or logic changes.
 Use `responsive.fullWidthBelow` for elements that stretch on narrow viewports
 and `responsive.hideBelow` for elements hidden on mobile.
 
+## Rendering quality
+
+The renderer owns text layout. Do not hand-position text or fake it with
+shapes; use the primitives above and let the layout engine place them.
+
+- Use the default body size (14) and label/table size (13). Avoid fractional
+  or very small font sizes: line boxes must land on whole device pixels to stay
+  sharp on 2× displays.
+- Keep primary copy full-contrast. Use `muted: true` only for genuinely
+  secondary helper text; muted is a hierarchy signal, not a way to fit text.
+- Give text room. Buttons and cards need enough width for their longest label;
+  avoid long paragraphs in narrow containers. Wrap in the layout engine rather
+  than inserting manual line breaks.
+- Do not overlap unrelated text or put text inside a tight rounded box without
+  padding; use a `text` primitive or card children instead.
+- Keep annotation and feedback bodies short. The workspace renders annotation
+  text as a 14 px bound label with a 17.5 px line box, full-contrast ink and
+  explicit 16 px/20 px insets; do not try to encode font sizes, padding or
+  absolute positions in a document or feedback body.
+
 ## Document shape
 
 ```json
@@ -112,6 +134,19 @@ Use `wireframe_feedback` to talk to the reviewer on the board:
 Feedback is stored with `source: "agent"`, rendered blue, and excluded from
 reviewer counts, the revision prompt, approval and implementation. Use it for
 questions and clarifications; put requested changes in a normal revision.
+
+Use feedback to explain the wireframe, not to restate it:
+
+- After a generation or revision, add one to three notes on the elements whose
+  change or trade-off is not obvious. Say what changed and why, or ask the
+  question that the reviewer should answer.
+- When a revision addresses a review note, add a short note on the changed
+  element explaining the response if the diff alone is not clear.
+- Target the exact semantic ids, keep each body to a sentence or two, and avoid
+  duplicating a note that already exists.
+- Do not use feedback for change requests, approvals or build instructions.
+- Call `list` before adding and `resolve` notes once the reviewer has answered
+  or the work has moved on.
 
 ## Build status
 
