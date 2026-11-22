@@ -56,12 +56,14 @@ describe("annotation rendering", () => {
       "ellipse",
       "text",
       "rectangle",
+      "rectangle",
       "text",
     ]);
     expect(elements.map((element) => element.id)).toEqual([
       "wf-annotation-ann-001--badge",
       "wf-annotation-ann-001--number",
       "wf-annotation-ann-001--body-background",
+      "wf-annotation-ann-001--body-text-frame",
       "wf-annotation-ann-001--body",
     ]);
     expect(new Set(elements.flatMap((element) => element.groupIds))).toEqual(
@@ -82,7 +84,7 @@ describe("annotation rendering", () => {
     );
     expect(number!.width).toBeLessThan(badge.width);
 
-    const body = elements[3];
+    const body = elements[4];
     const bodyText = body && "text" in body ? body.text : "";
     expect(bodyText).toContain("\n");
     expect(bodyText.replaceAll("\n", " ")).toBe(pinInput.body);
@@ -105,6 +107,7 @@ describe("annotation rendering", () => {
       "rectangle",
       "ellipse",
       "text",
+      "rectangle",
       "rectangle",
       "text",
     ]);

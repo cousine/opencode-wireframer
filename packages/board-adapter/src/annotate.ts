@@ -11,14 +11,18 @@ import { WIREFRAME_PALETTE as PALETTE } from "./palette";
 const FONT_FAMILY = 2;
 export const ANNOTATION_BADGE_SIZE = 24;
 const BADGE_SIZE = ANNOTATION_BADGE_SIZE;
-const BODY_WIDTH = 232;
+const BODY_BUBBLE_WIDTH = 264;
 const BODY_FONT_SIZE = 13;
 /** Excalidraw's default line height is 1.25 × fontSize. */
 const BODY_LINE_HEIGHT = BODY_FONT_SIZE * 1.25;
 const BODY_WRAP = 32;
-const BODY_PADDING = 7;
-/** Extra space on the trailing edge so text never touches the bubble border. */
-const BODY_RIGHT_PADDING = 28;
+/** Bubble insets around the transparent text frame. */
+const BODY_LEFT_PADDING = 16;
+const BODY_RIGHT_PADDING = 20;
+const BODY_TOP_PADDING = 8;
+const BODY_BOTTOM_PADDING = 8;
+/** Excalidraw's internal padding for text bound to a rectangle. */
+const BOUND_TEXT_PADDING = 5;
 const BODY_GAP = 8;
 
 export interface RenderAnnotationsOptions {
@@ -112,12 +116,12 @@ function canonicalizeAnnotationLabels(
       continue;
     }
     const container = byId.get(element.containerId);
-    if (!container || !container.id.endsWith("--body-background")) {
+    if (!container || !container.id.endsWith("--body-text-frame")) {
       continue;
     }
     renamed.set(
       element.id,
-      container.id.replace(/--body-background$/, "--body"),
+      container.id.replace(/--body-text-frame$/, "--body"),
     );
   }
 
@@ -300,10 +304,11 @@ function annotationSkeletons(
       ? annotation.rect.x + 4
       : annotation.rect.x;
   const bubble = {
-    x: bodyLeft - BODY_PADDING,
-    y: bodyTop - BODY_PADDING,
-    width: BODY_WIDTH + BODY_PADDING + BODY_RIGHT_PADDING,
-    height: lines * BODY_LINE_HEIGHT + BODY_PADDING * 2,
+    x: bodyLeft - BODY_LEFT_PADDING,
+    y: bodyTop - BODY_TOP_PADDING,
+    width: BODY_BUBBLE_WIDTH,
+    height:
+      lines * BODY_LINE_HEIGHT + BODY_TOP_PADDING + BODY_BOTTOM_PADDING,
   };
 
   skeletons.push({
@@ -317,6 +322,31 @@ function annotationSkeletons(
     backgroundColor: PALETTE.surface,
     strokeWidth: 1,
     roundness: { type: 3 },
+    ...base,
+  } as ExcalidrawElementSkeleton);
+
+  // A transparent inset frame owns the bound text. This gives the bubble
+  // explicit left/right padding rather than relying on Excalidraw's internal
+  // bound-text inset.
+  skeletons.push({
+    type: "rectangle",
+    id: `wf-annotation-${annotation.id}--body-text-frame`,
+    x: bubble.x + BODY_LEFT_PADDING - BOUND_TEXT_PADDING,
+    y: bubble.y + BODY_TOP_PADDING - BOUND_TEXT_PADDING,
+    width:
+      bubble.width -
+      BODY_LEFT_PADDING -
+      BODY_RIGHT_PADDING +
+      BOUND_TEXT_PADDING * 2,
+    height:
+      bubble.height -
+      BODY_TOP_PADDING -
+      BODY_BOTTOM_PADDING +
+      BOUND_TEXT_PADDING * 2,
+    strokeColor: "transparent",
+    backgroundColor: "transparent",
+    strokeWidth: 0,
+    roundness: null,
     label: {
       text: wrapped,
       fontSize: BODY_FONT_SIZE,
