@@ -11,8 +11,11 @@
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
   --brand-primary: #1b1f3b;
+  --brand-hover: #2b3357;
   --brand-secondary: #ffbd00;
+  --brand-secondary-hover: #e6aa00;
   --brand-secondary-soft: #fff6d6;
+  --brand-secondary-soft-hover: #ffe9a3;
   --primary: var(--brand-primary);
   --primary-foreground: #ffffff;
   --secondary: oklch(0.97 0 0);
@@ -41,8 +44,11 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-brand: var(--brand-primary);
+  --color-brand-hover: var(--brand-hover);
   --color-brand-secondary: var(--brand-secondary);
+  --color-brand-secondary-hover: var(--brand-secondary-hover);
   --color-brand-secondary-soft: var(--brand-secondary-soft);
+  --color-brand-secondary-soft-hover: var(--brand-secondary-soft-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

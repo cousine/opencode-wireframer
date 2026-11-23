@@ -55,7 +55,8 @@ implementation plan.
 - Icon-led UI: section headings, revision badges, actions and the live
   indicator use lucide icons consistently, with a `#1B1F3B` primary and
   `#FFBD00` secondary, plus light green success, light blue agent/info and
-  light red danger accents.
+  light red danger accents. Active rail buttons use the primary colour, and
+  every button hovers to a lighter or darker shade of its base colour.
 - Resizable sidebar: a slim light-grey left drag handle, two steps darker than
   the sidebar, resizes and remembers the width; the content column stays
   fixed-width so a vertical scrollbar cannot push the rail off-screen. The rail

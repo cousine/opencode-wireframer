@@ -313,7 +313,7 @@ export function AnnotationCard({
         <Button
           size="sm"
           variant="ghost"
-          className="h-6 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
+          className="h-6 px-2 text-[11px] text-brand hover:bg-brand-primary/10"
           onClick={() => {
             setReplyDraft("");
             setReplying(true);
@@ -326,7 +326,7 @@ export function AnnotationCard({
           <Button
             size="sm"
             variant="ghost"
-            className="h-6 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
+            className="h-6 px-2 text-[11px] text-brand hover:bg-brand-primary/10"
             onClick={() => {
               setDraft(annotation.body);
               setEditing(true);

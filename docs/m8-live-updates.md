@@ -574,11 +574,12 @@ Review follow-ups on the sidebar and Elements list:
 
 Interface colour is now semantic and concentrated where it helps:
 
-- **Primary `#1B1F3B`** for primary actions, the logo, focus rings, dialog and
-  tab emphasis, the diff trigger and active annotate mode.
-- **Secondary `#FFBD00`** (soft `#FFF6D6`) for active rail tabs, the review
-  badge, the prompt trigger, latest/pending badges and reviewer annotation
-  highlights.
+- **Primary `#1B1F3B`** (hover `#2B3357`) for primary actions, active rail
+  buttons, the logo, focus rings, dialog and tab emphasis, the diff trigger and
+  active annotate mode.
+- **Secondary `#FFBD00`** (hover `#E6AA00`, soft `#FFF6D6`, soft hover
+  `#FFE9A3`) for the review badge, the prompt trigger, latest/pending badges
+  and reviewer annotation highlights.
 - **Light green** for approvals, `current-ui`, the ready agent state and
   success toasts.
 - **Light red** for disapprove, delete and error toasts.
@@ -588,6 +589,8 @@ Interface colour is now semantic and concentrated where it helps:
   Selected target and Annotations, and slate for Snapshot.
 - Badges are semantic: secondary latest/pending, green approved/current-ui and
   slate discarded.
+- Button hovers stay within their base colour: primary lightens, secondary
+  darkens, and green/blue/red actions use a lighter shade of their own tone.
 - The resize handle is `bg-gray-300`, two steps darker than the sidebar, with a
   `bg-gray-400` grip.
 
@@ -609,7 +612,7 @@ Notifications were made quieter:
 | `bun run test` | 232 tests across 31 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 10 Playwright tests pass, including sidebar resize and modal flows |
-| Visual check | navy primary and yellow secondary accents, green/blue/red semantics, light resize handle and no routine toast noise |
+| Visual check | navy rail buttons, yellow secondary accents, shade-based button hovers, green/blue/red semantics and light resize handle |
 
 ## Deliberate limitations
 

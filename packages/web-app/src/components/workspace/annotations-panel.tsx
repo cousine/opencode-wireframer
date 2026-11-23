@@ -142,7 +142,7 @@ export function AnnotationsPanel({
         type="button"
         size="sm"
         variant="secondary"
-        className="w-full justify-start border border-brand-secondary bg-brand-secondary-soft text-brand hover:bg-brand-secondary-soft"
+        className="w-full justify-start border border-brand-secondary bg-brand-secondary-soft text-brand hover:bg-brand-secondary-soft-hover"
         onClick={() => setPromptOpen(true)}
       >
         <FileText />

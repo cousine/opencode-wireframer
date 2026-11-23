@@ -563,8 +563,8 @@ export function ReviewPanel({
               variant={group === "agent" ? "secondary" : "ghost"}
               className={
                 group === "agent"
-                  ? "border border-brand-secondary bg-brand-secondary-soft text-brand hover:bg-brand-secondary-soft"
-                  : undefined
+                  ? "border border-brand bg-brand text-primary-foreground hover:bg-brand-hover"
+                  : "text-brand hover:bg-brand-primary/10"
               }
               aria-label="Agent"
               aria-pressed={group === "agent"}
@@ -591,8 +591,8 @@ export function ReviewPanel({
             variant={group === "artifact" ? "secondary" : "ghost"}
             className={
               group === "artifact"
-                ? "border border-brand-secondary bg-brand-secondary-soft text-brand hover:bg-brand-secondary-soft"
-                : undefined
+                ? "border border-brand bg-brand text-primary-foreground hover:bg-brand-hover"
+                : "text-brand hover:bg-brand-primary/10"
             }
             aria-label="Artifact and revisions"
             aria-pressed={group === "artifact"}
@@ -609,8 +609,8 @@ export function ReviewPanel({
               variant={group === "review" ? "secondary" : "ghost"}
               className={
                 group === "review"
-                  ? "border border-brand-secondary bg-brand-secondary-soft text-brand hover:bg-brand-secondary-soft"
-                  : undefined
+                  ? "border border-brand bg-brand text-primary-foreground hover:bg-brand-hover"
+                  : "text-brand hover:bg-brand-primary/10"
               }
               aria-label="Review and mapping"
               aria-pressed={group === "review"}
