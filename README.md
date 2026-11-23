@@ -44,8 +44,8 @@ implementation plan.
   agent note, but can reply, dismiss or approve suggestions.
 - Agent suggestions: the agent can propose options/edits; the reviewer approves
   a suggestion and it is included in the implementation brief.
-- Event toasts: revision updates and errors appear as toasts, staying visible
-  while the page is unfocused and dismissing after 8 seconds when focused.
+- Event toasts: high-contrast top-right toasts with ease-in/out animation and
+  an 8-second progress bar; they pause while unfocused and resume on focus.
 - The selected artifact and URL are remembered across reloads.
 - Live updates: the workspace polls a lightweight state endpoint and reloads
   automatically when the agent captures, revises or discards a revision.

@@ -448,11 +448,15 @@ line:
 
 - A toast is created for new revisions, board attachment, approvals, discards,
   builds, review submissions, reconnect failures and errors.
+- Toasts sit in the top-right on a dark, high-contrast card with a kind-coloured
+  icon and fade/slide in and out with an ease-in/ease-out animation.
+- A progress bar shows the 8-second dismissal timer. It pauses when the page
+  loses focus and restarts with the timer when focus returns.
 - While the page is focused, a toast dismisses after 8 seconds.
 - When the page loses focus or becomes hidden, timers are cleared and the toast
   remains visible indefinitely; timers restart for the remaining toasts when the
   page regains focus.
-- Toasts can also be dismissed manually.
+- Toasts can also be dismissed manually, with the same exit animation.
 
 ## Selected artifact persistence
 
@@ -474,7 +478,7 @@ approval before implementation.
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 212 tests across 30 files |
+| `bun run test` | 213 tests across 30 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 8 Playwright tests pass, including toasts and artifact persistence |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |

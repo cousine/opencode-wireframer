@@ -160,6 +160,8 @@ export function App() {
       <ToastViewport
         toasts={workspace.toasts}
         onDismiss={workspace.dismissToast}
+        paused={workspace.toastPaused}
+        timerEpoch={workspace.toastEpoch}
       />
     </div>
   );

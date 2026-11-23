@@ -37,7 +37,11 @@ import {
 } from "@wireframer/board-adapter";
 import { bringAnnotationToFront } from "@/lib/annotation-focus";
 import type { InlineAnnotationInput } from "@/lib/annotation-tool";
-import type { ToastMessage } from "@/lib/toast";
+import {
+  TOAST_DURATION_MS,
+  TOAST_EXIT_MS,
+  type ToastMessage,
+} from "@/lib/toast";
 import { selectionArea, selectionBounds } from "@/lib/selection";
 import {
   approveRevision as approveArtifactRevision,
@@ -222,7 +226,11 @@ export function useWorkspaceBoard() {
       globalThis.document.visibilityState === "visible"
     );
   });
-  const toastTimersRef = useRef(
+  const [toastEpoch, setToastEpoch] = useState(0);
+  const autoDismissTimersRef = useRef(
+    new Map<string, ReturnType<typeof setTimeout>>(),
+  );
+  const removalTimersRef = useRef(
     new Map<string, ReturnType<typeof setTimeout>>(),
   );
   const toastCounterRef = useRef(0);
@@ -236,12 +244,28 @@ export function useWorkspaceBoard() {
   );
 
   const dismissToast = useCallback((id: string) => {
-    const timer = toastTimersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      toastTimersRef.current.delete(id);
+    const autoTimer = autoDismissTimersRef.current.get(id);
+    if (autoTimer) {
+      clearTimeout(autoTimer);
+      autoDismissTimersRef.current.delete(id);
     }
-    setToasts((current) => current.filter((toast) => toast.id !== id));
+    if (removalTimersRef.current.has(id)) {
+      return;
+    }
+    setToasts((current) =>
+      current.map((toast) =>
+        toast.id === id ? { ...toast, closing: true } : toast,
+      ),
+    );
+    removalTimersRef.current.set(
+      id,
+      setTimeout(() => {
+        removalTimersRef.current.delete(id);
+        setToasts((current) =>
+          current.filter((toast) => toast.id !== id),
+        );
+      }, TOAST_EXIT_MS),
+    );
   }, []);
 
   const notify = useCallback(
@@ -623,8 +647,16 @@ export function useWorkspaceBoard() {
     };
   }, []);
 
+  const previousFocusedRef = useRef(pageFocused);
   useEffect(() => {
-    const timers = toastTimersRef.current;
+    if (pageFocused && !previousFocusedRef.current) {
+      setToastEpoch((value) => value + 1);
+    }
+    previousFocusedRef.current = pageFocused;
+  }, [pageFocused]);
+
+  useEffect(() => {
+    const timers = autoDismissTimersRef.current;
     if (!pageFocused) {
       for (const timer of timers.values()) {
         clearTimeout(timer);
@@ -634,32 +666,37 @@ export function useWorkspaceBoard() {
     }
 
     for (const toast of toasts) {
+      if (toast.closing) {
+        continue;
+      }
       if (!timers.has(toast.id)) {
         timers.set(
           toast.id,
           setTimeout(() => {
             timers.delete(toast.id);
-            setToasts((current) =>
-              current.filter((item) => item.id !== toast.id),
-            );
-          }, 8000),
+            dismissToast(toast.id);
+          }, TOAST_DURATION_MS),
         );
       }
     }
     for (const [id, timer] of timers) {
-      if (!toasts.some((toast) => toast.id === id)) {
+      if (!toasts.some((toast) => toast.id === id && !toast.closing)) {
         clearTimeout(timer);
         timers.delete(id);
       }
     }
-  }, [pageFocused, toasts]);
+  }, [dismissToast, pageFocused, toasts]);
 
   useEffect(() => {
     return () => {
-      for (const timer of toastTimersRef.current.values()) {
+      for (const timer of autoDismissTimersRef.current.values()) {
         clearTimeout(timer);
       }
-      toastTimersRef.current.clear();
+      autoDismissTimersRef.current.clear();
+      for (const timer of removalTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      removalTimersRef.current.clear();
     };
   }, []);
 
@@ -1881,6 +1918,8 @@ export function useWorkspaceBoard() {
     statusVariant,
     toasts,
     dismissToast,
+    toastPaused: !pageFocused,
+    toastEpoch,
     locked,
     snapshotPreview,
     mapping,
