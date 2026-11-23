@@ -43,7 +43,9 @@ export function App() {
         ? "Discarded revisions cannot be submitted."
         : workspace.annotationCounts.open === 0
           ? "Add or reopen a note before submitting."
-          : null;
+          : workspace.agentState?.status === "working"
+            ? "Wait for the agent to finish its current run before submitting."
+            : null;
 
   const discardHint =
     workspace.source === "fixture"

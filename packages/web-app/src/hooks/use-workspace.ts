@@ -311,7 +311,10 @@ export function useWorkspaceBoard() {
     !approved &&
     activeRevisionCount > 1;
   const canSubmitReview =
-    !!remote && annotationCounts.open > 0 && !submittingReview;
+    !!remote &&
+    annotationCounts.open > 0 &&
+    agentState?.status !== "working" &&
+    !submittingReview;
 
   const persistAnnotations = useCallback(
     async (next: AnnotationDocument, target: ArtifactPayload | null) => {
@@ -1116,6 +1119,16 @@ export function useWorkspaceBoard() {
   }, [canBuild, isCurrentUi]);
 
   const submitReview = useCallback(() => {
+    if (!canSubmitReview) {
+      setStatus({
+        kind: "error",
+        message:
+          agentState?.status === "working"
+            ? "Wait for the agent to finish its current run before submitting."
+            : "Add or reopen a note before submitting.",
+      });
+      return;
+    }
     const current = latestRef.current.remote;
     if (!current) {
       return;
@@ -1147,7 +1160,7 @@ export function useWorkspaceBoard() {
         setSubmittingReview(false);
       }
     })();
-  }, []);
+  }, [agentState?.status, canSubmitReview]);
 
   const saveSnapshot = useCallback(() => {
     if (!api) {

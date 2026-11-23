@@ -65,7 +65,7 @@ implementation plan.
   tracked separately.
 - Submit review: send the open notes to the session that created the revision
   (falling back to the last tool session), or save them for `wireframe_review`
-  when no live session is known.
+  when no live session is known. The action waits while the agent is working.
 - Self-wireframe: `plugin-workspace` models the review UI itself, so the plugin
   can be reviewed and annotated in its own workspace; `self:revise` proposes
   edits to it through the real revise path.

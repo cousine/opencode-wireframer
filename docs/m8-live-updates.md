@@ -132,7 +132,7 @@ The annotation composer has a **Pin / Area** switch:
 ## Submitting a review to the agent
 
 The Review tab has **Submit review to agent** (enabled when the viewed revision
-has open notes):
+has open notes and the agent is not working):
 
 1. The workspace posts the submission with the reviewer name.
 2. The manifest records a `reviewSubmissions` entry (revision, timestamp,
