@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addAnnotation,
+  addReply,
   createAnnotationDocument,
   resolveAnnotation,
   type Annotation,
@@ -119,6 +120,19 @@ describe("annotation rendering", () => {
     expect(elements[1]?.x).toBe(1500);
     expect(elements[1]?.y).toBe(400);
     expect(elements[3]?.backgroundColor).toBe("#ffffff");
+  });
+
+  it("shows a thread reply count in the annotation body", () => {
+    const annotations = annotationDocument([pinInput]);
+    const withReply = addReply(annotations, "ann-001", {
+      body: "Answered.",
+      source: "agent",
+      author: "agent",
+    });
+    const { elements } = renderAnnotations(withReply.annotations);
+    const body = elements.find((element) => element.id.endsWith("--body"))!;
+    const text = body.type === "text" ? body.text : "";
+    expect(text).toContain("↳ 1 reply");
   });
 
   it("marks resolved annotations with muted colours", () => {

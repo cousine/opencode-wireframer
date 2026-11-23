@@ -421,7 +421,8 @@ Annotations are threads as of `plugin-workspace` rev-012:
   not change open/resolved counts, approvals or implementation gates. The root
   annotation's status still controls the review item; a reply does not reopen a
   resolved thread automatically.
-- Board markers show the thread reply count.
+- Board annotation bubbles show the thread reply count as a final
+  `↳ N replies` line; the bubble grows to fit it.
 
 The implementation stores `replies` on every annotation, includes them in the
 review prompt as threaded context, and exposes `wireframe_feedback`
@@ -434,7 +435,7 @@ tests, including persistence through the workspace API.
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 202 tests across 29 files |
+| `bun run test` | 203 tests across 29 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 7 Playwright tests pass, including annotation replies |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |

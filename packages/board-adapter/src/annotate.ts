@@ -299,7 +299,12 @@ function annotationSkeletons(
     ...base,
   } as ExcalidrawElementSkeleton);
 
-  const wrapped = wrapText(annotation.body, BODY_WRAP);
+  const replyCount = annotation.replies?.length ?? 0;
+  const displayBody =
+    replyCount > 0
+      ? `${annotation.body}\n\n↳ ${replyCount} ${replyCount === 1 ? "reply" : "replies"}`
+      : annotation.body;
+  const wrapped = wrapText(displayBody, BODY_WRAP);
   const lines = wrapped.split("\n").length;
   const bodyTop = annotation.rect.y + BADGE_SIZE + BODY_GAP;
   const bodyLeft =
