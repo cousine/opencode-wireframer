@@ -480,22 +480,25 @@ reviewer, and resolves the agent thread. Approved suggestions are included in
 `wireframe_review` and `wireframe_implement`; the revision still needs its own
 approval before implementation.
 
-## Revision 14 (pending review)
+## Revision 15 (pending review)
 
-The sidebar is now proposed as two vertical, right-aligned icon tabs:
+The sidebar is proposed as two vertical, right-aligned icon tabs:
 
-- **Artifact & revisions** group: artifact selector/card, approve/build and the
-  Artifact/Revisions inner tabs.
-- **Review/Mapping** group: agent card and the Review/Mapping inner tabs.
-- The Review/Mapping rail tab shows a count badge when new agent annotations
-  arrive while that group is inactive.
-- The rail is 64 px wide with 30 px icon buttons and a compact badge; the
-  content column is 280 px, so the badge is fully inside the frame.
-- A third wireframe screen shows the Artifact group active and the inactive
-  Review/Mapping badge; the Revisions screen shows the same group with history.
+- **Artifact & revisions** group: a flattened panel with a fixed **Artifact**
+  section at the top (selector, latest/current-ui state, approve/build) and a
+  **Revisions** section below with a fixed-height, internally scrolling list.
+  The old Artifact/Revisions inner tab bar is removed.
+- **Review/Mapping** group: the agent card and the Review/Mapping inner tabs.
+- The Review/Mapping rail tab uses a speech-bubble icon and shows a count badge
+  when new agent annotations arrive while that group is inactive.
+- The viewed revision is marked **latest** (formerly `current`); `current-ui`
+  remains a separate built-state badge.
+- The rail is 64 px wide with 30 px icon buttons and a compact badge; content is
+  280 px so the badge stays inside the frame.
 
-`rev-013` introduced the rail and `rev-014` widened it so the badge no longer
-clips. No production UI changes until the revision is approved.
+The self-wireframe now has two screens: the Review group and the flattened
+Artifact & revisions group. `rev-014` introduced the rail; `rev-015` applies
+these review notes. No production UI changes until the revision is approved.
 
 ## Verification results
 

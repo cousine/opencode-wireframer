@@ -104,7 +104,7 @@ describe("semantic wireframe schema", () => {
 
     expect(document.id).toBe("plugin-workspace");
     expect(document.metadata?.kind).toBe("self");
-    expect(document.screens).toHaveLength(3);
+    expect(document.screens).toHaveLength(2);
 
     const ids = document.screens.flatMap((screen) =>
       collectLayoutIds(screen.layout),
@@ -121,12 +121,11 @@ describe("semantic wireframe schema", () => {
       "art-sidebar-rail",
       "art-sidebar-tab-review-mapping",
       "art-review-badge",
-      "rev-sidebar-rail",
-      "rev-sidebar-tab-review-mapping",
-      "rev-review-badge",
+      "revision-latest",
       "artifact-panel",
       "artifact-card",
-      "artifact-tabs",
+      "artifact-section-title",
+      "revisions-section-title",
       "artifact-current",
       "artifact-select",
       "topbar-tooltip",
@@ -141,8 +140,6 @@ describe("semantic wireframe schema", () => {
       "thread-reply-composer",
       "send-thread-reply",
       "canvas-agent-feedback",
-      "tab-artifact",
-      "tab-revisions",
       "approve-revision",
       "agent-card",
       "agent-select",
