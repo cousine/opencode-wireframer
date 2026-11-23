@@ -187,8 +187,8 @@ export function RevisionHistory({
         <Button
           type="button"
           size="sm"
-          variant="ghost"
-          className="w-full shrink-0 justify-start text-brand hover:bg-brand-primary/10"
+          variant="outline"
+          className="w-full shrink-0 justify-start text-brand"
           onClick={() => setDiffOpen(true)}
         >
           <GitCompare />

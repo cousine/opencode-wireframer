@@ -578,15 +578,17 @@ Interface colour is now semantic and concentrated where it helps:
   buttons, the logo, focus rings, dialog and tab emphasis, the diff trigger and
   active annotate mode.
 - **Secondary `#FFBD00`** (hover `#E6AA00`, soft `#FFF6D6`, soft hover
-  `#FFE9A3`) for the review badge, the prompt trigger, latest/pending badges
-  and reviewer annotation highlights.
+  `#FFE9A3`) for the review badge, latest/pending badges and reviewer
+  annotation highlights.
 - **Light green** for approvals, `current-ui`, the ready agent state and
   success toasts.
 - **Light red** for disapprove, delete and error toasts.
 - **Light blue** for agent feedback, the agent identity, the working state and
   informational notices.
-- Section icons use primary for Artifact, Revisions and Elements, secondary for
-  Selected target and Annotations, and slate for Snapshot.
+- Section icons use primary for Artifact, Revisions, Selected target,
+  Annotations and Elements, and slate for Snapshot.
+- Revision prompt and Changes in this revision are matching white,
+  shadow-bordered buttons with primary text, like the active tab style.
 - Badges are semantic: secondary latest/pending, green approved/current-ui and
   slate discarded.
 - Button hovers stay within their base colour: primary lightens, secondary

@@ -394,7 +394,7 @@ export function ReviewPanel({
           <section className="space-y-2">
             <SectionHeading
               icon={MousePointer2}
-              iconClassName="text-brand-secondary"
+              iconClassName="text-brand"
             >
               Selected target
             </SectionHeading>
@@ -443,7 +443,7 @@ export function ReviewPanel({
           <section className="space-y-2">
             <SectionHeading
               icon={MessageSquare}
-              iconClassName="text-brand-secondary"
+              iconClassName="text-brand"
             >
               Annotations
             </SectionHeading>
