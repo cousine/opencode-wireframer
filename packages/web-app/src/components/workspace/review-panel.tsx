@@ -394,7 +394,7 @@ export function ReviewPanel({
           <section className="space-y-2">
             <SectionHeading
               icon={MousePointer2}
-              iconClassName="text-sky-600"
+              iconClassName="text-brand-cyan"
             >
               Selected target
             </SectionHeading>
@@ -476,7 +476,7 @@ export function ReviewPanel({
           className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1"
         >
           <section className="space-y-2">
-            <SectionHeading icon={ListTree} iconClassName="text-teal-600">
+            <SectionHeading icon={ListTree} iconClassName="text-brand">
               Semantic id mapping
             </SectionHeading>
             <SemanticMappingTable
@@ -586,7 +586,7 @@ export function ReviewPanel({
             variant={group === "artifact" ? "secondary" : "ghost"}
             className={
               group === "artifact"
-                ? "border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                ? "border border-brand-cyan bg-brand-soft text-brand-dark hover:bg-brand-soft"
                 : undefined
             }
             aria-label="Artifact and revisions"
@@ -604,7 +604,7 @@ export function ReviewPanel({
               variant={group === "review" ? "secondary" : "ghost"}
               className={
                 group === "review"
-                  ? "border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                  ? "border border-brand-cyan bg-brand-soft text-brand-dark hover:bg-brand-soft"
                   : undefined
               }
               aria-label="Review and mapping"

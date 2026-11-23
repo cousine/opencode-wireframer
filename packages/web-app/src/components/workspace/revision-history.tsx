@@ -94,7 +94,7 @@ export function RevisionHistory({
                     {revision.current ? (
                       <Badge
                         variant="secondary"
-                        className="bg-indigo-50 text-indigo-700"
+                        className="bg-brand-soft text-brand-dark"
                       >
                         latest
                       </Badge>
@@ -102,7 +102,7 @@ export function RevisionHistory({
                     {revision.kind === "baseline" ? (
                       <Badge
                         variant="outline"
-                        className="border-sky-200 text-sky-700"
+                        className="border-brand-cyan/50 text-brand-mid"
                       >
                         <Monitor aria-hidden />
                         current UI
@@ -188,7 +188,7 @@ export function RevisionHistory({
           type="button"
           size="sm"
           variant="ghost"
-          className="w-full shrink-0 justify-start text-violet-700 hover:bg-violet-50"
+          className="w-full shrink-0 justify-start text-brand-mid hover:bg-brand-soft"
           onClick={() => setDiffOpen(true)}
         >
           <GitCompare />

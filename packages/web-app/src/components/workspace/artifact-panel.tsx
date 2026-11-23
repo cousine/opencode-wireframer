@@ -31,14 +31,14 @@ export function ArtifactPanel({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <section className="shrink-0 space-y-1.5">
-        <SectionHeading icon={Boxes} iconClassName="text-indigo-600">
+        <SectionHeading icon={Boxes} iconClassName="text-brand">
           Artifact
         </SectionHeading>
         <ArtifactCard {...card} />
       </section>
 
       <section className="flex min-h-0 flex-1 flex-col gap-1.5">
-        <SectionHeading icon={GitBranch} iconClassName="text-violet-600">
+        <SectionHeading icon={GitBranch} iconClassName="text-brand-mid">
           Revisions
         </SectionHeading>
         <div className="min-h-0 flex-1">
