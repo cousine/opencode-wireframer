@@ -9,6 +9,7 @@ import {
   approveSuggestion,
   annotationStats,
   formatAnnotationsForPrompt,
+  hasApprovedSuggestion,
   hasReviewerReply,
   removeAnnotation,
   reopenAnnotation,
@@ -307,6 +308,8 @@ export function useWorkspaceBoard() {
   const attachAttemptRef = useRef<string | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestSceneRef = useRef<readonly OrderedExcalidrawElement[] | null>(null);
+  const lastRevisionKeyRef = useRef("");
+  const lastAnnotationsVersionRef = useRef<string | null>(null);
   const latestRef = useRef<{
     api: ExcalidrawImperativeAPI | null;
     remote: ArtifactPayload | null;
@@ -348,6 +351,13 @@ export function useWorkspaceBoard() {
     () =>
       annotationDocument.annotations.some((annotation) =>
         hasReviewerReply(annotation),
+      ),
+    [annotationDocument],
+  );
+  const hasApprovedSuggestions = useMemo(
+    () =>
+      annotationDocument.annotations.some((annotation) =>
+        hasApprovedSuggestion(annotation),
       ),
     [annotationDocument],
   );
@@ -395,7 +405,9 @@ export function useWorkspaceBoard() {
     activeRevisionCount > 1;
   const canSubmitReview =
     !!remote &&
-    (annotationCounts.open > 0 || hasReviewerReplies) &&
+    (annotationCounts.open > 0 ||
+      hasReviewerReplies ||
+      hasApprovedSuggestions) &&
     agentState?.status !== "working" &&
     !submittingReview;
 
@@ -485,7 +497,16 @@ export function useWorkspaceBoard() {
     setAnnotationDocument(payload.annotations);
     setDiffText(null);
     setDiffFromKind(null);
-    lastStateRef.current = `${payload.manifest.currentRevision}:${payload.manifest.revisions.length}:${payload.manifest.currentUi?.revisionId ?? ""}`;
+    const annotationsVersion = payload.manifest.revisions.reduce(
+      (latest, revision) =>
+        revision.annotationsUpdatedAt &&
+        revision.annotationsUpdatedAt > latest
+          ? revision.annotationsUpdatedAt
+          : latest,
+      "",
+    );
+    lastRevisionKeyRef.current = `${payload.manifest.currentRevision}:${payload.manifest.revisions.length}:${payload.manifest.currentUi?.revisionId ?? ""}`;
+    lastAnnotationsVersionRef.current = annotationsVersion || null;
 
     if (payload.board) {
       const restored = restoreBoard(payload.board);
@@ -499,7 +520,6 @@ export function useWorkspaceBoard() {
   }, []);
 
   const pollInFlightRef = useRef(false);
-  const lastStateRef = useRef("");
 
   const pollForUpdates = useCallback(async () => {
     if (
@@ -534,14 +554,38 @@ export function useWorkspaceBoard() {
       }
 
       const state = await loadArtifactState(current.manifest.artifactId);
-      const stateKey = `${state.currentRevision}:${state.revisionCount}:${state.currentUiRevision ?? ""}`;
-      if (stateKey === lastStateRef.current) {
+      const revisionKey = `${state.currentRevision}:${state.revisionCount}:${state.currentUiRevision ?? ""}`;
+      const annotationsVersion = state.annotationsVersion ?? null;
+      const revisionChanged =
+        revisionKey !== lastRevisionKeyRef.current;
+      const annotationsChanged =
+        annotationsVersion !== lastAnnotationsVersionRef.current;
+      if (!revisionChanged && !annotationsChanged) {
         return;
       }
-      lastStateRef.current = stateKey;
 
       const followingCurrent =
         current.revision.id === current.manifest.currentRevision;
+
+      if (!revisionChanged && annotationsChanged) {
+        const payload = followingCurrent
+          ? await loadArtifact(current.manifest.artifactId)
+          : await loadRevision(
+              current.manifest.artifactId,
+              current.revision.id,
+            );
+        applyPayload(payload);
+        await refreshHistory(current.manifest.artifactId);
+        notify({
+          kind: "success",
+          message: `Annotations for ${payload.revision.id} updated automatically.`,
+        });
+        return;
+      }
+
+      lastRevisionKeyRef.current = revisionKey;
+      lastAnnotationsVersionRef.current = annotationsVersion;
+
       if (!followingCurrent) {
         // The reviewer is inspecting an older revision. Keep it on screen and
         // only refresh the history so the new revision is selectable.
@@ -1333,7 +1377,7 @@ export function useWorkspaceBoard() {
         message:
           agentState?.status === "working"
             ? "Wait for the agent to finish its current run before submitting."
-            : "Add or reopen a note, or reply to a thread, before submitting.",
+            : "Add or reopen a note, reply to a thread, or approve a suggestion before submitting.",
       });
       return;
     }
@@ -1913,6 +1957,7 @@ export function useWorkspaceBoard() {
     feedbackAnnotations,
     feedbackCounts,
     hasReviewerReplies,
+    hasApprovedSuggestions,
     promptPreview,
     status,
     statusVariant,

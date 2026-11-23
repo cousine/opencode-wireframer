@@ -59,6 +59,8 @@ export interface ArtifactState {
   boardStatus: "pending" | "attached";
   approvedRevisionId: string | null;
   currentUiRevision: string | null;
+  /** Latest external agent annotation change across revisions. */
+  annotationsVersion: string | null;
   updatedAt: string;
 }
 

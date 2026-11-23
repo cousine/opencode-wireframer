@@ -376,6 +376,39 @@ describe("artifact store", () => {
     ).rejects.toThrow(/unknown revision "rev-404"/);
   });
 
+  it("bumps the annotation version only for external writes", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    const created = await store.createDocumentArtifact({ document });
+    const version = created.revisions[0]?.annotationsUpdatedAt;
+    expect(version).toBeTruthy();
+
+    const annotations = addAnnotation(
+      createAnnotationDocument({
+        artifactId: document.id,
+        revisionId: "rev-001",
+      }),
+      {
+        kind: "pin",
+        target: { screenId: "api-keys", wireframeElementId: "create-key" },
+        rect: { x: 1, y: 2, width: 24, height: 24 },
+        body: "Local edit",
+      },
+    );
+    await store.saveAnnotations(document.id, "rev-001", annotations);
+    expect(
+      (await store.readManifest(document.id)).revisions[0]
+        ?.annotationsUpdatedAt,
+    ).toBe(version);
+
+    await store.saveAnnotations(document.id, "rev-001", annotations, {
+      external: true,
+    });
+    const updated = await store.readManifest(document.id);
+    expect(updated.revisions[0]?.annotationsUpdatedAt).not.toBe(version);
+    expect(updated.updatedAt).toBe(updated.revisions[0]?.annotationsUpdatedAt);
+  });
+
   it("records review submissions and marks them delivered", async () => {
     const store = makeStore();
     const document = createSettingsApiKeysDocument();

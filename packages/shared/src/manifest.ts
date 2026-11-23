@@ -35,6 +35,8 @@ export interface RevisionEntry {
   basedOn?: string;
   /** OpenCode session that generated the revision, when known. */
   createdBySession?: string;
+  /** Last time an external agent changed this revision's annotations. */
+  annotationsUpdatedAt?: string;
 }
 
 export interface ApprovalRecord {
@@ -89,6 +91,7 @@ export const RevisionEntrySchema: z.ZodType<RevisionEntry> = z.object({
   discardedAt: z.string().optional(),
   basedOn: z.string().regex(REVISION_ID_PATTERN).optional(),
   createdBySession: z.string().min(1).max(200).optional(),
+  annotationsUpdatedAt: z.string().optional(),
 });
 
 export const ApprovalRecordSchema: z.ZodType<ApprovalRecord> = z.object({

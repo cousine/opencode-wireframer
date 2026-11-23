@@ -821,6 +821,7 @@ export class ArtifactStore {
     artifactId: string,
     revisionId: string,
     annotations: AnnotationDocument,
+    options?: { external?: boolean },
   ): Promise<AnnotationDocument> {
     const parsed = parseAnnotationDocument(annotations);
     if (parsed.artifactId !== artifactId) {
@@ -840,10 +841,36 @@ export class ArtifactStore {
       if (!entry) {
         throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
       }
-      await writeFileAtomic(
-        join(this.artifactDir(artifactId), entry.annotationsFile),
-        `${serializeAnnotationDocument(parsed)}\n`,
+      const annotationsPath = join(
+        this.artifactDir(artifactId),
+        entry.annotationsFile,
       );
+      const serialized = `${serializeAnnotationDocument(parsed)}\n`;
+      let existing: string | null = null;
+      try {
+        existing = await readFile(annotationsPath, "utf8");
+      } catch {
+        existing = null;
+      }
+      if (existing !== serialized) {
+        await writeFileAtomic(annotationsPath, serialized);
+      }
+      if (options?.external) {
+        const updatedAt = this.now().toISOString();
+        const updated: ArtifactManifest = {
+          ...manifest,
+          updatedAt,
+          revisions: manifest.revisions.map((item) =>
+            item.id === revisionId
+              ? { ...item, annotationsUpdatedAt: updatedAt }
+              : item,
+          ),
+        };
+        await writeFileAtomic(
+          join(this.artifactDir(artifactId), "manifest.json"),
+          `${JSON.stringify(updated, null, 2)}\n`,
+        );
+      }
       return parsed;
     });
   }
@@ -1004,6 +1031,7 @@ export class ArtifactStore {
       ...(input.createdBySession
         ? { createdBySession: input.createdBySession }
         : {}),
+      annotationsUpdatedAt: input.timestamp,
     };
 
     const directory = this.artifactDir(artifactId);

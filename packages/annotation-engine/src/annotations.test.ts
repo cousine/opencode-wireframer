@@ -7,6 +7,7 @@ import {
   approveSuggestion,
   annotationSource,
   annotationStats,
+  hasApprovedSuggestion,
   hasReviewerReply,
   createAnnotationDocument,
   formatAnnotationsForPrompt,
@@ -196,6 +197,7 @@ describe("annotation document", () => {
       approvedBy: "Ada",
       selectedOption: "Use a shorter title",
     });
+    expect(hasApprovedSuggestion(approved.annotations[0]!)).toBe(true);
     expect(approved.annotations[0]?.suggestion).toMatchObject({
       approved: true,
       approvedBy: "Ada",

@@ -74,6 +74,14 @@ export class ArtifactService {
     const approved = manifest.approvals.some(
       (approval) => approval.revisionId === manifest.currentRevision,
     );
+    const annotationsVersion = manifest.revisions.reduce(
+      (latest, revision) =>
+        revision.annotationsUpdatedAt &&
+        revision.annotationsUpdatedAt > latest
+          ? revision.annotationsUpdatedAt
+          : latest,
+      "",
+    );
     return {
       artifactId,
       currentRevision: manifest.currentRevision,
@@ -81,6 +89,7 @@ export class ArtifactService {
       boardStatus: boardStatusOf(entry),
       approvedRevisionId: approved ? manifest.currentRevision : null,
       currentUiRevision: manifest.currentUi?.revisionId ?? null,
+      annotationsVersion: annotationsVersion || null,
       updatedAt: manifest.updatedAt,
     };
   }

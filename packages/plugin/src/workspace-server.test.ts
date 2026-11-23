@@ -143,6 +143,7 @@ describe("workspace server", () => {
       boardStatus: "pending",
       approvedRevisionId: null,
       currentUiRevision: null,
+      annotationsVersion: expect.any(String),
       updatedAt: expect.any(String),
     });
 

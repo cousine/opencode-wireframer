@@ -565,6 +565,11 @@ export function hasReviewerReply(annotation: Annotation): boolean {
   );
 }
 
+/** True when the reviewer approved a suggestion on the revision. */
+export function hasApprovedSuggestion(annotation: Annotation): boolean {
+  return annotation.suggestion?.approved === true;
+}
+
 /** Agent feedback threads that a reviewer has replied to. */
 export function agentThreadsWithReviewerReplies(
   document: AnnotationDocument,

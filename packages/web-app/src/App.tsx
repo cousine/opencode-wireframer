@@ -43,8 +43,9 @@ export function App() {
       : workspace.viewedDiscarded
         ? "Discarded revisions cannot be submitted."
         : workspace.annotationCounts.open === 0 &&
-            !workspace.hasReviewerReplies
-          ? "Add or reopen a note, or reply to a thread, before submitting."
+            !workspace.hasReviewerReplies &&
+            !workspace.hasApprovedSuggestions
+          ? "Add or reopen a note, reply to a thread, or approve a suggestion before submitting."
           : workspace.agentState?.status === "working"
             ? "Wait for the agent to finish its current run before submitting."
             : null;

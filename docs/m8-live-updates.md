@@ -416,6 +416,13 @@ Annotations are threads as of `plugin-workspace` rev-012:
   replies use amber/blue attribution like their root notes.
 - A reviewer reply to an agent thread is review input: it is included in the
   prompt and enables **Submit review to agent** once the agent is idle.
+- Agent tool writes bump a revision `annotationsUpdatedAt` version. The
+  workspace state endpoint exposes the latest value and the UI reloads the
+  viewed revision when it changes, so agent feedback and suggestions appear
+  without a manual reload. Local workspace saves do not bump the version, so
+  autosave does not trigger reload loops.
+- Approving a suggestion also counts as review input and enables **Submit
+  review to agent** once the agent is idle.
 - Either side can reply to a note created by either side.
 - Agents reply through `wireframe_feedback` (`action: "reply"`) and can list
   the thread with `action: "list"`; humans reply in the card.
@@ -478,9 +485,9 @@ approval before implementation.
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 213 tests across 30 files |
+| `bun run test` | 214 tests across 30 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
-| `bun run test:browser` | 8 Playwright tests pass, including toasts and artifact persistence |
+| `bun run test:browser` | 9 Playwright tests pass, including agent annotation auto-reload |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
 
 ## Deliberate limitations

@@ -1357,7 +1357,9 @@ export function createWireframeTools(
             author: stringInput(input, "author") ?? "agent",
             source: "agent",
           });
-          await store.saveAnnotations(artifactId, revisionId, next);
+          await store.saveAnnotations(artifactId, revisionId, next, {
+            external: true,
+          });
           const updated = next.annotations.find(
             (item) => item.id === annotationId,
           );
@@ -1415,7 +1417,9 @@ export function createWireframeTools(
             };
           }
           const next = resolveAnnotation(revision.annotations, feedbackId);
-          await store.saveAnnotations(artifactId, revisionId, next);
+          await store.saveAnnotations(artifactId, revisionId, next, {
+            external: true,
+          });
           return {
             content: `Resolved agent feedback ${feedbackId} on ${artifactId} ${revisionId}.`,
             metadata: {
@@ -1604,7 +1608,9 @@ export function createWireframeTools(
               }
             : {}),
         });
-        await store.saveAnnotations(artifactId, revisionId, next);
+        await store.saveAnnotations(artifactId, revisionId, next, {
+          external: true,
+        });
         const created = next.annotations[next.annotations.length - 1]!;
 
         return {
