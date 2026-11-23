@@ -222,20 +222,39 @@ function column(id: string, children: LayoutChild[], gap = 6): LayoutChild {
   return { id, type: "column", gap, children };
 }
 
+/** Thin dark left border that runs the full height of the sidebar. */
+function sidebarLeftBorder(prefix: string, height: number): LayoutChild {
+  const id = (name: string) => (prefix ? `${prefix}-${name}` : name);
+  return {
+    id: id("sidebar-left-border"),
+    type: "container",
+    width: 4,
+    height,
+    padding: 0,
+    gap: 0,
+    background: "#4b5563",
+    children: [
+      text(id("sidebar-left-border-fill"), " ", { width: 1, height: 1 }),
+    ],
+  };
+}
+
 /** Vertical icon rail for the sidebar groups. */
 function sidebarRail(
   prefix: string,
   active: "artifact" | "agent" | "review",
-  options: { badge?: number; working?: boolean } = {},
+  options: { badge?: number; working?: boolean; height: number },
 ): LayoutChild {
   const id = (name: string) => (prefix ? `${prefix}-${name}` : name);
   const variant = (tab: typeof active) =>
     active === tab ? "secondary" : "ghost";
-  const { badge, working } = options;
+  const { badge, working, height } = options;
   return {
     id: id("sidebar-rail"),
     type: "container",
     width: 64,
+    height,
+    background: "#e5e7eb",
     padding: 6,
     gap: 8,
     align: "end",
@@ -687,7 +706,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Tabbed sidebar: vertical icon tabs sit on the right edge for Artifact & revisions, Agent and Review/Mapping. This screen shows the Review/Mapping group with its Review inner tab; the second inner tab is Elements. The agent card has its own tab. Submit review sits above the Selected target card in a pinned block and stays visible while the review list scrolls. Hovering a rail tab shows its name in a tooltip. The Agent tab shows a progress circle while the agent is working. The sidebar surface is a darker gray than the canvas. When Review/Mapping is inactive and new agent annotations arrive, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Agent, Elements and Artifact screens for the other states.",
+          "Tabbed sidebar: vertical icon tabs sit on the right edge for Artifact & revisions, Agent and Review/Mapping. This screen shows the Review/Mapping group with its Review inner tab; the second inner tab is Elements. The agent card has its own tab. Submit review sits above the Selected target card in a pinned block and stays visible while the review list scrolls. Hovering a rail tab shows its name in a tooltip. The Agent tab shows a progress circle while the agent is working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. When Review/Mapping is inactive and new agent annotations arrive, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Agent, Elements and Artifact screens for the other states.",
         layout: {
           type: "column",
           gap: 0,
@@ -765,7 +784,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   type: "container",
                   width: 344,
                   height: 916,
-                  background: "#e5e7eb",
+                  background: "#f3f4f6",
                   padding: 0,
                   gap: 0,
                   children: [
@@ -775,10 +794,11 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                       gap: 0,
                       align: "stretch",
                       children: [
+                        sidebarLeftBorder("", 916),
                         {
                           id: "sidebar-content",
                           type: "container",
-                          width: 280,
+                          width: 276,
                           padding: 12,
                           gap: 6,
                           children: [
@@ -788,7 +808,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                             annotations,
                           ],
                         },
-                        sidebarRail("", "review", { working: true }),
+                        sidebarRail("", "review", { working: true, height: 916 }),
                       ],
                     },
                   ],
@@ -803,7 +823,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Agent",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Agent group active. The agent card owns the status, agent/model selects, Reconnect when disconnected and a horizontal Interrupt / Submit review row. A hover tooltip shows the Agent tab name; every rail tab has an equivalent tooltip with its own name. The Agent tab shows a progress circle while the agent is working. The sidebar surface is a darker gray than the canvas. The Review/Mapping rail tab is inactive and shows the new-agent-annotation badge. Artifact & revisions remains a separate group.",
+          "Agent group active. The agent card owns the status, agent/model selects, Reconnect when disconnected and a horizontal Interrupt / Submit review row. A hover tooltip shows the Agent tab name; every rail tab has an equivalent tooltip with its own name. The Agent tab shows a progress circle while the agent is working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. The Review/Mapping rail tab is inactive and shows the new-agent-annotation badge. Artifact & revisions remains a separate group.",
         layout: {
           type: "column",
           gap: 0,
@@ -845,7 +865,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   type: "container",
                   width: 344,
                   height: 948,
-                  background: "#e5e7eb",
+                  background: "#f3f4f6",
                   padding: 0,
                   gap: 0,
                   children: [
@@ -855,10 +875,11 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                       gap: 0,
                       align: "stretch",
                       children: [
+                        sidebarLeftBorder("agent", 948),
                         {
                           id: "agent-sidebar-content",
                           type: "container",
-                          width: 280,
+                          width: 276,
                           padding: 12,
                           gap: 6,
                           children: [
@@ -881,7 +902,11 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                             agentCard,
                           ],
                         },
-                        sidebarRail("agent", "agent", { badge: 3, working: true }),
+                        sidebarRail("agent", "agent", {
+                          badge: 3,
+                          working: true,
+                          height: 948,
+                        }),
                       ],
                     },
                   ],
@@ -896,7 +921,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Elements",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Review/Mapping group active on the Elements inner tab. The selected canvas target is highlighted in the mapping list; the selected row is filled and marked selected. Submit review is pinned above Selected target in the Review tab. Rail tabs reveal their names on hover, the Agent tab shows a progress circle while working and the sidebar uses a darker gray surface. The Artifact & revisions and Agent rail tabs are inactive. The Review tab remains available for annotations.",
+          "Review/Mapping group active on the Elements inner tab. The selected canvas target is highlighted in the mapping list; the selected row is filled and marked selected. Submit review is pinned above Selected target in the Review tab. Rail tabs reveal their names on hover and the Agent tab shows a progress circle while working. The sidebar uses a light gray surface with a dark gray left border, and the rail has its own darker surface across the full height. The Artifact & revisions and Agent rail tabs are inactive. The Review tab remains available for annotations.",
         layout: {
           type: "column",
           gap: 0,
@@ -938,7 +963,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   type: "container",
                   width: 344,
                   height: 948,
-                  background: "#e5e7eb",
+                  background: "#f3f4f6",
                   padding: 0,
                   gap: 0,
                   children: [
@@ -948,10 +973,11 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                       gap: 0,
                       align: "stretch",
                       children: [
+                        sidebarLeftBorder("map", 948),
                         {
                           id: "map-sidebar-content",
                           type: "container",
-                          width: 280,
+                          width: 276,
                           padding: 12,
                           gap: 6,
                           children: [
@@ -1005,7 +1031,10 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                             },
                           ],
                         },
-                        sidebarRail("map", "review", { working: true }),
+                        sidebarRail("map", "review", {
+                          working: true,
+                          height: 948,
+                        }),
                       ],
                     },
                   ],
@@ -1020,7 +1049,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Artifact & revisions",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Artifact & revisions group active. The panel is flattened: Artifact is a fixed section at the top and Revisions takes the remaining height and scrolls internally. The active rail tab is filled and clearly highlighted; rail tabs reveal their names on hover and the Agent tab shows a progress circle while working. The sidebar surface is a darker gray than the canvas. The Review/Mapping tab is inactive and shows a speech-bubble icon with a badge for new agent annotations. The viewed revision is marked latest; current-ui remains separate.",
+          "Artifact & revisions group active. The panel is flattened: Artifact is a fixed section at the top and Revisions takes the remaining height and scrolls internally. The active rail tab is filled and clearly highlighted; rail tabs reveal their names on hover and the Agent tab shows a progress circle while working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. The Review/Mapping tab is inactive and shows a speech-bubble icon with a badge for new agent annotations. The viewed revision is marked latest; current-ui remains separate.",
         layout: {
           type: "column",
           gap: 0,
@@ -1062,7 +1091,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   type: "container",
                   width: 344,
                   height: 948,
-                  background: "#e5e7eb",
+                  background: "#f3f4f6",
                   padding: 0,
                   gap: 0,
                   children: [
@@ -1072,15 +1101,20 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                       gap: 0,
                       align: "stretch",
                       children: [
+                        sidebarLeftBorder("art", 948),
                         {
                           id: "art-sidebar-content",
                           type: "container",
-                          width: 280,
+                          width: 276,
                           padding: 12,
                           gap: 6,
                           children: [artifactPanel],
                         },
-                        sidebarRail("art", "artifact", { badge: 3, working: true }),
+                        sidebarRail("art", "artifact", {
+                          badge: 3,
+                          working: true,
+                          height: 948,
+                        }),
                       ],
                     },
                   ],
