@@ -190,7 +190,11 @@ describe("ReviewPanel", () => {
     expect(
       screen.getByRole("button", { name: "Artifact and revisions" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("page-header")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("row", {
+        name: "Select page-header on the canvas",
+      }),
+    ).not.toBeInTheDocument();
 
     await showArtifactGroup();
     expect(screen.getByText("API Key Management")).toBeInTheDocument();
@@ -517,7 +521,7 @@ describe("ReviewPanel", () => {
     expect(screen.getByTestId("agent-progress")).toBeInTheDocument();
   });
 
-  it("highlights the selected target in the elements list", async () => {
+  it("keeps the selected target highlighted while another row is hovered", async () => {
     renderPanel({
       selectedRefs: [
         {
@@ -528,6 +532,7 @@ describe("ReviewPanel", () => {
           primitive: "button",
         },
       ],
+      highlightedSemanticId: "page-header",
       mapping: [
         {
           semanticId: "create-key",
@@ -538,6 +543,15 @@ describe("ReviewPanel", () => {
           parentId: null,
           children: [],
         },
+        {
+          semanticId: "page-header",
+          screenId: "api-keys",
+          primitive: "header",
+          objectCount: 1,
+          types: ["text"],
+          parentId: null,
+          children: [],
+        },
       ],
     });
 
@@ -545,7 +559,56 @@ describe("ReviewPanel", () => {
 
     expect(
       screen.getByRole("row", { name: "Select create-key on the canvas" }),
+    ).toHaveAttribute("data-selected", "true");
+    expect(
+      screen.getByRole("row", { name: "Select page-header on the canvas" }),
     ).toHaveAttribute("data-highlighted", "true");
+  });
+
+  it("keeps the elements list state across tabs and groups", async () => {
+    renderPanel({
+      mapping: [
+        {
+          semanticId: "api-keys",
+          screenId: "api-keys",
+          primitive: "frame",
+          objectCount: 1,
+          types: ["frame"],
+          parentId: null,
+          children: [
+            {
+              semanticId: "page-header",
+              screenId: "api-keys",
+              primitive: "header",
+              objectCount: 1,
+              types: ["text"],
+              parentId: "api-keys",
+              children: [],
+            },
+          ],
+        },
+      ],
+    });
+
+    await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Collapse api-keys" }),
+    );
+    expect(screen.queryByText("page-header")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Review" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
+    expect(screen.queryByText("page-header")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Agent" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Review and mapping" }),
+    );
+    expect(screen.getByRole("tab", { name: "Elements" })).toHaveAttribute(
+      "data-state",
+      "active",
+    );
+    expect(screen.queryByText("page-header")).not.toBeInTheDocument();
   });
 
   it("shows a multi-element selection", () => {

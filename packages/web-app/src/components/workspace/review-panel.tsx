@@ -296,7 +296,6 @@ export function ReviewPanel({
     selectedRefs.length === 1
       ? (selectedRefs[0]?.wireframeElementId ?? selectedRefs[0]?.screenId ?? null)
       : null;
-  const mappingHighlight = highlightedSemanticId ?? selectedMappingId;
 
   const artifactGroup = (
     <ArtifactPanel
@@ -388,6 +387,8 @@ export function ReviewPanel({
 
         <TabsContent
           value="review"
+          forceMount
+          hidden={tab !== "review"}
           className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1"
         >
           <section className="space-y-2">
@@ -460,13 +461,16 @@ export function ReviewPanel({
 
         <TabsContent
           value="mapping"
+          forceMount
+          hidden={tab !== "mapping"}
           className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1"
         >
           <section className="space-y-2">
             <SectionHeading icon={ListTree}>Semantic id mapping</SectionHeading>
             <SemanticMappingTable
               rows={mapping}
-              highlightedSemanticId={mappingHighlight}
+              selectedSemanticId={selectedMappingId}
+              highlightedSemanticId={highlightedSemanticId}
               onHighlight={onHighlightMapping}
               onSelect={(semanticId) => {
                 onSelectMapping(semanticId);
@@ -499,38 +503,43 @@ export function ReviewPanel({
         aria-valuenow={sidebarWidth}
         tabIndex={0}
         data-testid="sidebar-resize-handle"
-        className="group flex w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-gray-600 outline-none transition-colors hover:bg-gray-700 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+        className="group flex w-1 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-gray-600 outline-none transition-colors hover:bg-gray-700 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
         onPointerDown={startResize}
         onPointerMove={moveResize}
         onPointerUp={endResize}
         onPointerCancel={endResize}
         onKeyDown={resizeFromKeyboard}
       >
-        <span className="pointer-events-none flex h-10 w-1.5 items-center justify-center rounded-full bg-gray-200 text-[9px] leading-none text-gray-700 shadow-sm">
-          ⋮
-        </span>
+        <span className="pointer-events-none h-10 w-0.5 rounded-full bg-gray-300 shadow-sm" />
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div
-          className={cn(
-            "min-h-0 min-w-0 flex-1 p-3",
-            group === "agent"
-              ? "overflow-x-hidden overflow-y-auto"
-              : "flex flex-col overflow-hidden",
-          )}
-        >
-          {group === "artifact"
-            ? artifactGroup
-            : group === "agent"
-              ? agentGroup
-              : reviewGroup}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
+          {group === "artifact" ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              {artifactGroup}
+            </div>
+          ) : null}
+          {group === "agent" ? (
+            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+              {agentGroup}
+            </div>
+          ) : null}
+          <div
+            hidden={group !== "review"}
+            className={cn(
+              "min-h-0 flex-1 flex-col",
+              group === "review" ? "flex" : "hidden",
+            )}
+          >
+            {reviewGroup}
+          </div>
         </div>
       </div>
 
       <nav
         aria-label="Sidebar groups"
-        className="flex w-11 shrink-0 flex-col items-center gap-2 border-l bg-gray-200 p-2"
+        className="flex w-[52px] shrink-0 flex-col items-center gap-2 border-l bg-gray-200 p-2"
       >
         <div className="relative">
           <Tooltip content="Agent" align="end">

@@ -75,6 +75,48 @@ describe("SemanticMappingTable", () => {
     expect(onSelect).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the selected row while another row is highlighted", () => {
+    render(
+      <SemanticMappingTable
+        rows={[
+          {
+            semanticId: "create-key",
+            screenId: "api-keys",
+            primitive: "button",
+            objectCount: 2,
+            types: ["rectangle", "text"],
+            parentId: null,
+            children: [],
+          },
+          {
+            semanticId: "page-header",
+            screenId: "api-keys",
+            primitive: "header",
+            objectCount: 1,
+            types: ["text"],
+            parentId: null,
+            children: [],
+          },
+        ]}
+        selectedSemanticId="create-key"
+        highlightedSemanticId="page-header"
+        onSelect={() => {}}
+      />,
+    );
+
+    const selected = screen.getByRole("row", {
+      name: "Select create-key on the canvas",
+    });
+    const hovered = screen.getByRole("row", {
+      name: "Select page-header on the canvas",
+    });
+
+    expect(selected).toHaveAttribute("data-selected", "true");
+    expect(selected).not.toHaveAttribute("data-highlighted");
+    expect(hovered).toHaveAttribute("data-highlighted", "true");
+    expect(hovered).not.toHaveAttribute("data-selected");
+  });
+
   it("collapses and expands children with +/- nodes", async () => {
     const user = userEvent.setup();
     render(

@@ -52,9 +52,9 @@ implementation plan.
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live
   indicator use lucide icons consistently.
-- Resizable sidebar: a dark left drag handle resizes and remembers the width;
-  the content column stays fixed-width so a vertical scrollbar cannot push the
-  rail off-screen.
+- Resizable sidebar: a slim dark left drag handle resizes and remembers the
+  width; the content column stays fixed-width so a vertical scrollbar cannot
+  push the rail off-screen. The rail reserves right padding for count badges.
 - Vertical sidebar groups: a right-aligned icon rail ordered Agent, Artifact &
   revisions, then Review switches between a flattened Artifact & revisions
   group (fixed artifact section, full-height revision history, latest/current-ui
@@ -64,6 +64,8 @@ implementation plan.
   Agent tab shows a progress circle while working, and the Review tab shows a
   badge for annotations not yet submitted. The light sidebar and darker rail
   separate from the canvas, and the status footer is replaced by toasts.
+  The Elements list keeps its expansion and scroll state, and its selected row
+  stays highlighted while other rows are hovered.
 - Searchable dropdowns for artifacts, agents and models, plus hover/focus
   tooltips on the top-bar actions.
 - Mapping tree: semantic ids nest under their screen/containers with +/- nodes;
@@ -77,9 +79,10 @@ implementation plan.
   card and is enabled only for the approved current revision while the agent is
   idle and the revision is not already `current-ui`. Approval toggles to
   **Disapprove revision** until the revision is built.
-- Revision prompt and semantic diff open in accessible modal dialogs with
-  Copy and Close actions. Clicking a canvas annotation switches to Review and
-  scrolls its card into view.
+- Revision prompt and semantic diff open from proper buttons in accessible
+  modal dialogs with Copy and Close actions. Clicking a canvas annotation
+  switches to Review and scrolls its card into view. Canvas highlights are
+  clipped to the board, so they never change page height or add a scrollbar.
 - Agent feedback: `wireframe_feedback` adds/list/resolves blue agent notes on
   the board; they inform the reviewer without counting as review notes or
   blocking approval.

@@ -409,7 +409,7 @@ export function BoardCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative h-full w-full"
+      className="relative h-full w-full overflow-hidden"
       data-testid="board-canvas"
     >
       <Excalidraw

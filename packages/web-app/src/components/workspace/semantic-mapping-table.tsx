@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 
 export interface SemanticMappingTableProps {
   rows: MappingTreeNode[];
+  /** Persistent row for the canvas selection. */
+  selectedSemanticId?: string | null;
+  /** Temporary row for the current hover/focus preview. */
   highlightedSemanticId?: string | null;
   onHighlight?: (semanticId: string | null) => void;
   onSelect?: (semanticId: string) => void;
@@ -13,6 +16,7 @@ export interface SemanticMappingTableProps {
 
 export function SemanticMappingTable({
   rows,
+  selectedSemanticId,
   highlightedSemanticId,
   onHighlight,
   onSelect,
@@ -55,6 +59,7 @@ export function SemanticMappingTable({
       const hasChildren = node.children.length > 0;
       const isCollapsed = collapsed.has(node.semanticId);
       const highlighted = highlightedSemanticId === node.semanticId;
+      const selected = selectedSemanticId === node.semanticId;
 
       return (
         <Fragment key={node.semanticId}>
@@ -63,6 +68,7 @@ export function SemanticMappingTable({
             aria-label={
               onSelect ? `Select ${node.semanticId} on the canvas` : undefined
             }
+            data-selected={selected ? "true" : undefined}
             data-highlighted={highlighted ? "true" : undefined}
             onMouseEnter={() => onHighlight?.(node.semanticId)}
             onMouseLeave={() => onHighlight?.(null)}
@@ -79,7 +85,9 @@ export function SemanticMappingTable({
               "border-t align-top transition-colors",
               onSelect &&
                 "cursor-pointer outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
-              highlighted && "bg-amber-50",
+              selected && "bg-amber-100/80",
+              highlighted && !selected && "bg-amber-50",
+              highlighted && selected && "bg-amber-100",
             )}
           >
             <td

@@ -244,6 +244,26 @@ test("renders a pending revision, attaches the board and persists annotations", 
     page.getByText("Target: create-key · button"),
   ).toBeVisible();
 
+  // The selected mapping row persists while another row is hovered, and the
+  // board highlight does not change the page height.
+  await page.getByRole("tab", { name: "Elements" }).click();
+  const selectedMapping = page.locator('[data-selected="true"]');
+  await expect(selectedMapping).toContainText("create-key");
+  const otherMapping = page.getByRole("row", {
+    name: "Select page-header on the canvas",
+  });
+  const heightBefore = await page.evaluate(
+    () => document.documentElement.scrollHeight,
+  );
+  await otherMapping.hover();
+  await page.waitForTimeout(250);
+  await expect(selectedMapping).toContainText("create-key");
+  await expect(otherMapping).toHaveAttribute("data-highlighted", "true");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight),
+  ).toBe(heightBefore);
+  await page.getByRole("tab", { name: "Review" }).click();
+
   // The submit action stays pinned while the review list scrolls.
   const pinnedSubmit = page.getByTestId("pinned-review-submission");
   const pinnedBefore = await pinnedSubmit.boundingBox();

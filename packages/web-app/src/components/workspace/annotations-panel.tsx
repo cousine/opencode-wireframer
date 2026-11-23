@@ -141,7 +141,7 @@ export function AnnotationsPanel({
       <Button
         type="button"
         size="sm"
-        variant="ghost"
+        variant="secondary"
         className="w-full justify-start"
         onClick={() => setPromptOpen(true)}
       >
