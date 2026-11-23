@@ -126,6 +126,7 @@ function registerTools(
   workspaceUrl: () => string | null,
   openWorkspace: boolean,
   onSession: (sessionID: string) => void,
+  hasActiveConnection: () => boolean,
 ): void {
   editor.namespace({
     name: WIREFRAME_NAMESPACE,
@@ -134,7 +135,15 @@ function registerTools(
 
   for (const tool of createWireframeTools(store, {
     workspaceUrl,
-    ...(openWorkspace ? { openWorkspace: openWorkspaceUrl } : {}),
+    ...(openWorkspace
+      ? {
+          openWorkspace: (url: string) => {
+            if (!hasActiveConnection()) {
+              openWorkspaceUrl(url);
+            }
+          },
+        }
+      : {}),
   })) {
     const wrapped = {
       ...tool,
@@ -562,6 +571,7 @@ export function createWireframerPlugin(
           (sessionID) => {
             lastSessionID = sessionID;
           },
+          () => server?.hasActiveConnection() ?? false,
         ),
       );
       await registerSkill(ctx, options.skillPath);
@@ -632,6 +642,7 @@ export default Plugin.define({
         (sessionID) => {
           lastSessionID = sessionID;
         },
+        () => server?.hasActiveConnection() ?? false,
       ),
     );
     await registerSkill(ctx);

@@ -24,6 +24,7 @@ describe("AnnotationCard", () => {
         index={1}
         reviewer=""
         onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
@@ -46,6 +47,7 @@ describe("AnnotationCard", () => {
         index={1}
         reviewer=""
         onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
         onToggleStatus={onToggleStatus}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
@@ -54,6 +56,75 @@ describe("AnnotationCard", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Resolve" }));
     expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
+  });
+
+  it("selects and approves an agent suggestion", async () => {
+    const onApproveSuggestion = vi.fn();
+    const suggestion = {
+      ...annotation,
+      source: "agent" as const,
+      suggestion: {
+        options: ["Keep the current copy", "Use a shorter title"],
+      },
+    };
+    render(
+      <AnnotationCard
+        annotation={suggestion}
+        index={1}
+        reviewer="Ada"
+        onReply={vi.fn()}
+        onApproveSuggestion={onApproveSuggestion}
+        onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    const approve = screen.getByRole("button", {
+      name: "Approve suggestion",
+    });
+    expect(approve).toBeDisabled();
+
+    await userEvent.click(screen.getByLabelText("Use a shorter title"));
+    expect(approve).toBeEnabled();
+    await userEvent.click(approve);
+    expect(onApproveSuggestion).toHaveBeenCalledWith(
+      "ann-001",
+      "Use a shorter title",
+    );
+  });
+
+  it("shows an approved suggestion without the approve action", () => {
+    render(
+      <AnnotationCard
+        annotation={{
+          ...annotation,
+          source: "agent",
+          suggestion: {
+            options: ["Keep the current copy", "Use a shorter title"],
+            approved: true,
+            approvedAt: "2026-11-23T07:00:00.000Z",
+            approvedBy: "Ada",
+            selectedOption: "Use a shorter title",
+          },
+        }}
+        index={1}
+        reviewer=""
+        onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Suggestion approved")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Selected: Use a shorter title/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Approve suggestion" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows thread replies and sends a human reply", async () => {
@@ -82,6 +153,7 @@ describe("AnnotationCard", () => {
         index={1}
         reviewer="Ada"
         onReply={onReply}
+        onApproveSuggestion={vi.fn()}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
@@ -114,6 +186,7 @@ describe("AnnotationCard", () => {
         index={2}
         reviewer=""
         onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
         onToggleStatus={onToggleStatus}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
@@ -134,6 +207,7 @@ describe("AnnotationCard", () => {
         index={1}
         reviewer=""
         onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
         onSelect={onSelect}
         onToggleStatus={onToggleStatus}
         onUpdateBody={vi.fn()}
@@ -157,6 +231,7 @@ describe("AnnotationCard", () => {
         index={1}
         reviewer=""
         onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
         flashing
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
@@ -182,6 +257,7 @@ describe("AnnotationCard", () => {
         index={1}
         reviewer=""
         onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
@@ -202,6 +278,7 @@ describe("AnnotationCard", () => {
         index={1}
         reviewer=""
         onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
         onToggleStatus={vi.fn()}
         onUpdateBody={onUpdateBody}
         onDelete={vi.fn()}
@@ -226,6 +303,7 @@ describe("AnnotationCard", () => {
         index={1}
         reviewer=""
         onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={onDelete}
@@ -248,6 +326,7 @@ describe("AnnotationCard", () => {
         index={1}
         reviewer=""
         onReply={vi.fn()}
+        onApproveSuggestion={vi.fn()}
         onToggleStatus={onToggleStatus}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}

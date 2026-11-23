@@ -49,6 +49,10 @@ export interface ReviewPanelProps {
   onSelectMapping: (semanticId: string) => void;
   onFocusAnnotation: (annotationId: string) => void;
   onReplyAnnotation: (annotationId: string, body: string) => void;
+  onApproveSuggestion: (
+    annotationId: string,
+    selectedOption?: string,
+  ) => void;
   revisions: RevisionSummary[];
   viewedRevisionId: string | null;
   canApprove: boolean;
@@ -114,6 +118,7 @@ export function ReviewPanel({
   onSelectMapping,
   onFocusAnnotation,
   onReplyAnnotation,
+  onApproveSuggestion,
   revisions,
   viewedRevisionId,
   canApprove,
@@ -294,6 +299,7 @@ export function ReviewPanel({
               flashNonce={annotationFlash}
               reviewer={reviewer}
               onReply={onReplyAnnotation}
+              onApproveSuggestion={onApproveSuggestion}
               onToggleStatus={onToggleAnnotation}
               onUpdateBody={onUpdateAnnotation}
               onDelete={onDeleteAnnotation}

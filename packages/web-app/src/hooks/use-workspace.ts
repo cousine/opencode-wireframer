@@ -6,6 +6,7 @@ import {
   addAnnotation,
   addReply,
   agentFeedback,
+  approveSuggestion,
   annotationStats,
   formatAnnotationsForPrompt,
   hasReviewerReply,
@@ -36,11 +37,14 @@ import {
 } from "@wireframer/board-adapter";
 import { bringAnnotationToFront } from "@/lib/annotation-focus";
 import type { InlineAnnotationInput } from "@/lib/annotation-tool";
+import type { ToastMessage } from "@/lib/toast";
 import { selectionArea, selectionBounds } from "@/lib/selection";
 import {
   approveRevision as approveArtifactRevision,
   buildApprovedRevision,
   discardRevision as discardArtifactRevision,
+  disconnectWorkspace,
+  heartbeatWorkspace,
   interruptAgentSession,
   listArtifacts,
   loadAgentCatalog,
@@ -75,6 +79,7 @@ import {
 export const SNAPSHOT_STORAGE_KEY = "wireframer.workspace.snapshot";
 export const WORKSPACE_REVISION_ID = "rev-001";
 export const REVIEWER_STORAGE_KEY = "wireframer.reviewer";
+export const SELECTED_ARTIFACT_STORAGE_KEY = "wireframer.selected-artifact";
 const AUTOSAVE_DELAY_MS = 800;
 
 export interface StatusMessage {
@@ -207,6 +212,51 @@ export function useWorkspaceBoard() {
     kind: "idle",
     message: `Rendered ${rendered.mapping.entries.length} semantic objects for ${fixture.id} at ${WORKSPACE_REVISION_ID}.`,
   });
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [pageFocused, setPageFocused] = useState(() => {
+    if (typeof globalThis.document === "undefined") {
+      return false;
+    }
+    return (
+      globalThis.document.hasFocus() &&
+      globalThis.document.visibilityState === "visible"
+    );
+  });
+  const toastTimersRef = useRef(
+    new Map<string, ReturnType<typeof setTimeout>>(),
+  );
+  const toastCounterRef = useRef(0);
+
+  const pushToast = useCallback(
+    (kind: "success" | "error" | "info", message: string) => {
+      const id = `toast-${Date.now()}-${toastCounterRef.current++}`;
+      setToasts((current) => [...current.slice(-4), { id, kind, message }]);
+    },
+    [],
+  );
+
+  const dismissToast = useCallback((id: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+
+  const notify = useCallback(
+    (next: StatusMessage) => {
+      pushToast(
+        next.kind === "error"
+          ? "error"
+          : next.kind === "success"
+            ? "success"
+            : "info",
+        next.message,
+      );
+    },
+    [pushToast],
+  );
   const [locked, setLocked] = useState(false);
   const [snapshotPreview, setSnapshotPreview] = useState<string | null>(null);
   const parentLookup = useMemo(
@@ -337,7 +387,7 @@ export function useWorkspaceBoard() {
           next,
         );
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Saving annotations failed: ${errorMessage(error)}`,
         });
@@ -393,6 +443,19 @@ export function useWorkspaceBoard() {
   const applyPayload = useCallback((payload: ArtifactPayload) => {
     mountedRemoteRef.current = null;
     attachAttemptRef.current = null;
+    try {
+      localStorage.setItem(
+        SELECTED_ARTIFACT_STORAGE_KEY,
+        payload.manifest.artifactId,
+      );
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("artifact") !== payload.manifest.artifactId) {
+        url.searchParams.set("artifact", payload.manifest.artifactId);
+        window.history.replaceState({}, "", url);
+      }
+    } catch {
+      // Preference storage and URL updates are best-effort.
+    }
     setRemote(payload);
     setDocument(payload.document);
     setAnnotationDocument(payload.annotations);
@@ -439,7 +502,7 @@ export function useWorkspaceBoard() {
         applyPayload(payload);
         void refreshHistory(first.artifactId);
         void refreshDiff(first.artifactId, payload.revision.id);
-        setStatus({
+        notify({
           kind: "success",
           message: `New artifact ${first.artifactId} ${payload.revision.id} loaded automatically.`,
         });
@@ -459,7 +522,7 @@ export function useWorkspaceBoard() {
         // The reviewer is inspecting an older revision. Keep it on screen and
         // only refresh the history so the new revision is selectable.
         await refreshHistory(current.manifest.artifactId);
-        setStatus({
+        notify({
           kind: "success",
           message: `New revision ${state.currentRevision} is available. Switch to it when you are ready.`,
         });
@@ -470,7 +533,7 @@ export function useWorkspaceBoard() {
       applyPayload(payload);
       await refreshHistory(current.manifest.artifactId);
       void refreshDiff(current.manifest.artifactId, payload.revision.id);
-      setStatus({
+      notify({
         kind: "success",
         message: `New revision ${payload.revision.id} loaded automatically.`,
       });
@@ -494,10 +557,19 @@ export function useWorkspaceBoard() {
         const requested = new URLSearchParams(window.location.search).get(
           "artifact",
         );
+        let saved: string | null = null;
+        try {
+          saved = localStorage.getItem(SELECTED_ARTIFACT_STORAGE_KEY);
+        } catch {
+          saved = null;
+        }
         const target = requested
           ? available.find((artifact) => artifact.artifactId === requested) ??
             available[0]
-          : available[0];
+          : saved
+            ? available.find((artifact) => artifact.artifactId === saved) ??
+              available[0]
+            : available[0];
         if (cancelled || !target) {
           return;
         }
@@ -527,6 +599,96 @@ export function useWorkspaceBoard() {
       if (saveTimerRef.current) {
         clearTimeout(saveTimerRef.current);
       }
+    };
+  }, []);
+
+  useEffect(() => {
+    const updateFocus = () => {
+      setPageFocused(
+        globalThis.document.hasFocus() &&
+          globalThis.document.visibilityState === "visible",
+      );
+    };
+    updateFocus();
+    window.addEventListener("focus", updateFocus);
+    window.addEventListener("blur", updateFocus);
+    globalThis.document.addEventListener("visibilitychange", updateFocus);
+    return () => {
+      window.removeEventListener("focus", updateFocus);
+      window.removeEventListener("blur", updateFocus);
+      globalThis.document.removeEventListener(
+        "visibilitychange",
+        updateFocus,
+      );
+    };
+  }, []);
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    if (!pageFocused) {
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+      return;
+    }
+
+    for (const toast of toasts) {
+      if (!timers.has(toast.id)) {
+        timers.set(
+          toast.id,
+          setTimeout(() => {
+            timers.delete(toast.id);
+            setToasts((current) =>
+              current.filter((item) => item.id !== toast.id),
+            );
+          }, 8000),
+        );
+      }
+    }
+    for (const [id, timer] of timers) {
+      if (!toasts.some((toast) => toast.id === id)) {
+        clearTimeout(timer);
+        timers.delete(id);
+      }
+    }
+  }, [pageFocused, toasts]);
+
+  useEffect(() => {
+    return () => {
+      for (const timer of toastTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      toastTimersRef.current.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const ping = () => {
+      if (!cancelled) {
+        void heartbeatWorkspace().catch(() => {});
+      }
+    };
+    ping();
+    const timer = setInterval(ping, 5000);
+    const onFocus = () => ping();
+    const onVisibility = () => ping();
+    const onPageHide = () => {
+      void disconnectWorkspace();
+    };
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("pagehide", onPageHide);
+    globalThis.document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pagehide", onPageHide);
+      globalThis.document.removeEventListener(
+        "visibilitychange",
+        onVisibility,
+      );
     };
   }, []);
 
@@ -638,13 +800,13 @@ export function useWorkspaceBoard() {
         board,
         current.mapping,
       ).catch((error: unknown) => {
-        setStatus({
+        notify({
           kind: "error",
           message: `Autosave failed: ${errorMessage(error)}`,
         });
       });
     } catch (error) {
-      setStatus({
+      notify({
         kind: "error",
         message: `Autosave failed: ${errorMessage(error)}`,
       });
@@ -737,13 +899,13 @@ export function useWorkspaceBoard() {
               }
             : current,
         );
-        setStatus({
+        notify({
           kind: "success",
           message: `Rendered and attached the board for ${remote.revision.id}. Approval is now possible.`,
         });
         void refreshHistory(remote.manifest.artifactId);
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Attaching the board failed: ${errorMessage(error)}`,
         });
@@ -770,7 +932,7 @@ export function useWorkspaceBoard() {
             message: `Reloaded ${payload.manifest.artifactId} ${payload.revision.id} from the artifact store.`,
           });
         } catch (error) {
-          setStatus({
+          notify({
             kind: "error",
             message: `Reload failed: ${errorMessage(error)}`,
           });
@@ -832,7 +994,7 @@ export function useWorkspaceBoard() {
             } · board ${payload.revision.boardStatus}.`,
           });
         } catch (error) {
-          setStatus({
+          notify({
             kind: "error",
             message: `Loading revision failed: ${errorMessage(error)}`,
           });
@@ -870,7 +1032,7 @@ export function useWorkspaceBoard() {
             message: `Switched to ${targetArtifactId} ${payload.revision.id} · board ${payload.revision.boardStatus}.`,
           });
         } catch (error) {
-          setStatus({
+          notify({
             kind: "error",
             message: `Loading artifact failed: ${errorMessage(error)}`,
           });
@@ -901,12 +1063,12 @@ export function useWorkspaceBoard() {
         applyPayload(payload);
         await refreshHistory(artifactId);
         void refreshDiff(artifactId, targetRevisionId);
-        setStatus({
+        notify({
           kind: "success",
           message: `Approved ${artifactId} at ${targetRevisionId}. The next revision will require a new approval.`,
         });
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Approval failed: ${errorMessage(error)}`,
         });
@@ -932,12 +1094,12 @@ export function useWorkspaceBoard() {
         applyPayload(payload);
         await refreshHistory(artifactId);
         void refreshDiff(artifactId, payload.revision.id);
-        setStatus({
+        notify({
           kind: "success",
           message: `Discarded ${revisionId}. Current revision is ${payload.revision.id}.`,
         });
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Discard failed: ${errorMessage(error)}`,
         });
@@ -967,7 +1129,7 @@ export function useWorkspaceBoard() {
         });
         setAgentState(await loadAgentState(artifactId, revisionId));
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Interrupt failed: ${errorMessage(error)}`,
         });
@@ -1010,7 +1172,7 @@ export function useWorkspaceBoard() {
           );
         }
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Reconnect failed: ${errorMessage(error)}`,
         });
@@ -1044,7 +1206,7 @@ export function useWorkspaceBoard() {
             : `The agent could not be switched to ${agent}.`,
         });
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Agent switch failed: ${errorMessage(error)}`,
         });
@@ -1078,7 +1240,7 @@ export function useWorkspaceBoard() {
             : `The model could not be switched to ${model}.`,
         });
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Model switch failed: ${errorMessage(error)}`,
         });
@@ -1094,7 +1256,7 @@ export function useWorkspaceBoard() {
       return;
     }
     if (!canBuild) {
-      setStatus({
+      notify({
         kind: "error",
         message: isCurrentUi
           ? "This revision is already the current UI; there is nothing to build."
@@ -1110,14 +1272,14 @@ export function useWorkspaceBoard() {
       try {
         const delivered = await buildApprovedRevision(artifactId, revisionId);
         setAgentState(await loadAgentState(artifactId, revisionId));
-        setStatus({
+        notify({
           kind: delivered ? "success" : "error",
           message: delivered
             ? `Build started for ${artifactId} ${revisionId} with the build agent.`
             : "The build could not be started. Check that the revision is approved and an agent session is available.",
         });
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Build failed: ${errorMessage(error)}`,
         });
@@ -1154,14 +1316,14 @@ export function useWorkspaceBoard() {
           revisionId,
           submittedBy.length > 0 ? submittedBy : undefined,
         );
-        setStatus({
+        notify({
           kind: "success",
           message: result.delivered
             ? `Review submitted to the agent session for ${revisionId}.`
             : `Review saved for ${revisionId}. The agent can read it with wireframe_review.`,
         });
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Review submission failed: ${errorMessage(error)}`,
         });
@@ -1218,13 +1380,13 @@ export function useWorkspaceBoard() {
           });
         })
         .catch((error: unknown) => {
-          setStatus({
+          notify({
             kind: "error",
             message: `Board save failed: ${errorMessage(error)}`,
           });
         });
     } catch (error) {
-      setStatus({
+      notify({
         kind: "error",
         message: `Save failed: ${errorMessage(error)}`,
       });
@@ -1256,7 +1418,7 @@ export function useWorkspaceBoard() {
         message: `Restored revision ${restored.revisionId} (${restored.elements.length} objects) from the local snapshot.`,
       });
     } catch (error) {
-      setStatus({
+      notify({
         kind: "error",
         message: `Restore failed: ${errorMessage(error)}`,
       });
@@ -1556,6 +1718,23 @@ export function useWorkspaceBoard() {
     ],
   );
 
+  const approveAgentSuggestion = useCallback(
+    (annotationId: string, selectedOption?: string) => {
+      const approvedBy = reviewerRef.current.trim() || "reviewer";
+      const next = approveSuggestion(annotationDocument, annotationId, {
+        approvedBy,
+        ...(selectedOption ? { selectedOption } : {}),
+      });
+      applyAnnotations(
+        next,
+        `Approved suggestion ${annotationId}${
+          selectedOption ? `: ${selectedOption}` : ""
+        }.`,
+      );
+    },
+    [annotationDocument, applyAnnotations],
+  );
+
   const replyToAnnotation = useCallback(
     (annotationId: string, body: string) => {
       const author = reviewerRef.current.trim() || "reviewer";
@@ -1612,7 +1791,7 @@ export function useWorkspaceBoard() {
           message: `Copied the revision prompt for ${annotationCounts.open} open annotations.`,
         });
       } catch (error) {
-        setStatus({
+        notify({
           kind: "error",
           message: `Copy failed: ${errorMessage(error)}`,
         });
@@ -1686,6 +1865,7 @@ export function useWorkspaceBoard() {
     toggleAnnotateMode,
     addInlineAnnotation,
     replyToAnnotation,
+    approveAgentSuggestion,
     toggleAnnotationStatus,
     updateAnnotationNote,
     deleteAnnotationNote,
@@ -1699,6 +1879,8 @@ export function useWorkspaceBoard() {
     promptPreview,
     status,
     statusVariant,
+    toasts,
+    dismissToast,
     locked,
     snapshotPreview,
     mapping,

@@ -432,14 +432,51 @@ review prompt as threaded context, and exposes `wireframe_feedback`
 attribution to every card. Both reviewer and agent reply paths are covered by
 tests, including persistence through the workspace API.
 
+## Connection-aware workspace opening
+
+The workspace server records activity from workspace tabs (heartbeat every
+5 seconds, plus focus/visibility pings) and exposes `hasActiveConnection()`.
+`wireframe_workspace` only opens a browser tab when no tab has checked in
+within the 60-second connection window, so repeated agent edits no longer spawn
+new tabs. A `pagehide` beacon clears the connection immediately when the tab
+closes; the longer window covers browser throttling of hidden-tab timers.
+
+## Toasts
+
+Events and errors now use a toast viewport instead of only the sidebar status
+line:
+
+- A toast is created for new revisions, board attachment, approvals, discards,
+  builds, review submissions, reconnect failures and errors.
+- While the page is focused, a toast dismisses after 8 seconds.
+- When the page loses focus or becomes hidden, timers are cleared and the toast
+  remains visible indefinitely; timers restart for the remaining toasts when the
+  page regains focus.
+- Toasts can also be dismissed manually.
+
+## Selected artifact persistence
+
+The workspace stores the selected artifact in `localStorage` and in the URL.
+On load the precedence is `?artifact=` → saved selection → first artifact, so
+restarting the session or reopening `/` restores the last board.
+
+## Agent suggestions
+
+`wireframe_feedback` accepts `action: "suggest"` with an optional `options`
+array. Suggestions render with selectable options and an **Approve suggestion**
+action; approval marks the suggestion approved, records the selected option and
+reviewer, and resolves the agent thread. Approved suggestions are included in
+`wireframe_review` and `wireframe_implement`; the revision still needs its own
+approval before implementation.
+
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 205 tests across 29 files |
+| `bun run test` | 212 tests across 30 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
-| `bun run test:browser` | 7 Playwright tests pass, including annotation replies |
+| `bun run test:browser` | 8 Playwright tests pass, including toasts and artifact persistence |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
 
 ## Deliberate limitations

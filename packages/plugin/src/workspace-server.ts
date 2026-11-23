@@ -41,6 +41,8 @@ export interface WorkspaceServer {
   url: string;
   port: number;
   close: () => Promise<void>;
+  /** True when a workspace tab has sent activity within the connection TTL. */
+  hasActiveConnection: () => boolean;
 }
 
 /**
@@ -113,6 +115,8 @@ export async function startWorkspaceServer(
   const assetsRoot = resolve(options.assetsDir);
   const host = options.host ?? "127.0.0.1";
   const service = new ArtifactService(options.store);
+  const connectionTtlMs = 60_000;
+  let lastWorkspaceActivity = 0;
   const apiHandler = createArtifactHttpHandler({
     service,
     ...(options.onReviewSubmitted
@@ -151,6 +155,22 @@ export async function startWorkspaceServer(
     req: IncomingMessage,
     res: ServerResponse,
   ): Promise<void> {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname.startsWith("/api/wireframes")) {
+      lastWorkspaceActivity = Date.now();
+    }
+    if (url.pathname === "/api/wireframes/heartbeat") {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    if (url.pathname === "/api/wireframes/disconnect") {
+      lastWorkspaceActivity = 0;
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+
     if (await apiHandler(req, res)) {
       return;
     }
@@ -162,7 +182,6 @@ export async function startWorkspaceServer(
       return;
     }
 
-    const url = new URL(req.url ?? "/", "http://localhost");
     let pathname: string;
     try {
       pathname = decodeURIComponent(url.pathname);
@@ -239,6 +258,9 @@ export async function startWorkspaceServer(
       new Promise<void>((resolveClose, rejectClose) => {
         server.close((error) => (error ? rejectClose(error) : resolveClose()));
       }),
+    hasActiveConnection: () =>
+      lastWorkspaceActivity > 0 &&
+      Date.now() - lastWorkspaceActivity < connectionTtlMs,
   };
 }
 

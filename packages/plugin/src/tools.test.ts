@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   addAnnotation,
+  approveSuggestion,
   createAnnotationDocument,
   resolveAnnotation,
 } from "@wireframer/annotation-engine";
@@ -777,6 +778,48 @@ describe("wireframe_feedback", () => {
     });
     const after = await store.readCurrentRevision(document.id);
     expect(after.annotations.annotations[0]?.status).toBe("resolved");
+  });
+
+  it("creates an approved suggestion in the implementation brief", async () => {
+    const document = createSettingsApiKeysDocument();
+    await store.createArtifact({
+      document,
+      board: feedbackBoard(document.id, "rev-001"),
+      mapping: mappingPayload(document.id, "rev-001"),
+    });
+
+    const added = await tool("feedback").execute({
+      artifactId: document.id,
+      action: "suggest",
+      elementIds: ["create-key"],
+      body: "Choose how the empty state should look.",
+      options: ["Keep the current copy", "Use a shorter title"],
+      author: "review agent",
+    });
+    expect(added.metadata).toMatchObject({
+      ok: true,
+      feedbackId: "ann-001",
+      source: "agent",
+    });
+
+    const stored = await store.readCurrentRevision(document.id);
+    expect(stored.annotations.annotations[0]?.suggestion).toMatchObject({
+      options: ["Keep the current copy", "Use a shorter title"],
+    });
+
+    const approved = approveSuggestion(stored.annotations, "ann-001", {
+      approvedBy: "Ada",
+      selectedOption: "Use a shorter title",
+    });
+    await store.saveAnnotations(document.id, "rev-001", approved);
+    await store.approveCurrentRevision(document.id);
+
+    const brief = await tool("implement").execute({
+      artifactId: document.id,
+    });
+    expect(brief.content).toContain("Approved suggestions to implement");
+    expect(brief.content).toContain("Use a shorter title");
+    expect(brief.content).toContain("Approved by Ada");
   });
 
   it("replies to a reviewer thread and includes the reply in the review prompt", async () => {

@@ -91,6 +91,23 @@ describe("workspace server", () => {
     expect(await deep.text()).toContain("Wireframer test shell");
   });
 
+  it("tracks whether a workspace tab is connected", async () => {
+    expect(server.hasActiveConnection()).toBe(false);
+
+    const heartbeat = await fetch(`${server.url}/api/wireframes/heartbeat`, {
+      method: "POST",
+    });
+    expect(heartbeat.status).toBe(204);
+    expect(server.hasActiveConnection()).toBe(true);
+
+    const disconnect = await fetch(
+      `${server.url}/api/wireframes/disconnect`,
+      { method: "POST" },
+    );
+    expect(disconnect.status).toBe(204);
+    expect(server.hasActiveConnection()).toBe(false);
+  });
+
   it("exposes the artifact API on the same origin", async () => {
     const list = (await fetch(`${server.url}/api/wireframes`).then((response) =>
       response.json(),

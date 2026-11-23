@@ -6,6 +6,7 @@ import {
   annotationSource,
   annotationStats,
   formatAnnotationsForPrompt,
+  formatApprovedSuggestions,
   resolveAnnotation,
 } from "@wireframer/annotation-engine";
 import {
@@ -1045,6 +1046,9 @@ export function createWireframeTools(
             `Board snapshot: ${join(directory, revision.entry.boardFile!)}`,
             `Annotations: ${stats.resolved} resolved, ${stats.open} open`,
             baselineSection,
+            ...(formatApprovedSuggestions(revision.annotations)
+              ? ["", formatApprovedSuggestions(revision.annotations)]
+              : []),
             "",
             "Implement this approved revision. Read the semantic document for the full structure and do not apply unreviewed visual changes.",
             "",
@@ -1164,15 +1168,15 @@ export function createWireframeTools(
     {
       name: "feedback",
       description:
-        "Provide direct feedback on a wireframe revision as an agent-authored note, or reply to an existing reviewer or agent annotation. Feedback and replies are blue and never block reviewer approval; use them for questions or clarifications, not change requests.",
+        "Provide direct feedback on a wireframe revision as an agent-authored note, suggest options or edits for the reviewer to approve, or reply to an existing reviewer or agent annotation. Suggestions, feedback and replies are blue and never block reviewer approval; use them for questions, clarifications or proposed edits, not change requests.",
       input: {
         type: "object",
         properties: {
           action: {
             type: "string",
-            enum: ["add", "list", "resolve", "reply"],
+            enum: ["add", "suggest", "list", "resolve", "reply"],
             description:
-              "add a note (default), list feedback threads, resolve a note, or reply to an existing annotation.",
+              "add a note (default), suggest options/edit for approval, list threads, resolve a note, or reply to an annotation.",
           },
           artifactId: {
             type: "string",
@@ -1190,7 +1194,13 @@ export function createWireframeTools(
           },
           body: {
             type: "string",
-            description: "Feedback text for an added note.",
+            description: "Feedback text for an added note or suggestion.",
+          },
+          options: {
+            type: "array",
+            items: { type: "string" },
+            description:
+              "Optional choices for an agent suggestion; the reviewer approves one.",
           },
           elementIds: {
             type: "array",
@@ -1227,9 +1237,10 @@ export function createWireframeTools(
       options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
       async execute(input) {
         const action = stringInput(input, "action") ?? "add";
-        if (!["add", "list", "resolve", "reply"].includes(action)) {
+        if (!["add", "suggest", "list", "resolve", "reply"].includes(action)) {
           return {
-            content: "action must be one of add, list, resolve or reply.",
+            content:
+              "action must be one of add, suggest, list, resolve or reply.",
             metadata: { ok: false, reason: "invalid-action" },
           };
         }
@@ -1277,6 +1288,19 @@ export function createWireframeTools(
             );
             return [
               `- ${note.id} · ${annotationSource(note)} · ${note.status} · ${note.kind} · on ${target}: ${note.body}`,
+              ...(note.suggestion
+                ? [
+                    `  Suggestion${note.suggestion.approved ? " (approved)" : ""}${
+                      note.suggestion.options.length > 0
+                        ? `: ${note.suggestion.options.join(" | ")}`
+                        : ""
+                    }${
+                      note.suggestion.selectedOption
+                        ? ` · selected: ${note.suggestion.selectedOption}`
+                        : ""
+                    }`,
+                  ]
+                : []),
               ...replies,
             ].join("\n");
           });
@@ -1572,15 +1596,24 @@ export function createWireframeTools(
           body,
           author: stringInput(input, "author") ?? "agent",
           source: "agent",
+          ...(action === "suggest"
+            ? {
+                suggestion: {
+                  options: stringArrayInput(input, "options"),
+                },
+              }
+            : {}),
         });
         await store.saveAnnotations(artifactId, revisionId, next);
         const created = next.annotations[next.annotations.length - 1]!;
 
         return {
           content: [
-            `Added agent feedback ${created.id} to ${artifactId} ${revisionId}.`,
+            `Added agent ${action === "suggest" ? "suggestion" : "feedback"} ${created.id} to ${artifactId} ${revisionId}.`,
             `Target: ${targetElementIds.length > 0 ? targetElementIds.join(", ") : `screen ${screenId}`} (${kind}).`,
-            "The reviewer sees a blue marker and can dismiss it. It does not count as a reviewer note or block approval.",
+            action === "suggest"
+              ? "The reviewer can choose an option and approve it for implementation. Approved suggestions appear in the implementation brief and do not count as reviewer notes."
+              : "The reviewer sees a blue marker and can dismiss it. It does not count as a reviewer note or block approval.",
           ].join("\n"),
           metadata: {
             ok: true,

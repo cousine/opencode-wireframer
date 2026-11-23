@@ -1,5 +1,6 @@
 import { AppTopBar } from "@/components/workspace/app-top-bar";
 import { BoardCanvas } from "@/components/board/board-canvas";
+import { ToastViewport } from "@/components/ui/toast";
 import { ReviewPanel } from "@/components/workspace/review-panel";
 import { useWorkspaceBoard } from "@/hooks/use-workspace";
 
@@ -110,6 +111,7 @@ export function App() {
           onSelectMapping={workspace.focusSemanticElement}
           onFocusAnnotation={workspace.focusAnnotationOnBoard}
           onReplyAnnotation={workspace.replyToAnnotation}
+          onApproveSuggestion={workspace.approveAgentSuggestion}
           revisions={workspace.history}
           viewedRevisionId={workspace.reviewedRevisionId}
           canApprove={workspace.canApprove}
@@ -155,6 +157,10 @@ export function App() {
           onCopyPrompt={workspace.copyPrompt}
         />
       </main>
+      <ToastViewport
+        toasts={workspace.toasts}
+        onDismiss={workspace.dismissToast}
+      />
     </div>
   );
 }

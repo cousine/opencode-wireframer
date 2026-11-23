@@ -42,6 +42,11 @@ implementation plan.
   side; a reviewer reply to an agent thread counts as review input and enables
   Submit review once the agent is idle. Replies do not change approval or
   implementation gates.
+- Agent suggestions: the agent can propose options/edits; the reviewer approves
+  a suggestion and it is included in the implementation brief.
+- Event toasts: revision updates and errors appear as toasts, staying visible
+  while the page is unfocused and dismissing after 8 seconds when focused.
+- The selected artifact and URL are remembered across reloads.
 - Live updates: the workspace polls a lightweight state endpoint and reloads
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live
@@ -79,6 +84,7 @@ implementation plan.
   "wireframe it before implementing" the default for visual work.
 - The workspace opens in the browser when `wireframe_workspace` runs (local
   only; disable with `openWorkspace: false` or `WIREFRAMER_OPEN_WORKSPACE=0`).
+  It reuses an already-connected tab instead of opening a new one each time.
 - OpenCode V2 plugin tools: `wireframe_workspace`, `wireframe_status`,
   `wireframe_review`, `wireframe_capture`, `wireframe_generate`,
   `wireframe_revise`, `wireframe_approve`, `wireframe_discard`,

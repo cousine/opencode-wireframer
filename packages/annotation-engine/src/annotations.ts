@@ -55,6 +55,16 @@ export function targetElementIds(target: AnnotationTarget): string[] {
   return [...new Set(ids)];
 }
 
+export interface AnnotationSuggestion {
+  /** Optional choices for the reviewer; empty means approve the edit as proposed. */
+  options: string[];
+  approved?: boolean;
+  approvedAt?: string;
+  approvedBy?: string;
+  /** The option the reviewer chose, when options were offered. */
+  selectedOption?: string;
+}
+
 export interface AnnotationReply {
   /** Stable id within the annotation thread, e.g. rep-001. */
   id: string;
@@ -86,6 +96,8 @@ export interface Annotation {
   resolvedAt?: string;
   /** Ordered thread replies from the reviewer or the agent. */
   replies?: AnnotationReply[];
+  /** Agent-proposed options or edit awaiting reviewer approval. */
+  suggestion?: AnnotationSuggestion;
 }
 
 export interface AnnotationDocument {
@@ -119,6 +131,37 @@ export const AnnotationTargetSchema: z.ZodType<AnnotationTarget> = z
 
 const ReplyIdSchema = z.string().regex(/^rep-\d{3,}$/);
 
+const SuggestionOptionSchema = z.string().trim().min(1).max(200);
+
+export const AnnotationSuggestionSchema: z.ZodType<AnnotationSuggestion> =
+  z
+    .object({
+      options: z.array(SuggestionOptionSchema).max(10),
+      approved: z.boolean().optional(),
+      approvedAt: z.string().min(1).optional(),
+      approvedBy: z.string().trim().min(1).max(120).optional(),
+      selectedOption: SuggestionOptionSchema.optional(),
+    })
+    .superRefine((suggestion, ctx) => {
+      if (
+        suggestion.selectedOption !== undefined &&
+        !suggestion.options.includes(suggestion.selectedOption)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "selectedOption must be one of the suggestion options",
+          path: ["selectedOption"],
+        });
+      }
+      if (suggestion.approved && !suggestion.approvedAt) {
+        ctx.addIssue({
+          code: "custom",
+          message: "approved suggestions need approvedAt",
+          path: ["approvedAt"],
+        });
+      }
+    });
+
 export const AnnotationReplySchema: z.ZodType<AnnotationReply> = z.object({
   id: ReplyIdSchema,
   body: BodySchema,
@@ -141,6 +184,7 @@ export const AnnotationSchema: z.ZodType<Annotation> = z.object({
   status: AnnotationStatusSchema,
   resolvedAt: z.string().min(1).optional(),
   replies: z.array(AnnotationReplySchema).max(100).optional(),
+  suggestion: AnnotationSuggestionSchema.optional(),
 });
 
 export const AnnotationDocumentSchema: z.ZodType<AnnotationDocument> = z
@@ -247,6 +291,7 @@ export interface AddAnnotationInput {
   body: string;
   author?: string;
   source?: AnnotationSource;
+  suggestion?: AnnotationSuggestion;
   /** Explicit id for deterministic tests and imports. */
   id?: string;
 }
@@ -277,11 +322,55 @@ export function addAnnotation(
     status: "open",
     source: input.source ?? "reviewer",
     ...(input.author ? { author: input.author } : {}),
+    ...(input.suggestion ? { suggestion: input.suggestion } : {}),
   };
 
   return AnnotationDocumentSchema.parse({
     ...document,
     annotations: [...document.annotations, annotation],
+  });
+}
+
+export interface ApproveSuggestionInput {
+  approvedBy?: string;
+  selectedOption?: string;
+}
+
+export function approveSuggestion(
+  document: AnnotationDocument,
+  annotationId: string,
+  input: ApproveSuggestionInput = {},
+  options?: AnnotationMutationOptions,
+): AnnotationDocument {
+  const approvedAt = timestamp(options);
+  return updateAnnotationEntry(document, annotationId, (annotation) => {
+    if (!annotation.suggestion) {
+      throw new Error(`Annotation "${annotationId}" is not a suggestion`);
+    }
+    if (
+      annotation.suggestion.options.length > 0 &&
+      input.selectedOption !== undefined &&
+      !annotation.suggestion.options.includes(input.selectedOption)
+    ) {
+      throw new Error(
+        `Option "${input.selectedOption}" is not part of suggestion "${annotationId}"`,
+      );
+    }
+    return {
+      ...annotation,
+      status: "resolved",
+      resolvedAt: approvedAt,
+      suggestion: {
+        ...annotation.suggestion,
+        approved: true,
+        approvedAt,
+        ...(input.approvedBy ? { approvedBy: input.approvedBy } : {}),
+        ...(input.selectedOption
+          ? { selectedOption: input.selectedOption }
+          : {}),
+      },
+      updatedAt: approvedAt,
+    };
   });
 }
 

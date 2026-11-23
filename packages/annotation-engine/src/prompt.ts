@@ -46,12 +46,14 @@ export function formatAnnotationsForPrompt(
 
   const stats = annotationStats(annotationDocument, { source: "reviewer" });
   const header = `## Wireframe review — ${annotationDocument.artifactId} @ ${annotationDocument.revisionId}`;
+  const approved = formatApprovedSuggestions(annotationDocument);
 
   if (annotations.length === 0) {
     return [
       header,
       "",
       `No ${options.includeResolved ? "" : "open "}annotations to address.`,
+      ...(approved ? ["", approved] : []),
     ].join("\n");
   }
 
@@ -90,7 +92,45 @@ export function formatAnnotationsForPrompt(
     });
   }
 
+  if (approved) {
+    lines.push("", approved);
+  }
+
   return lines.join("\n").trimEnd();
+}
+
+/** Markdown section listing suggestions the reviewer approved for implementation. */
+export function formatApprovedSuggestions(
+  annotationDocument: AnnotationDocument,
+): string {
+  const suggestions = annotationDocument.annotations.filter(
+    (annotation) => annotation.suggestion?.approved,
+  );
+  if (suggestions.length === 0) {
+    return "";
+  }
+
+  const lines = [
+    "## Approved suggestions to implement",
+    "",
+  ];
+  for (const annotation of suggestions) {
+    const elementIds = targetElementIds(annotation.target);
+    const target =
+      elementIds.length > 0
+        ? elementIds.map((id) => `\`${id}\``).join(", ")
+        : `screen \`${annotation.target.screenId}\``;
+    lines.push(
+      `- ${annotation.id} · on ${target}: ${annotation.body}`,
+      ...(annotation.suggestion?.selectedOption
+        ? [`  Selected option: ${annotation.suggestion.selectedOption}`]
+        : []),
+      ...(annotation.suggestion?.approvedBy
+        ? [`  Approved by ${annotation.suggestion.approvedBy}`]
+        : []),
+    );
+  }
+  return lines.join("\n");
 }
 
 function describeAnnotation(

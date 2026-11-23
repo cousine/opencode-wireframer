@@ -4,11 +4,13 @@ import {
   addAnnotation,
   addReply,
   agentFeedback,
+  approveSuggestion,
   annotationSource,
   annotationStats,
   hasReviewerReply,
   createAnnotationDocument,
   formatAnnotationsForPrompt,
+  formatApprovedSuggestions,
   nextAnnotationId,
   openAnnotations,
   parseAnnotationDocument,
@@ -174,6 +176,42 @@ describe("annotation document", () => {
     expect(prompt).toContain("↳ Ada:");
     expect(prompt).toContain("Keep it for now.");
     expect(prompt).toContain("1 annotation to address.");
+  });
+
+  it("approves a suggestion and includes it in the prompt and brief", () => {
+    const start = withAnnotations({
+      kind: "pin",
+      target: { screenId: "api-keys", wireframeElementId: "create-key" },
+      rect: { x: 132, y: 296, width: 24, height: 24 },
+      body: "Choose how the empty state should look.",
+      source: "agent",
+      suggestion: {
+        options: ["Keep the current copy", "Use a shorter title"],
+      },
+    });
+
+    expect(formatApprovedSuggestions(start)).toBe("");
+
+    const approved = approveSuggestion(start, "ann-001", {
+      approvedBy: "Ada",
+      selectedOption: "Use a shorter title",
+    });
+    expect(approved.annotations[0]?.suggestion).toMatchObject({
+      approved: true,
+      approvedBy: "Ada",
+      selectedOption: "Use a shorter title",
+    });
+
+    const prompt = formatAnnotationsForPrompt(approved);
+    expect(prompt).toContain("Approved suggestions to implement");
+    expect(prompt).toContain("Use a shorter title");
+    expect(prompt).toContain("Approved by Ada");
+
+    expect(() =>
+      approveSuggestion(start, "ann-001", {
+        selectedOption: "Not an option",
+      }),
+    ).toThrow(/not part of suggestion/);
   });
 
   it("separates agent feedback from reviewer notes", () => {

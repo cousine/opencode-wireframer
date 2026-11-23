@@ -166,6 +166,12 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(page.getByTestId("viewed-revision")).toHaveText("rev-002", {
     timeout: 20_000,
   });
+  const revisionToast = page
+    .getByTestId("toast")
+    .filter({ hasText: /New revision rev-002/ });
+  await expect(revisionToast).toBeVisible();
+  // Focused tabs dismiss toasts after eight seconds.
+  await expect(revisionToast).toHaveCount(0, { timeout: 12_000 });
 
   // Reviewing history is not interrupted by the poll.
   await page.getByRole("tab", { name: "Revisions" }).click();

@@ -104,6 +104,26 @@ export async function loadAgentState(
   );
 }
 
+/** Keeps the hosted server aware that a workspace tab is still open. */
+export async function heartbeatWorkspace(): Promise<boolean> {
+  const response = await fetch("/api/wireframes/heartbeat", {
+    method: "POST",
+  });
+  return response.ok;
+}
+
+/** Best-effort disconnect when the tab is closed or navigated away. */
+export async function disconnectWorkspace(): Promise<void> {
+  try {
+    await fetch("/api/wireframes/disconnect", {
+      method: "POST",
+      keepalive: true,
+    });
+  } catch {
+    // The page is going away; there is nothing else to do.
+  }
+}
+
 export async function loadAgentCatalog(
   artifactId: string,
   revisionId: string,

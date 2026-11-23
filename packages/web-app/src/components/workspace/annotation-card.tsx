@@ -6,6 +6,7 @@ import {
   Pencil,
   RotateCcw,
   Send,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -30,6 +31,10 @@ export interface AnnotationCardProps {
   /** Reviewer name recorded on replies. */
   reviewer: string;
   onReply: (annotationId: string, body: string) => void;
+  onApproveSuggestion: (
+    annotationId: string,
+    selectedOption?: string,
+  ) => void;
   onToggleStatus: (annotationId: string) => void;
   onUpdateBody: (annotationId: string, body: string) => void;
   onDelete: (annotationId: string) => void;
@@ -42,6 +47,7 @@ export function AnnotationCard({
   onSelect,
   reviewer,
   onReply,
+  onApproveSuggestion,
   onToggleStatus,
   onUpdateBody,
   onDelete,
@@ -50,6 +56,10 @@ export function AnnotationCard({
   const [draft, setDraft] = useState(annotation.body);
   const [replying, setReplying] = useState(false);
   const [replyDraft, setReplyDraft] = useState("");
+  const suggestion = annotation.suggestion;
+  const [selectedOption, setSelectedOption] = useState(
+    suggestion?.selectedOption ?? "",
+  );
   const targetIds = [
     ...(annotation.target.wireframeElementIds ?? []),
     ...(annotation.target.wireframeElementId
@@ -115,6 +125,15 @@ export function AnnotationCard({
             agent
           </Badge>
         ) : null}
+        {suggestion ? (
+          <Badge
+            variant="outline"
+            className="shrink-0 border-blue-300 text-blue-700"
+          >
+            <Sparkles aria-hidden />
+            suggestion
+          </Badge>
+        ) : null}
         {replies.length > 0 ? (
           <Badge variant="outline" className="shrink-0">
             <MessageSquare aria-hidden />
@@ -173,6 +192,65 @@ export function AnnotationCard({
         {annotation.target.screenId} · {target}
         {annotation.author ? ` · ${annotation.author}` : ""}
       </p>
+
+      {suggestion ? (
+        <div className="space-y-1.5 rounded-md border border-blue-200 bg-blue-50/60 p-2">
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-blue-700">
+            <Sparkles className="size-3" aria-hidden />
+            {suggestion.approved
+              ? "Suggestion approved"
+              : "Agent suggestion"}
+          </div>
+          {suggestion.options.length > 0 ? (
+            <div className="space-y-1">
+              {suggestion.options.map((option) => (
+                <label
+                  key={option}
+                  className="flex cursor-pointer items-start gap-1.5 text-[11px]"
+                >
+                  <input
+                    type="radio"
+                    name={`suggestion-${annotation.id}`}
+                    value={option}
+                    checked={selectedOption === option}
+                    disabled={suggestion.approved === true}
+                    onChange={() => setSelectedOption(option)}
+                    className="mt-0.5 accent-blue-600"
+                  />
+                  <span>{option}</span>
+                </label>
+              ))}
+            </div>
+          ) : null}
+          {suggestion.approved ? (
+            <p className="text-[10px] text-blue-800">
+              {suggestion.selectedOption
+                ? `Selected: ${suggestion.selectedOption}`
+                : "Approved as proposed"}
+              {suggestion.approvedBy
+                ? ` · ${suggestion.approvedBy}`
+                : ""}
+            </p>
+          ) : (
+            <Button
+              size="sm"
+              className="h-6 px-2 text-[11px]"
+              disabled={
+                suggestion.options.length > 0 && selectedOption.length === 0
+              }
+              onClick={() =>
+                onApproveSuggestion(
+                  annotation.id,
+                  selectedOption || undefined,
+                )
+              }
+            >
+              <Check />
+              Approve suggestion
+            </Button>
+          )}
+        </div>
+      ) : null}
 
       {replies.length > 0 ? (
         <div className="space-y-1 rounded-md bg-muted/40 p-1.5">
