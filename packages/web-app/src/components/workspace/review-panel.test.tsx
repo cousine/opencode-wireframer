@@ -40,6 +40,7 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     onHighlightMapping: () => {},
     onSelectMapping: () => {},
     onFocusAnnotation: () => {},
+    onReplyAnnotation: () => {},
     revisions: [],
     viewedRevisionId: null,
     canApprove: false,

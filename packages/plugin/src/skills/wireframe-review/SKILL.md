@@ -129,19 +129,26 @@ Use `wireframe_feedback` to talk to the reviewer on the board:
 - `add` attaches a pin or area note to semantic element ids. It needs a
   rendered board; call `wireframe_workspace` first if the board is pending.
 - `list` shows the agent-authored notes and their status.
-- `resolve` closes one when it has been answered.
+- `reply` adds a blue reply to any existing annotation thread, whether the root
+  note was written by the reviewer or the agent. Pass `annotationId` and the
+  reply `body`.
+- `resolve` closes an agent-authored root note when it has been answered.
 
-Feedback is stored with `source: "agent"`, rendered blue, and excluded from
-reviewer counts, the revision prompt, approval and implementation. Use it for
-questions and clarifications; put requested changes in a normal revision.
+Feedback and replies are stored with `source: "agent"`, rendered blue, and
+excluded from reviewer counts, the revision prompt, approval and
+implementation. Use them for questions, explanations and clarifications; put
+requested changes in a normal revision.
 
 Use feedback to explain the wireframe, not to restate it:
 
 - After a generation or revision, add one to three notes on the elements whose
   change or trade-off is not obvious. Say what changed and why, or ask the
   question that the reviewer should answer.
-- When a revision addresses a review note, add a short note on the changed
-  element explaining the response if the diff alone is not clear.
+- When a revision addresses a review note, add a short reply on that thread (or
+  a blue note on the changed element) explaining the response if the diff alone
+  is not clear.
+- Human and agent replies can alternate on the same thread. Read the full
+  thread with `list` before replying, and do not reply just to acknowledge.
 - Target the exact semantic ids, keep each body to a sentence or two, and avoid
   duplicating a note that already exists.
 - Do not use feedback for change requests, approvals or build instructions.

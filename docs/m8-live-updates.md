@@ -407,9 +407,9 @@ Annotations are linked in both directions:
 Coverage: a pure test for the front-index helper, component tests for card
 selection and flash, and a Playwright flow for card-to-board focus.
 
-## Revision 12 (pending review)
+## Annotation threads
 
-Annotations are proposed as threads in `plugin-workspace` rev-012:
+Annotations are threads as of `plugin-workspace` rev-012:
 
 - Each annotation card gets a reply count, an ordered reply list with author,
   source and time, and an inline **Reply… / Send** composer. Reviewer and agent
@@ -423,18 +423,20 @@ Annotations are proposed as threads in `plugin-workspace` rev-012:
   resolved thread automatically.
 - Board markers show the thread reply count.
 
-The screen shows an agent reply and a human reply on a reviewer note, plus a
-reply action on agent feedback. This is a UI/data-model change and is not
-implemented until the revision is approved.
+The implementation stores `replies` on every annotation, includes them in the
+review prompt as threaded context, and exposes `wireframe_feedback`
+`action: "reply"` for agents. The UI adds a reply composer and author/source
+attribution to every card. Both reviewer and agent reply paths are covered by
+tests, including persistence through the workspace API.
 
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 199 tests across 29 files |
+| `bun run test` | 202 tests across 29 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
-| `bun run test:browser` | 6 Playwright tests pass, including canvas annotate mode and the visibility toggle |
+| `bun run test:browser` | 7 Playwright tests pass, including annotation replies |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
 
 ## Deliberate limitations

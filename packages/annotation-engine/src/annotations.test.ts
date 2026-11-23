@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSettingsApiKeysDocument } from "@wireframer/shared";
 import {
   addAnnotation,
+  addReply,
   agentFeedback,
   annotationSource,
   annotationStats,
@@ -98,6 +99,52 @@ describe("annotation document", () => {
     expect(reopened.annotations[0]?.status).toBe("open");
     expect(reopened.annotations[0]?.resolvedAt).toBeUndefined();
     expect(openAnnotations(reopened)).toHaveLength(2);
+  });
+
+  it("adds reviewer and agent replies without changing review counts", () => {
+    const start = withAnnotations(buttonAnnotation);
+    const agentReply = addReply(
+      start,
+      "ann-001",
+      {
+        body: "Updated in rev-006; the destructive style is intentional.",
+        author: "agent",
+        source: "agent",
+      },
+      { now },
+    );
+    const withHuman = addReply(
+      agentReply,
+      "ann-001",
+      { body: "Makes sense — keep it.", author: "Ada" },
+      { now },
+    );
+
+    expect(withHuman.annotations[0]?.replies).toEqual([
+      expect.objectContaining({
+        id: "rep-001",
+        body: "Updated in rev-006; the destructive style is intentional.",
+        author: "agent",
+        source: "agent",
+      }),
+      expect.objectContaining({
+        id: "rep-002",
+        body: "Makes sense — keep it.",
+        author: "Ada",
+        source: "reviewer",
+      }),
+    ]);
+    expect(annotationStats(withHuman)).toMatchObject({
+      total: 1,
+      open: 1,
+      resolved: 0,
+    });
+
+    const prompt = formatAnnotationsForPrompt(withHuman);
+    expect(prompt).toContain("↳ agent:");
+    expect(prompt).toContain("Updated in rev-006");
+    expect(prompt).toContain("↳ Ada:");
+    expect(prompt).toContain("Makes sense");
   });
 
   it("separates agent feedback from reviewer notes", () => {

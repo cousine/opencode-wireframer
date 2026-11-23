@@ -55,6 +55,15 @@ export function targetElementIds(target: AnnotationTarget): string[] {
   return [...new Set(ids)];
 }
 
+export interface AnnotationReply {
+  /** Stable id within the annotation thread, e.g. rep-001. */
+  id: string;
+  body: string;
+  author?: string;
+  source?: AnnotationSource;
+  createdAt: string;
+}
+
 export interface Annotation {
   /** Stable id, independent of revision and of board object ids. */
   id: string;
@@ -75,6 +84,8 @@ export interface Annotation {
   updatedAt?: string;
   status: "open" | "resolved";
   resolvedAt?: string;
+  /** Ordered thread replies from the reviewer or the agent. */
+  replies?: AnnotationReply[];
 }
 
 export interface AnnotationDocument {
@@ -106,6 +117,16 @@ export const AnnotationTargetSchema: z.ZodType<AnnotationTarget> = z
       .optional(),
   });
 
+const ReplyIdSchema = z.string().regex(/^rep-\d{3,}$/);
+
+export const AnnotationReplySchema: z.ZodType<AnnotationReply> = z.object({
+  id: ReplyIdSchema,
+  body: BodySchema,
+  author: z.string().trim().min(1).max(120).optional(),
+  source: AnnotationSourceSchema.optional(),
+  createdAt: z.string().min(1),
+});
+
 export const AnnotationSchema: z.ZodType<Annotation> = z.object({
   id: AnnotationIdSchema,
   kind: AnnotationKindSchema,
@@ -119,6 +140,7 @@ export const AnnotationSchema: z.ZodType<Annotation> = z.object({
   updatedAt: z.string().min(1).optional(),
   status: AnnotationStatusSchema,
   resolvedAt: z.string().min(1).optional(),
+  replies: z.array(AnnotationReplySchema).max(100).optional(),
 });
 
 export const AnnotationDocumentSchema: z.ZodType<AnnotationDocument> = z
@@ -157,6 +179,17 @@ export const AnnotationDocumentSchema: z.ZodType<AnnotationDocument> = z
           message: `open annotation "${annotation.id}" must not have resolvedAt`,
         });
       }
+
+      const replyIds = new Set<string>();
+      for (const reply of annotation.replies ?? []) {
+        if (replyIds.has(reply.id)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `duplicate reply id "${reply.id}" on annotation "${annotation.id}"`,
+          });
+        }
+        replyIds.add(reply.id);
+      }
     });
   });
 
@@ -189,6 +222,22 @@ export function nextAnnotationId(existing: readonly Annotation[]): string {
     return match ? Math.max(max, Number(match[1])) : max;
   }, 0);
   return `ann-${String(highest + 1).padStart(3, "0")}`;
+}
+
+export function nextReplyId(existing: readonly AnnotationReply[]): string {
+  const highest = existing.reduce((max, reply) => {
+    const match = /^rep-(\d+)$/.exec(reply.id);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return `rep-${String(highest + 1).padStart(3, "0")}`;
+}
+
+export interface AddReplyInput {
+  body: string;
+  author?: string;
+  source?: AnnotationSource;
+  /** Explicit id for deterministic tests and imports. */
+  id?: string;
 }
 
 export interface AddAnnotationInput {
@@ -233,6 +282,29 @@ export function addAnnotation(
   return AnnotationDocumentSchema.parse({
     ...document,
     annotations: [...document.annotations, annotation],
+  });
+}
+
+export function addReply(
+  document: AnnotationDocument,
+  annotationId: string,
+  input: AddReplyInput,
+  options?: AnnotationMutationOptions,
+): AnnotationDocument {
+  const createdAt = timestamp(options);
+  return updateAnnotationEntry(document, annotationId, (annotation) => {
+    const replies = annotation.replies ?? [];
+    const reply: AnnotationReply = {
+      id: input.id ?? nextReplyId(replies),
+      body: input.body.trim(),
+      createdAt,
+      ...(input.author ? { author: input.author } : {}),
+      source: input.source ?? "reviewer",
+    };
+    return {
+      ...annotation,
+      replies: [...replies, reply],
+    };
   });
 }
 

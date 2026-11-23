@@ -38,6 +38,8 @@ implementation plan.
   keeping the notes in the sidebar.
 - Canvas annotate mode: click an element or drag an area, then write the note in
   an inline composer on the board (not a native Excalidraw tool).
+- Annotation threads: reviewers and agents can reply to notes created by either
+  side; replies are context and do not change approval or implementation gates.
 - Live updates: the workspace polls a lightweight state endpoint and reloads
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live

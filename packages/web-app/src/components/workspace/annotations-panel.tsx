@@ -13,6 +13,8 @@ export interface AnnotationsPanelProps {
   prompt: string;
   focusedAnnotationId: string | null;
   flashNonce: number;
+  reviewer: string;
+  onReply: (annotationId: string, body: string) => void;
   onToggleStatus: (annotationId: string) => void;
   onUpdateBody: (annotationId: string, body: string) => void;
   onDelete: (annotationId: string) => void;
@@ -26,6 +28,8 @@ export function AnnotationsPanel({
   prompt,
   focusedAnnotationId,
   flashNonce,
+  reviewer,
+  onReply,
   onToggleStatus,
   onUpdateBody,
   onDelete,
@@ -92,6 +96,8 @@ export function AnnotationsPanel({
               index={indexOf(annotation.id)}
               flashing={flashingId === annotation.id}
               onSelect={onFocusAnnotation}
+              reviewer={reviewer}
+              onReply={onReply}
               onToggleStatus={onToggleStatus}
               onUpdateBody={onUpdateBody}
               onDelete={onDelete}
@@ -113,6 +119,8 @@ export function AnnotationsPanel({
               index={indexOf(annotation.id)}
               flashing={flashingId === annotation.id}
               onSelect={onFocusAnnotation}
+              reviewer={reviewer}
+              onReply={onReply}
               onToggleStatus={onToggleStatus}
               onUpdateBody={onUpdateBody}
               onDelete={onDelete}

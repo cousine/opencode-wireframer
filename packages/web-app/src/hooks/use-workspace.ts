@@ -4,6 +4,7 @@ import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import {
   addAnnotation,
+  addReply,
   agentFeedback,
   annotationStats,
   formatAnnotationsForPrompt,
@@ -1547,6 +1548,19 @@ export function useWorkspaceBoard() {
     ],
   );
 
+  const replyToAnnotation = useCallback(
+    (annotationId: string, body: string) => {
+      const author = reviewerRef.current.trim() || "reviewer";
+      const next = addReply(annotationDocument, annotationId, {
+        body,
+        author,
+        source: "reviewer",
+      });
+      applyAnnotations(next, `Replied to ${annotationId}.`);
+    },
+    [annotationDocument, applyAnnotations],
+  );
+
   const addInlineAnnotation = useCallback(
     (input: InlineAnnotationInput) => {
       let next = annotationDocument;
@@ -1663,6 +1677,7 @@ export function useWorkspaceBoard() {
     annotateMode,
     toggleAnnotateMode,
     addInlineAnnotation,
+    replyToAnnotation,
     toggleAnnotationStatus,
     updateAnnotationNote,
     deleteAnnotationNote,

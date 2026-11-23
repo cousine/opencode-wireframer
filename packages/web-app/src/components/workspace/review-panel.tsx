@@ -47,6 +47,7 @@ export interface ReviewPanelProps {
   onHighlightMapping: (semanticId: string | null) => void;
   onSelectMapping: (semanticId: string) => void;
   onFocusAnnotation: (annotationId: string) => void;
+  onReplyAnnotation: (annotationId: string, body: string) => void;
   revisions: RevisionSummary[];
   viewedRevisionId: string | null;
   canApprove: boolean;
@@ -110,6 +111,7 @@ export function ReviewPanel({
   onHighlightMapping,
   onSelectMapping,
   onFocusAnnotation,
+  onReplyAnnotation,
   revisions,
   viewedRevisionId,
   canApprove,
@@ -287,6 +289,8 @@ export function ReviewPanel({
               prompt={promptPreview}
               focusedAnnotationId={focusedAnnotationId}
               flashNonce={annotationFlash}
+              reviewer={reviewer}
+              onReply={onReplyAnnotation}
               onToggleStatus={onToggleAnnotation}
               onUpdateBody={onUpdateAnnotation}
               onDelete={onDeleteAnnotation}

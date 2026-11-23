@@ -22,6 +22,8 @@ describe("AnnotationCard", () => {
       <AnnotationCard
         annotation={annotation}
         index={1}
+        reviewer=""
+        onReply={vi.fn()}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
@@ -42,6 +44,8 @@ describe("AnnotationCard", () => {
       <AnnotationCard
         annotation={annotation}
         index={1}
+        reviewer=""
+        onReply={vi.fn()}
         onToggleStatus={onToggleStatus}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
@@ -50,6 +54,51 @@ describe("AnnotationCard", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Resolve" }));
     expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
+  });
+
+  it("shows thread replies and sends a human reply", async () => {
+    const onReply = vi.fn();
+    render(
+      <AnnotationCard
+        annotation={{
+          ...annotation,
+          replies: [
+            {
+              id: "rep-001",
+              body: "Updated in rev-006.",
+              author: "agent",
+              source: "agent",
+              createdAt: "2026-11-23T06:00:00.000Z",
+            },
+            {
+              id: "rep-002",
+              body: "Makes sense.",
+              author: "Ada",
+              source: "reviewer",
+              createdAt: "2026-11-23T06:01:00.000Z",
+            },
+          ],
+        }}
+        index={1}
+        reviewer="Ada"
+        onReply={onReply}
+        onToggleStatus={vi.fn()}
+        onUpdateBody={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Updated in rev-006.")).toBeInTheDocument();
+    expect(screen.getByText("Makes sense.")).toBeInTheDocument();
+    expect(screen.getByText("2 replies")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    await userEvent.type(
+      screen.getByLabelText("Reply to ann-001"),
+      "Thanks, will keep it.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onReply).toHaveBeenCalledWith("ann-001", "Thanks, will keep it.");
   });
 
   it("labels agent feedback and dismisses it", async () => {
@@ -63,6 +112,8 @@ describe("AnnotationCard", () => {
           body: "Should this keep the destructive style?",
         }}
         index={2}
+        reviewer=""
+        onReply={vi.fn()}
         onToggleStatus={onToggleStatus}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
@@ -81,6 +132,8 @@ describe("AnnotationCard", () => {
       <AnnotationCard
         annotation={annotation}
         index={1}
+        reviewer=""
+        onReply={vi.fn()}
         onSelect={onSelect}
         onToggleStatus={onToggleStatus}
         onUpdateBody={vi.fn()}
@@ -102,6 +155,8 @@ describe("AnnotationCard", () => {
       <AnnotationCard
         annotation={annotation}
         index={1}
+        reviewer=""
+        onReply={vi.fn()}
         flashing
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
@@ -125,6 +180,8 @@ describe("AnnotationCard", () => {
           },
         }}
         index={1}
+        reviewer=""
+        onReply={vi.fn()}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}
@@ -143,6 +200,8 @@ describe("AnnotationCard", () => {
       <AnnotationCard
         annotation={annotation}
         index={1}
+        reviewer=""
+        onReply={vi.fn()}
         onToggleStatus={vi.fn()}
         onUpdateBody={onUpdateBody}
         onDelete={vi.fn()}
@@ -165,6 +224,8 @@ describe("AnnotationCard", () => {
       <AnnotationCard
         annotation={annotation}
         index={1}
+        reviewer=""
+        onReply={vi.fn()}
         onToggleStatus={vi.fn()}
         onUpdateBody={vi.fn()}
         onDelete={onDelete}
@@ -185,6 +246,8 @@ describe("AnnotationCard", () => {
           resolvedAt: "2026-11-20T11:00:00.000Z",
         }}
         index={1}
+        reviewer=""
+        onReply={vi.fn()}
         onToggleStatus={onToggleStatus}
         onUpdateBody={vi.fn()}
         onDelete={vi.fn()}

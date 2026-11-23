@@ -779,6 +779,60 @@ describe("wireframe_feedback", () => {
     expect(after.annotations.annotations[0]?.status).toBe("resolved");
   });
 
+  it("replies to a reviewer thread and includes the reply in the review prompt", async () => {
+    const document = await seedAttachedArtifact();
+
+    const replied = await tool("feedback").execute({
+      artifactId: document.id,
+      action: "reply",
+      annotationId: "ann-001",
+      body: "Updated the label in the latest revision.",
+      author: "review agent",
+    });
+    expect(replied.metadata).toMatchObject({
+      ok: true,
+      artifactId: document.id,
+      revisionId: "rev-001",
+      annotationId: "ann-001",
+      replyId: "rep-001",
+      source: "agent",
+    });
+
+    const stored = await store.readCurrentRevision(document.id);
+    expect(stored.annotations.annotations[0]?.replies).toEqual([
+      expect.objectContaining({
+        id: "rep-001",
+        body: "Updated the label in the latest revision.",
+        source: "agent",
+        author: "review agent",
+      }),
+    ]);
+
+    const review = await tool("review").execute({
+      artifactId: document.id,
+    });
+    expect(review.content).toContain("↳ review agent:");
+    expect(review.content).toContain("Updated the label");
+
+    const listed = await tool("feedback").execute({
+      artifactId: document.id,
+      action: "list",
+    });
+    expect(listed.content).toContain("ann-001 · reviewer");
+    expect(listed.content).toContain("↳ review agent:");
+
+    const unknown = await tool("feedback").execute({
+      artifactId: document.id,
+      action: "reply",
+      annotationId: "ann-999",
+      body: "Hello?",
+    });
+    expect(unknown.metadata).toMatchObject({
+      ok: false,
+      reason: "unknown-annotation",
+    });
+  });
+
   it("requires a known target and a body", async () => {
     const document = await seedAttachedArtifact();
     const missingTarget = await tool("feedback").execute({

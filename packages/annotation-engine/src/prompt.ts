@@ -77,6 +77,10 @@ export function formatAnnotationsForPrompt(
       lines.push(
         `${index + 1}. ${describeAnnotation(annotation, elementTypes)}`,
         ...annotation.body.split("\n").map((line) => `   ${line}`),
+        ...(annotation.replies ?? []).flatMap((reply) => [
+          `   ↳ ${reply.author ?? reply.source ?? "reviewer"}:`,
+          ...reply.body.split("\n").map((line) => `     ${line}`),
+        ]),
         "",
       );
     });

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import {
   addAnnotation,
+  addReply,
   agentFeedback,
   annotationSource,
   annotationStats,
@@ -1163,15 +1164,15 @@ export function createWireframeTools(
     {
       name: "feedback",
       description:
-        "Provide direct feedback on a wireframe revision as an agent-authored note. Feedback is blue on the board and never blocks reviewer approval; use it for questions or clarifications, not change requests.",
+        "Provide direct feedback on a wireframe revision as an agent-authored note, or reply to an existing reviewer or agent annotation. Feedback and replies are blue and never block reviewer approval; use them for questions or clarifications, not change requests.",
       input: {
         type: "object",
         properties: {
           action: {
             type: "string",
-            enum: ["add", "list", "resolve"],
+            enum: ["add", "list", "resolve", "reply"],
             description:
-              "add a note (default), list agent feedback, or resolve a note.",
+              "add a note (default), list feedback threads, resolve a note, or reply to an existing annotation.",
           },
           artifactId: {
             type: "string",
@@ -1210,6 +1211,11 @@ export function createWireframeTools(
             type: "string",
             description: "Optional agent name shown on the note. Defaults to agent.",
           },
+          annotationId: {
+            type: "string",
+            description:
+              "Root annotation id to reply to, for example ann-001 or ann-002.",
+          },
           feedbackId: {
             type: "string",
             description: "Annotation id to resolve, for example ann-003.",
@@ -1221,9 +1227,9 @@ export function createWireframeTools(
       options: { namespace: WIREFRAME_NAMESPACE, codemode: true },
       async execute(input) {
         const action = stringInput(input, "action") ?? "add";
-        if (!["add", "list", "resolve"].includes(action)) {
+        if (!["add", "list", "resolve", "reply"].includes(action)) {
           return {
-            content: "action must be one of add, list or resolve.",
+            content: "action must be one of add, list, resolve or reply.",
             metadata: { ok: false, reason: "invalid-action" },
           };
         }
@@ -1242,16 +1248,18 @@ export function createWireframeTools(
         const revision = await store.readRevision(artifactId, revisionId);
 
         if (action === "list") {
-          const notes = agentFeedback(revision.annotations)
+          const notes = revision.annotations.annotations
             .slice()
             .sort((a, b) => a.id.localeCompare(b.id));
+          const feedback = agentFeedback(revision.annotations);
           if (notes.length === 0) {
             return {
-              content: `No agent feedback on ${artifactId} ${revisionId}.`,
+              content: `No annotation threads on ${artifactId} ${revisionId}.`,
               metadata: {
                 ok: true,
                 artifactId,
                 revisionId,
+                threads: [],
                 feedback: [],
               },
             };
@@ -1263,11 +1271,18 @@ export function createWireframeTools(
               elementIds.length > 0
                 ? elementIds.map((id) => `\`${id}\``).join(", ")
                 : `screen \`${note.target.screenId}\``;
-            return `- ${note.id} · ${note.status} · ${note.kind} · on ${target}: ${note.body}`;
+            const replies = (note.replies ?? []).map(
+              (reply) =>
+                `  ↳ ${reply.author ?? reply.source ?? "reviewer"}: ${reply.body}`,
+            );
+            return [
+              `- ${note.id} · ${annotationSource(note)} · ${note.status} · ${note.kind} · on ${target}: ${note.body}`,
+              ...replies,
+            ].join("\n");
           });
           return {
             content: [
-              `## Agent feedback — ${artifactId} @ ${revisionId}`,
+              `## Annotation threads — ${artifactId} @ ${revisionId}`,
               "",
               ...lines,
             ].join("\n"),
@@ -1275,7 +1290,67 @@ export function createWireframeTools(
               ok: true,
               artifactId,
               revisionId,
-              feedback: notes,
+              threads: notes,
+              feedback,
+            },
+          };
+        }
+
+        if (action === "reply") {
+          const annotationId =
+            stringInput(input, "annotationId") ??
+            stringInput(input, "feedbackId");
+          if (!annotationId) {
+            return {
+              content: "annotationId is required to reply.",
+              metadata: { ok: false, reason: "missing-annotation-id" },
+            };
+          }
+          const annotation = revision.annotations.annotations.find(
+            (item) => item.id === annotationId,
+          );
+          if (!annotation) {
+            return {
+              content: `Unknown annotation "${annotationId}" on ${revisionId}.`,
+              metadata: { ok: false, reason: "unknown-annotation" },
+            };
+          }
+          if (revision.entry.discarded) {
+            return {
+              content: `${revisionId} is discarded; replies cannot be added.`,
+              metadata: { ok: false, reason: "discarded" },
+            };
+          }
+          const body = stringInput(input, "body");
+          if (!body) {
+            return {
+              content: "body is required when replying.",
+              metadata: { ok: false, reason: "missing-body" },
+            };
+          }
+          const next = addReply(revision.annotations, annotationId, {
+            body,
+            author: stringInput(input, "author") ?? "agent",
+            source: "agent",
+          });
+          await store.saveAnnotations(artifactId, revisionId, next);
+          const updated = next.annotations.find(
+            (item) => item.id === annotationId,
+          );
+          const created = updated?.replies?.at(-1);
+          return {
+            content: [
+              `Replied to ${annotationId} on ${artifactId} ${revisionId}.`,
+              `Reply: ${created?.id ?? "unknown"} (agent).`,
+              "The reviewer sees this in the annotation thread; it does not count as a review annotation.",
+            ].join("\n"),
+            metadata: {
+              ok: true,
+              artifactId,
+              revisionId,
+              annotationId,
+              replyId: created?.id,
+              source: "agent",
             },
           };
         }

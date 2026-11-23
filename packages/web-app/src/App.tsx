@@ -107,6 +107,7 @@ export function App() {
           onHighlightMapping={workspace.highlightMapping}
           onSelectMapping={workspace.focusSemanticElement}
           onFocusAnnotation={workspace.focusAnnotationOnBoard}
+          onReplyAnnotation={workspace.replyToAnnotation}
           revisions={workspace.history}
           viewedRevisionId={workspace.reviewedRevisionId}
           canApprove={workspace.canApprove}

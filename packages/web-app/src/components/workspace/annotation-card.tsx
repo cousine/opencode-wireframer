@@ -2,13 +2,16 @@ import { useState } from "react";
 import {
   Bot,
   Check,
+  MessageSquare,
   Pencil,
   RotateCcw,
+  Send,
   Trash2,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import {
@@ -24,6 +27,9 @@ export interface AnnotationCardProps {
   flashing?: boolean;
   /** Clicking the card focuses the annotation on the board. */
   onSelect?: (annotationId: string) => void;
+  /** Reviewer name recorded on replies. */
+  reviewer: string;
+  onReply: (annotationId: string, body: string) => void;
   onToggleStatus: (annotationId: string) => void;
   onUpdateBody: (annotationId: string, body: string) => void;
   onDelete: (annotationId: string) => void;
@@ -34,12 +40,16 @@ export function AnnotationCard({
   index,
   flashing = false,
   onSelect,
+  reviewer,
+  onReply,
   onToggleStatus,
   onUpdateBody,
   onDelete,
 }: AnnotationCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(annotation.body);
+  const [replying, setReplying] = useState(false);
+  const [replyDraft, setReplyDraft] = useState("");
   const targetIds = [
     ...(annotation.target.wireframeElementIds ?? []),
     ...(annotation.target.wireframeElementId
@@ -54,6 +64,18 @@ export function AnnotationCard({
         : `on ${targetIds.length} elements`;
   const resolved = annotation.status === "resolved";
   const isAgent = annotationSource(annotation) === "agent";
+  const replies = annotation.replies ?? [];
+  const replyAuthor = reviewer.trim() || "reviewer";
+
+  const submitReply = () => {
+    const body = replyDraft.trim();
+    if (!body) {
+      return;
+    }
+    onReply(annotation.id, body);
+    setReplyDraft("");
+    setReplying(false);
+  };
 
   return (
     <article
@@ -93,9 +115,15 @@ export function AnnotationCard({
             agent
           </Badge>
         ) : null}
+        {replies.length > 0 ? (
+          <Badge variant="outline" className="shrink-0">
+            <MessageSquare aria-hidden />
+            {replies.length}
+          </Badge>
+        ) : null}
         <Badge
           variant="outline"
-          className={isAgent ? "shrink-0" : "ml-auto shrink-0"}
+          className={isAgent ? "shrink-0" : "shrink-0"}
         >
           {annotation.kind}
         </Badge>
@@ -146,6 +174,49 @@ export function AnnotationCard({
         {annotation.author ? ` · ${annotation.author}` : ""}
       </p>
 
+      {replies.length > 0 ? (
+        <div className="space-y-1 rounded-md bg-muted/40 p-1.5">
+          <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+            <MessageSquare className="size-3" aria-hidden />
+            {replies.length} repl{replies.length === 1 ? "y" : "ies"}
+          </div>
+          {replies.map((reply) => {
+            const source = reply.source ?? "reviewer";
+            const agent = source === "agent";
+            return (
+              <div
+                key={reply.id}
+                className={
+                  agent
+                    ? "rounded-md border border-blue-200 bg-blue-50/70 px-1.5 py-1"
+                    : "rounded-md border border-amber-200 bg-amber-50/60 px-1.5 py-1"
+                }
+              >
+                <div className="flex items-center gap-1.5 text-[10px]">
+                  <span className="font-medium">
+                    {reply.author ?? source}
+                  </span>
+                  <span
+                    className={
+                      agent ? "text-blue-700" : "text-amber-800"
+                    }
+                  >
+                    {source}
+                  </span>
+                  <span className="ml-auto text-muted-foreground">
+                    {new Date(reply.createdAt).toLocaleTimeString([], {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+                <p className="whitespace-pre-wrap text-[11px]">{reply.body}</p>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap gap-1">
         <Button
           size="sm"
@@ -155,6 +226,18 @@ export function AnnotationCard({
         >
           {resolved ? <RotateCcw /> : <Check />}
           {resolved ? "Reopen" : isAgent ? "Dismiss" : "Resolve"}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-6 px-2 text-[11px]"
+          onClick={() => {
+            setReplyDraft("");
+            setReplying(true);
+          }}
+        >
+          <MessageSquare />
+          Reply
         </Button>
         <Button
           size="sm"
@@ -178,6 +261,50 @@ export function AnnotationCard({
           Delete
         </Button>
       </div>
+
+      {replying ? (
+        <div className="space-y-1.5 border-t pt-1.5">
+          <Input
+            autoFocus
+            aria-label={`Reply to ${annotation.id}`}
+            value={replyDraft}
+            placeholder={`Reply as ${replyAuthor}…`}
+            onChange={(event) => setReplyDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                submitReply();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                setReplyDraft("");
+                setReplying(false);
+              }
+            }}
+          />
+          <div className="flex justify-end gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-[11px]"
+              onClick={() => {
+                setReplyDraft("");
+                setReplying(false);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              className="h-6 px-2 text-[11px]"
+              disabled={replyDraft.trim().length === 0}
+              onClick={submitReply}
+            >
+              <Send />
+              Send
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </article>
   );
 }

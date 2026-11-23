@@ -13,6 +13,37 @@ test("clicking an annotation card focuses it on the board", async ({ page }) => 
   ).toBeVisible();
 });
 
+test("replies to an annotation thread", async ({ page }) => {
+  await page.goto("/?artifact=packaged-api-keys");
+  await expect(page.locator(".excalidraw")).toBeVisible();
+
+  const card = page.locator('[data-annotation-id="ann-101"]');
+  await card.scrollIntoViewIfNeeded();
+  await card.getByRole("button", { name: "Reply" }).click();
+  await card.getByLabel("Reply to ann-101").fill("Thanks, will keep it.");
+  await card.getByRole("button", { name: "Send" }).click();
+
+  await expect(card.getByText("Thanks, will keep it.")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const payload = (await page.request
+        .get("/api/wireframes/packaged-api-keys/revisions/rev-001")
+        .then((response) => response.json())) as {
+        annotations: {
+          annotations: Array<{
+            id: string;
+            replies?: Array<{ body: string; source?: string }>;
+          }>;
+        };
+      };
+      const thread = payload.annotations.annotations.find(
+        (annotation) => annotation.id === "ann-101",
+      );
+      return thread?.replies?.[0]?.body;
+    })
+    .toBe("Thanks, will keep it.");
+});
+
 test("enters and leaves canvas annotate mode", async ({ page }) => {
   await page.goto("/?artifact=packaged-api-keys");
   await expect(page.locator(".excalidraw")).toBeVisible();
