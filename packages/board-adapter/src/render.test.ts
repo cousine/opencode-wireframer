@@ -240,67 +240,6 @@ describe("semantic wireframe board renderer", () => {
     expect(panel?.strokeColor).toBe("#9ca3af");
   });
 
-  it("honours semantic button and text colours", () => {
-    const coloured = renderWireframeDocument({
-      document: {
-        schemaVersion: 1,
-        id: "colours",
-        title: "Colours",
-        screens: [
-          {
-            id: "colours-screen",
-            title: "Colours",
-            viewport: { width: 400, height: 300 },
-            layout: {
-              type: "column",
-              children: [
-                {
-                  id: "approve",
-                  type: "button",
-                  label: "Approve",
-                  background: "#059669",
-                  border: "#047857",
-                  typography: { color: "#ffffff" },
-                },
-                {
-                  id: "success-label",
-                  type: "text",
-                  text: "Green",
-                  typography: { color: "#047857" },
-                },
-              ],
-            },
-          },
-        ],
-      },
-      artifactId: "colours",
-      revisionId: "rev-001",
-    });
-
-    const button = coloured.elements.find(
-      (element) =>
-        element.id === "wf-button-approve" && element.type === "rectangle",
-    );
-    expect(button?.backgroundColor).toBe("#059669");
-    expect(button?.strokeColor).toBe("#047857");
-
-    const buttonLabel = coloured.elements.find(
-      (element) =>
-        element.type === "text" &&
-        getSemanticRef(element)?.wireframeElementId === "approve",
-    );
-    expect(buttonLabel && "strokeColor" in buttonLabel
-      ? buttonLabel.strokeColor
-      : undefined).toBe("#ffffff");
-
-    const label = coloured.elements.find(
-      (element) => element.id === "wf-text-success-label",
-    );
-    expect(label && "strokeColor" in label ? label.strokeColor : undefined).toBe(
-      "#047857",
-    );
-  });
-
   it("can lock every object for review mode", () => {
     const locked = renderWireframeDocument({
       document,

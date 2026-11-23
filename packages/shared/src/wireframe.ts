@@ -12,8 +12,6 @@ export interface Typography {
   fontSize?: number;
   fontWeight?: 400 | 500 | 600 | 700;
   align?: "left" | "center" | "right";
-  /** Optional text colour; defaults to the wireframe ink palette. */
-  color?: string;
 }
 
 /**
@@ -228,7 +226,6 @@ const TypographySchema: z.ZodType<Typography> = z.object({
   fontSize: FontSizeSchema.optional(),
   fontWeight: z.union([z.literal(400), z.literal(500), z.literal(600), z.literal(700)]).optional(),
   align: z.enum(["left", "center", "right"]).optional(),
-  color: ColorSchema.optional(),
 });
 
 const ResponsiveSchema: z.ZodType<Responsive> = z.object({

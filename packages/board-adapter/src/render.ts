@@ -259,7 +259,7 @@ function elementSkeletons(
         textSkeleton(laidOut.rect, element.title, {
           id: objectId("text", laidOut.semanticId),
           fontSize: fontSizeOf(element),
-          color: element.typography?.color ?? PALETTE.ink,
+          color: PALETTE.ink,
           ctx,
           semanticId: laidOut.semanticId,
           primitive: element.type,
@@ -270,9 +270,7 @@ function elementSkeletons(
         textSkeleton(laidOut.rect, element.text, {
           id: objectId("text", laidOut.semanticId),
           fontSize: fontSizeOf(element),
-          color:
-            element.typography?.color ??
-            (element.muted ? PALETTE.inkMuted : PALETTE.ink),
+          color: element.muted ? PALETTE.inkMuted : PALETTE.ink,
           ctx,
           semanticId: laidOut.semanticId,
           primitive: element.type,
@@ -335,15 +333,13 @@ function buttonSkeleton(
     type: "rectangle",
     ...common(laidOut, ctx, laidOut.semanticId, "button"),
     strokeColor:
-      element.border ??
-      (variant === "ghost" ? PALETTE.transparent : PALETTE.lineStrong),
+      variant === "ghost" ? PALETTE.transparent : PALETTE.lineStrong,
     backgroundColor:
-      element.background ??
-      (variant === "primary"
+      variant === "primary"
         ? PALETTE.fill
         : variant === "ghost"
           ? PALETTE.transparent
-          : PALETTE.surface),
+          : PALETTE.surface,
     roundness: { type: 3 },
     label: {
       text: element.label,
@@ -351,7 +347,7 @@ function buttonSkeleton(
       fontFamily: FONT_FAMILY,
       textAlign: "center",
       verticalAlign: "middle",
-      strokeColor: element.typography?.color ?? PALETTE.ink,
+      strokeColor: PALETTE.ink,
     },
   } as ExcalidrawElementSkeleton;
 }
@@ -368,10 +364,9 @@ function fieldSkeleton(
   return {
     type: "rectangle",
     ...common(laidOut, ctx, laidOut.semanticId, "field"),
-    strokeColor: element.border ?? PALETTE.lineStrong,
+    strokeColor: PALETTE.lineStrong,
     backgroundColor:
-      element.background ??
-      (element.type === "select" ? PALETTE.surfaceMuted : PALETTE.surface),
+      element.type === "select" ? PALETTE.surfaceMuted : PALETTE.surface,
     roundness: { type: 3 },
     label: {
       text: label,
@@ -379,7 +374,7 @@ function fieldSkeleton(
       fontFamily: FONT_FAMILY,
       textAlign: "left",
       verticalAlign: "middle",
-      strokeColor: element.typography?.color ?? PALETTE.inkMuted,
+      strokeColor: PALETTE.inkMuted,
     },
   } as ExcalidrawElementSkeleton;
 }
@@ -392,8 +387,8 @@ function tooltipSkeleton(
   return {
     type: "rectangle",
     ...common(laidOut, ctx, laidOut.semanticId, "tooltip"),
-    strokeColor: element.border ?? PALETTE.ink,
-    backgroundColor: element.background ?? PALETTE.ink,
+    strokeColor: PALETTE.ink,
+    backgroundColor: PALETTE.ink,
     roundness: { type: 3 },
     label: {
       text: element.text,
@@ -401,7 +396,7 @@ function tooltipSkeleton(
       fontFamily: FONT_FAMILY,
       textAlign: "center",
       verticalAlign: "middle",
-      strokeColor: element.typography?.color ?? PALETTE.surface,
+      strokeColor: PALETTE.surface,
     },
   } as ExcalidrawElementSkeleton;
 }
@@ -597,7 +592,7 @@ function surfaceSkeletons(
         {
           id: objectId("surface", laidOut.semanticId, "title"),
           fontSize: 16,
-          color: element.typography?.color ?? PALETTE.ink,
+          color: PALETTE.ink,
           ctx,
           semanticId: laidOut.semanticId,
           primitive: element.type,
@@ -772,8 +767,8 @@ function iconSkeleton(
   return {
     type: "rectangle",
     ...common(laidOut, ctx, laidOut.semanticId, "icon"),
-    strokeColor: element.border ?? PALETTE.lineStrong,
-    backgroundColor: element.background ?? PALETTE.surface,
+    strokeColor: PALETTE.lineStrong,
+    backgroundColor: PALETTE.surface,
     roundness: { type: 2 },
     label: {
       text: (element.name ?? "icon").slice(0, 10),
@@ -781,7 +776,7 @@ function iconSkeleton(
       fontFamily: FONT_FAMILY,
       textAlign: "center",
       verticalAlign: "middle",
-      strokeColor: element.typography?.color ?? PALETTE.inkMuted,
+      strokeColor: PALETTE.inkMuted,
     },
   } as ExcalidrawElementSkeleton;
 }
