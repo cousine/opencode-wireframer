@@ -222,19 +222,30 @@ function column(id: string, children: LayoutChild[], gap = 6): LayoutChild {
   return { id, type: "column", gap, children };
 }
 
-/** Thin dark left border that runs the full height of the sidebar. */
+/** Dark left edge that doubles as a drag handle for resizing the sidebar. */
 function sidebarLeftBorder(prefix: string, height: number): LayoutChild {
   const id = (name: string) => (prefix ? `${prefix}-${name}` : name);
+  const gripHeight = 28;
+  const spacer = Math.max(0, Math.round((height - gripHeight) / 2));
   return {
     id: id("sidebar-left-border"),
     type: "container",
-    width: 4,
+    width: 8,
     height,
     padding: 0,
     gap: 0,
+    align: "center",
     background: "#4b5563",
     children: [
-      text(id("sidebar-left-border-fill"), " ", { width: 1, height: 1 }),
+      text(id("sidebar-resize-top"), " ", { height: spacer }),
+      {
+        id: id("sidebar-resize-grip"),
+        type: "icon",
+        name: "⋮",
+        width: 8,
+        height: gripHeight,
+      },
+      text(id("sidebar-resize-bottom"), " ", { height: spacer }),
     ],
   };
 }
@@ -349,6 +360,11 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
             muted: true,
             typography: { fontSize: 12 },
           }),
+          text("artifact-approved-state", "approved", {
+            width: 64,
+            height: 16,
+            typography: { fontSize: 12 },
+          }),
           button("artifact-mode", "Edit mode", {
             width: 74,
             height: 20,
@@ -359,18 +375,18 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
       ),
       text("artifact-title", "Wireframer review workspace", { height: 20 }),
       row("artifact-actions", [
-        button("approve-revision", "Approve revision", {
-          width: 130,
+        button("approve-revision", "Disapprove revision", {
+          width: 140,
           height: 28,
-          variant: "primary",
+          variant: "secondary",
         }),
         button("build-revision", "Build revision", {
-          width: 115,
+          width: 105,
           height: 28,
           variant: "secondary",
         }),
       ], { gap: 6 }),
-      text("build-busy-hint", "Disabled while the agent is working.", {
+      text("build-busy-hint", "Approved but not built · toggles to Disapprove.", {
         height: 16,
         muted: true,
         typography: { fontSize: 12 },
@@ -722,7 +738,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Tabbed sidebar: vertical icon tabs sit on the right edge for Artifact & revisions, Agent and Review/Mapping. This screen shows the Review/Mapping group with its Review inner tab; the second inner tab is Elements. The agent card has its own tab. Submit review sits above the Selected target card in a pinned block and stays visible while the review list scrolls. The Agent tab is at the top of the rail. Clicking an annotation on the canvas switches to this Review group and scrolls the focused annotation card into view; the card is outlined and marked focused. Revision prompt opens in a modal dialog. The sidebar has no status footer; transient status appears as toasts instead. Hovering a rail tab shows its name in a tooltip. The Agent tab shows a progress circle while the agent is working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. When Review/Mapping is inactive and annotations are not yet submitted, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Agent, Elements and Artifact screens for the other states.",
+          "Tabbed sidebar: vertical icon tabs sit on the right edge for Artifact & revisions, Agent and Review/Mapping. This screen shows the Review/Mapping group with its Review inner tab; the second inner tab is Elements. The agent card has its own tab. Submit review sits above the Selected target card in a pinned block and stays visible while the review list scrolls. The Agent tab is at the top of the rail. Clicking an annotation on the canvas switches to this Review group and scrolls the focused annotation card into view; the card is outlined and marked focused. Revision prompt opens in a modal dialog. The sidebar has no status footer; transient status appears as toasts instead. Hovering a rail tab shows its name in a tooltip. The Agent tab shows a progress circle while the agent is working. The sidebar uses a light gray surface with a dark gray left resize handle; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. Drag the dark left handle to resize the sidebar. When Review/Mapping is inactive and annotations are not yet submitted, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Agent, Elements and Artifact screens for the other states.",
         layout: {
           type: "column",
           gap: 0,
@@ -814,7 +830,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                         {
                           id: "sidebar-content",
                           type: "container",
-                          width: 276,
+                          width: 272,
                           padding: 12,
                           gap: 6,
                           children: [
@@ -839,7 +855,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Agent",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Agent group active. The agent card owns the status, agent/model selects, Reconnect when disconnected and a horizontal Interrupt / Submit review row. The Agent tab is at the top of the rail. A hover tooltip shows its name; every rail tab has an equivalent tooltip with its own name. The Agent tab shows a progress circle while the agent is working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. The Review/Mapping rail tab is inactive and shows the unsubmitted-annotation badge. Artifact & revisions remains a separate group.",
+          "Agent group active. The agent card owns the status, agent/model selects, Reconnect when disconnected and a horizontal Interrupt / Submit review row. The Agent tab is at the top of the rail. A hover tooltip shows its name; every rail tab has an equivalent tooltip with its own name. The Agent tab shows a progress circle while the agent is working. The sidebar uses a light gray surface with a dark gray left resize handle; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. Drag the dark left handle to resize the sidebar. The Review/Mapping rail tab is inactive and shows the unsubmitted-annotation badge. Artifact & revisions remains a separate group.",
         layout: {
           type: "column",
           gap: 0,
@@ -895,7 +911,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                         {
                           id: "agent-sidebar-content",
                           type: "container",
-                          width: 276,
+                          width: 272,
                           padding: 12,
                           gap: 6,
                           children: [
@@ -937,7 +953,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Elements",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Review/Mapping group active on the Elements inner tab. The selected canvas target is highlighted in the mapping list; the selected row is filled and marked selected. Submit review is pinned above Selected target in the Review tab. The Agent tab is at the top of the rail. Rail tabs reveal their names on hover and the Agent tab shows a progress circle while working. The sidebar uses a light gray surface with a dark gray left border, and the rail has its own darker surface across the full height. The Artifact & revisions and Agent rail tabs are inactive. The Review tab remains available for annotations.",
+          "Review/Mapping group active on the Elements inner tab. The selected canvas target is highlighted in the mapping list; the selected row is filled and marked selected. Submit review is pinned above Selected target in the Review tab. The Agent tab is at the top of the rail. Rail tabs reveal their names on hover and the Agent tab shows a progress circle while working. The sidebar uses a light gray surface with a dark gray left resize handle, and the rail has its own darker surface across the full height. Drag the dark left handle to resize the sidebar. The Artifact & revisions and Agent rail tabs are inactive. The Review tab remains available for annotations.",
         layout: {
           type: "column",
           gap: 0,
@@ -993,7 +1009,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                         {
                           id: "map-sidebar-content",
                           type: "container",
-                          width: 276,
+                          width: 272,
                           padding: 12,
                           gap: 6,
                           children: [
@@ -1065,7 +1081,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Artifact & revisions",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Artifact & revisions group active. The panel is flattened: Artifact is a fixed section at the top and Revisions takes the remaining height and scrolls internally. The Agent tab is at the top of the rail; the active artifact tab is filled and clearly highlighted. Rail tabs reveal their names on hover and the Agent tab shows a progress circle while working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. The Review/Mapping tab is inactive and shows a speech-bubble icon with a badge counting annotations not yet submitted. Clicking an annotation on the canvas opens the Review group at its focused card. Changes in this revision opens a modal dialog with the diff. Approve has a stronger hover fill and border. The viewed revision is marked latest; current-ui remains separate.",
+          "Artifact & revisions group active. The panel is flattened: Artifact is a fixed section at the top and Revisions takes the remaining height and scrolls internally. The Agent tab is at the top of the rail; the active artifact tab is filled and clearly highlighted. Rail tabs reveal their names on hover and the Agent tab shows a progress circle while working. The sidebar uses a light gray surface with a dark gray left resize handle; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. Drag the dark left handle to resize the sidebar. The Review/Mapping tab is inactive and shows a speech-bubble icon with a badge counting annotations not yet submitted. Clicking an annotation on the canvas opens the Review group at its focused card. Changes in this revision opens a modal dialog with the diff. The approval button toggles between Approve revision and Disapprove revision while the revision is approved but not built. Approve has a stronger hover fill and border. The viewed revision is marked latest; current-ui remains separate.",
         layout: {
           type: "column",
           gap: 0,
@@ -1121,7 +1137,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                         {
                           id: "art-sidebar-content",
                           type: "container",
-                          width: 276,
+                          width: 272,
                           padding: 12,
                           gap: 6,
                           children: [artifactPanel],
