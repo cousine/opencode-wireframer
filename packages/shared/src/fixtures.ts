@@ -222,13 +222,15 @@ function column(id: string, children: LayoutChild[], gap = 6): LayoutChild {
   return { id, type: "column", gap, children };
 }
 
-/** Vertical icon rail for the two sidebar groups. */
+/** Vertical icon rail for the sidebar groups. */
 function sidebarRail(
   prefix: string,
-  active: "artifact" | "review",
+  active: "artifact" | "agent" | "review",
   badge?: number,
 ): LayoutChild {
   const id = (name: string) => (prefix ? `${prefix}-${name}` : name);
+  const variant = (tab: typeof active) =>
+    active === tab ? "primary" : "ghost";
   return {
     id: id("sidebar-rail"),
     type: "container",
@@ -243,7 +245,18 @@ function sidebarRail(
           button(id("sidebar-tab-artifact-revisions"), "▣", {
             width: 30,
             height: 30,
-            variant: active === "artifact" ? "secondary" : "ghost",
+            variant: variant("artifact"),
+          }),
+        ],
+        { gap: 2 },
+      ),
+      row(
+        id("rail-agent-row"),
+        [
+          button(id("sidebar-tab-agent"), "🤖", {
+            width: 30,
+            height: 30,
+            variant: variant("agent"),
           }),
         ],
         { gap: 2 },
@@ -254,7 +267,7 @@ function sidebarRail(
           button(id("sidebar-tab-review-mapping"), "💬", {
             width: 30,
             height: 30,
-            variant: active === "review" ? "secondary" : "ghost",
+            variant: variant("review"),
           }),
           ...(badge
             ? [
@@ -316,14 +329,18 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         { gap: 6 },
       ),
       text("artifact-title", "Wireframer review workspace", { height: 20 }),
-      button("approve-revision", "Approve revision", {
-        height: 28,
-        variant: "secondary",
-      }),
-      button("build-revision", "Build approved revision", {
-        height: 28,
-        variant: "secondary",
-      }),
+      row("artifact-actions", [
+        button("approve-revision", "Approve revision", {
+          width: 130,
+          height: 28,
+          variant: "primary",
+        }),
+        button("build-revision", "Build revision", {
+          width: 115,
+          height: 28,
+          variant: "secondary",
+        }),
+      ], { gap: 6 }),
       text("build-busy-hint", "Disabled while the agent is working.", {
         height: 16,
         muted: true,
@@ -337,9 +354,9 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     type: "card" as const,
     padding: 10,
     gap: 6,
-    height: 250,
+    height: 680,
     children: [
-      text("revision-history-title", "Revision history · fixed height", {
+      text("revision-history-title", "Revision history · fills available height", {
         height: 16,
         typography: { fontWeight: 600 },
       }),
@@ -401,7 +418,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         muted: true,
         typography: { fontSize: 12 },
       }),
-      text("revision-scroll-hint", "↕ scrolls inside the fixed-height card", {
+      text("revision-scroll-hint", "↕ revisions scroll inside this card", {
         height: 16,
         muted: true,
         typography: { fontSize: 12 },
@@ -465,10 +482,23 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         searchable: true,
         height: 30,
       },
-      button("interrupt-agent", "Interrupt", { height: 28 }),
-      button("submit-review", "Submit review to agent", {
-        height: 28,
-        variant: "ghost",
+      row("agent-actions", [
+        button("interrupt-agent", "Interrupt", {
+          width: 100,
+          height: 28,
+          variant: "ghost",
+        }),
+        button("submit-review", "Submit review", {
+          width: 120,
+          height: 28,
+          variant: "primary",
+        }),
+      ], { gap: 6 }),
+      text("submit-review-hint", "Add or reopen a note before submitting.", {
+        width: 260,
+        height: 16,
+        muted: true,
+        typography: { fontSize: 12 },
       }),
       text("agent-reconnect-note", "Reconnect appears when disconnected.", {
         width: 280,
@@ -629,7 +659,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Tabbed sidebar: vertical icon tabs sit on the right edge and switch between the Artifact & revisions group and the Review/Mapping group. This screen shows the Review/Mapping group with its Review inner tab. The Artifact & revisions group has its own Artifact/Revisions inner tabs. When Review/Mapping is inactive and new agent annotations arrive, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Artifact and Revisions screens for the other group and the fixed-height history card.",
+          "Tabbed sidebar: vertical icon tabs sit on the right edge for Artifact & revisions, Agent and Review/Mapping. This screen shows the Review/Mapping group with its Review inner tab; the agent card has its own tab. When Review/Mapping is inactive and new agent annotations arrive, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Agent, Mapping and Artifact screens for the other states.",
         layout: {
           type: "column",
           gap: 0,
@@ -722,9 +752,206 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                           width: 280,
                           padding: 12,
                           gap: 6,
-                          children: [agentCard, tabs, selectedTarget, annotations],
+                          children: [tabs, selectedTarget, annotations],
                         },
                         sidebarRail("", "review"),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        id: "agent-tab",
+        title: "Agent",
+        viewport: { width: 1440, height: 1000, device: "desktop" },
+        notes:
+          "Agent group active. The agent card owns the status, agent/model selects, Reconnect when disconnected and a horizontal Interrupt / Submit review row. The Review/Mapping rail tab is inactive and shows the new-agent-annotation badge. Artifact & revisions remains a separate group.",
+        layout: {
+          type: "column",
+          gap: 0,
+          padding: 0,
+          children: [
+            {
+              id: "agent-topbar",
+              type: "container",
+              height: 52,
+              padding: 12,
+              gap: 0,
+              children: [
+                row("agent-topbar-row", [
+                  { id: "agent-logo", type: "avatar", initials: "W", width: 24, height: 24 },
+                  text("agent-app-name", "Wireframer", { width: 100, typography: { fontWeight: 600 } }),
+                ], { gap: 12 }),
+              ],
+            },
+            {
+              id: "agent-workspace-main",
+              type: "row",
+              gap: 0,
+              align: "stretch",
+              children: [
+                {
+                  id: "agent-board-canvas",
+                  type: "card",
+                  title: "Board canvas",
+                  width: 1096,
+                  height: 948,
+                  padding: 16,
+                  gap: 12,
+                  children: [
+                    text("agent-canvas-note", "Excalidraw scene stays in place while the agent group is active.", { height: 18, muted: true }),
+                  ],
+                },
+                {
+                  id: "agent-sidebar",
+                  type: "container",
+                  width: 344,
+                  height: 948,
+                  padding: 0,
+                  gap: 0,
+                  children: [
+                    {
+                      id: "agent-sidebar-shell",
+                      type: "row",
+                      gap: 0,
+                      align: "stretch",
+                      children: [
+                        {
+                          id: "agent-sidebar-content",
+                          type: "container",
+                          width: 280,
+                          padding: 12,
+                          gap: 6,
+                          children: [agentCard],
+                        },
+                        sidebarRail("agent", "agent", 3),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        id: "mapping-tab",
+        title: "Mapping",
+        viewport: { width: 1440, height: 1000, device: "desktop" },
+        notes:
+          "Review/Mapping group active on the Mapping inner tab. The selected canvas target is highlighted in the mapping list; the selected row is filled and marked selected. The Artifact & revisions and Agent rail tabs are inactive. The Review tab remains available for annotations.",
+        layout: {
+          type: "column",
+          gap: 0,
+          padding: 0,
+          children: [
+            {
+              id: "map-topbar",
+              type: "container",
+              height: 52,
+              padding: 12,
+              gap: 0,
+              children: [
+                row("map-topbar-row", [
+                  { id: "map-logo", type: "avatar", initials: "W", width: 24, height: 24 },
+                  text("map-app-name", "Wireframer", { width: 100, typography: { fontWeight: 600 } }),
+                ], { gap: 12 }),
+              ],
+            },
+            {
+              id: "map-workspace-main",
+              type: "row",
+              gap: 0,
+              align: "stretch",
+              children: [
+                {
+                  id: "map-board-canvas",
+                  type: "card",
+                  title: "Board canvas",
+                  width: 1096,
+                  height: 948,
+                  padding: 16,
+                  gap: 12,
+                  children: [
+                    text("map-canvas-note", "Selecting a target on the board highlights its mapping row.", { height: 18, muted: true }),
+                  ],
+                },
+                {
+                  id: "map-sidebar",
+                  type: "container",
+                  width: 344,
+                  height: 948,
+                  padding: 0,
+                  gap: 0,
+                  children: [
+                    {
+                      id: "map-sidebar-shell",
+                      type: "row",
+                      gap: 0,
+                      align: "stretch",
+                      children: [
+                        {
+                          id: "map-sidebar-content",
+                          type: "container",
+                          width: 280,
+                          padding: 12,
+                          gap: 6,
+                          children: [
+                            row("map-tabs", [
+                              button("map-tab-review", "Review", { width: 96, height: 28, variant: "ghost" }),
+                              button("map-tab-mapping", "Mapping", { width: 96, height: 28, variant: "secondary" }),
+                            ], { gap: 6 }),
+                            {
+                              id: "map-selected-target",
+                              type: "card",
+                              title: "Selected target",
+                              padding: 8,
+                              gap: 4,
+                              children: [
+                                text("map-selected-id", "create-key · button", { height: 16, typography: { fontSize: 12 } }),
+                              ],
+                            },
+                            {
+                              id: "map-mapping-card",
+                              type: "card",
+                              title: "Semantic id mapping",
+                              padding: 8,
+                              gap: 4,
+                              children: [
+                                button("mapping-selected-row", "create-key · button · selected", {
+                                  height: 28,
+                                  variant: "primary",
+                                }),
+                                text("mapping-selected-meta", "screen api-keys · 2 objects · highlighted", {
+                                  height: 16,
+                                  muted: true,
+                                  typography: { fontSize: 12 },
+                                }),
+                                text("mapping-row-search", "search-keys · input", {
+                                  height: 18,
+                                  muted: true,
+                                  typography: { fontSize: 12 },
+                                }),
+                                text("mapping-row-table", "key-list · table", {
+                                  height: 18,
+                                  muted: true,
+                                  typography: { fontSize: 12 },
+                                }),
+                                text("mapping-highlight-note", "Selecting a target highlights its row.", {
+                                  width: 240,
+                                  height: 28,
+                                  muted: true,
+                                  typography: { fontSize: 12 },
+                                }),
+                              ],
+                            },
+                          ],
+                        },
+                        sidebarRail("map", "review"),
                       ],
                     },
                   ],
@@ -739,7 +966,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Artifact & revisions",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Artifact & revisions group active. The panel is flattened: Artifact is a fixed section at the top and Revisions is a fixed-height, internally scrolling section below it. The Review/Mapping tab is inactive and shows a speech-bubble icon with a badge for new agent annotations. The viewed revision is marked latest; current-ui remains separate.",
+          "Artifact & revisions group active. The panel is flattened: Artifact is a fixed section at the top and Revisions takes the remaining height and scrolls internally. The active rail tab is filled and clearly highlighted. The Review/Mapping tab is inactive and shows a speech-bubble icon with a badge for new agent annotations. The viewed revision is marked latest; current-ui remains separate.",
         layout: {
           type: "column",
           gap: 0,

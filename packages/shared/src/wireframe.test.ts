@@ -104,11 +104,20 @@ describe("semantic wireframe schema", () => {
 
     expect(document.id).toBe("plugin-workspace");
     expect(document.metadata?.kind).toBe("self");
-    expect(document.screens).toHaveLength(2);
+    expect(document.screens.map((screen) => screen.id)).toEqual([
+      "workspace",
+      "agent-tab",
+      "mapping-tab",
+      "artifact-tab",
+    ]);
 
-    const ids = document.screens.flatMap((screen) =>
-      collectLayoutIds(screen.layout),
-    );
+    const screenIds = document.screens.map((screen) => screen.id);
+    expect(new Set(screenIds).size).toBe(screenIds.length);
+
+    const ids = document.screens.flatMap((screen) => [
+      screen.id,
+      ...collectLayoutIds(screen.layout),
+    ]);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of [
       "app-topbar",
@@ -117,10 +126,15 @@ describe("semantic wireframe schema", () => {
       "sidebar-content",
       "sidebar-rail",
       "sidebar-tab-artifact-revisions",
+      "sidebar-tab-agent",
       "sidebar-tab-review-mapping",
       "art-sidebar-rail",
+      "art-sidebar-tab-artifact-revisions",
+      "art-sidebar-tab-agent",
       "art-sidebar-tab-review-mapping",
       "art-review-badge",
+      "agent-sidebar-tab-agent",
+      "map-sidebar-tab-review-mapping",
       "revision-latest",
       "artifact-panel",
       "artifact-card",
@@ -128,6 +142,7 @@ describe("semantic wireframe schema", () => {
       "revisions-section-title",
       "artifact-current",
       "artifact-select",
+      "artifact-actions",
       "topbar-tooltip",
       "build-busy-hint",
       "agent-feedback-card",
@@ -141,11 +156,19 @@ describe("semantic wireframe schema", () => {
       "send-thread-reply",
       "canvas-agent-feedback",
       "approve-revision",
+      "build-revision",
       "agent-card",
+      "agent-actions",
+      "interrupt-agent",
+      "submit-review",
+      "submit-review-hint",
       "agent-select",
       "model-select",
-      "build-revision",
       "tab-review",
+      "tab-mapping",
+      "mapping-selected-row",
+      "mapping-highlight-note",
+      "map-tab-mapping",
       "annotation-composer",
       "annotation-card",
       "revision-prompt",
