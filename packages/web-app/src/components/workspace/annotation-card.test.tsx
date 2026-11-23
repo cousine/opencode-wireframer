@@ -194,6 +194,9 @@ describe("AnnotationCard", () => {
     );
 
     expect(screen.getByText("agent")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Edit" }),
+    ).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(onToggleStatus).toHaveBeenCalledWith("ann-001");
   });

@@ -317,18 +317,20 @@ export function AnnotationCard({
           <MessageSquare />
           Reply
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-6 px-2 text-[11px]"
-          onClick={() => {
-            setDraft(annotation.body);
-            setEditing(true);
-          }}
-        >
-          <Pencil />
-          Edit
-        </Button>
+        {!isAgent ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-[11px]"
+            onClick={() => {
+              setDraft(annotation.body);
+              setEditing(true);
+            }}
+          >
+            <Pencil />
+            Edit
+          </Button>
+        ) : null}
         <Button
           size="sm"
           variant="ghost"

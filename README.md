@@ -40,8 +40,8 @@ implementation plan.
   an inline composer on the board (not a native Excalidraw tool).
 - Annotation threads: reviewers and agents can reply to notes created by either
   side; a reviewer reply to an agent thread counts as review input and enables
-  Submit review once the agent is idle. Replies do not change approval or
-  implementation gates.
+  Submit review once the agent is idle. Reviewers cannot edit the body of an
+  agent note, but can reply, dismiss or approve suggestions.
 - Agent suggestions: the agent can propose options/edits; the reviewer approves
   a suggestion and it is included in the implementation brief.
 - Event toasts: revision updates and errors appear as toasts, staying visible
