@@ -11,6 +11,7 @@ import type { ArtifactSummary } from "@wireframer/core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CurrentUiChip } from "./current-ui-chip";
 import { SelectField } from "./select-field";
 
 export interface ArtifactCardProps {
@@ -109,15 +110,7 @@ export function ArtifactCard({
         >
           {stateLabel}
         </Badge>
-        {isCurrentUi ? (
-          <Badge
-            variant="outline"
-            className="border-emerald-300 bg-emerald-50 text-emerald-700"
-          >
-            <Hammer aria-hidden />
-            current-ui
-          </Badge>
-        ) : null}
+        {isCurrentUi ? <CurrentUiChip /> : null}
         <Button
           size="sm"
           variant={reviewMode ? "default" : "outline"}

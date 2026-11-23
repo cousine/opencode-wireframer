@@ -6,7 +6,6 @@ import {
   Clock,
   GitCompare,
   Loader2,
-  Monitor,
   Radio,
   ShieldCheck,
   Trash2,
@@ -14,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { CurrentUiChip } from "./current-ui-chip";
 import { cn } from "@/lib/utils";
 import type { RevisionSummary } from "@wireframer/core";
 
@@ -98,15 +98,7 @@ export function RevisionHistory({
                         latest
                       </Badge>
                     ) : null}
-                    {revision.currentUi ? (
-                      <Badge
-                        variant="outline"
-                        className="border-emerald-200 bg-emerald-50 text-emerald-700"
-                      >
-                        <Monitor aria-hidden />
-                        current-ui
-                      </Badge>
-                    ) : null}
+                    {revision.currentUi ? <CurrentUiChip /> : null}
                     {revision.approved ? (
                       <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
                         <ShieldCheck aria-hidden />

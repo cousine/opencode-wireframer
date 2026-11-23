@@ -589,8 +589,9 @@ Interface colour is now semantic and concentrated where it helps:
   Annotations and Elements, and slate for Snapshot.
 - Revision prompt and Changes in this revision are matching white,
   shadow-bordered buttons with primary text, like the active tab style.
-- Badges are semantic: secondary latest/pending, green approved/current-ui and
-  slate discarded.
+- Badges are semantic: secondary latest/pending, blue current-ui, green
+  approved and slate discarded. The artifact card and revision list share the
+  same blue Monitor `current-ui` chip.
 - Button hovers stay within their base colour: primary lightens, secondary
   darkens, and green/blue/red actions use a lighter shade of their own tone.
 - The resize handle is `bg-gray-300`, two steps darker than the sidebar, with a
