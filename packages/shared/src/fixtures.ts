@@ -462,6 +462,10 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         muted: true,
         typography: { fontSize: 11 },
       }),
+      button("open-diff-dialog", "Changes in this revision", {
+        height: 28,
+        variant: "ghost",
+      }),
     ],
   };
 
@@ -718,7 +722,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Tabbed sidebar: vertical icon tabs sit on the right edge for Artifact & revisions, Agent and Review/Mapping. This screen shows the Review/Mapping group with its Review inner tab; the second inner tab is Elements. The agent card has its own tab. Submit review sits above the Selected target card in a pinned block and stays visible while the review list scrolls. The Agent tab is at the top of the rail. Clicking an annotation on the canvas switches to this Review group and scrolls the focused annotation card into view; the card is outlined and marked focused. Hovering a rail tab shows its name in a tooltip. The Agent tab shows a progress circle while the agent is working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. When Review/Mapping is inactive and annotations are not yet submitted, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Agent, Elements and Artifact screens for the other states.",
+          "Tabbed sidebar: vertical icon tabs sit on the right edge for Artifact & revisions, Agent and Review/Mapping. This screen shows the Review/Mapping group with its Review inner tab; the second inner tab is Elements. The agent card has its own tab. Submit review sits above the Selected target card in a pinned block and stays visible while the review list scrolls. The Agent tab is at the top of the rail. Clicking an annotation on the canvas switches to this Review group and scrolls the focused annotation card into view; the card is outlined and marked focused. Revision prompt opens in a modal dialog. The sidebar has no status footer; transient status appears as toasts instead. Hovering a rail tab shows its name in a tooltip. The Agent tab shows a progress circle while the agent is working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. When Review/Mapping is inactive and annotations are not yet submitted, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Agent, Elements and Artifact screens for the other states.",
         layout: {
           type: "column",
           gap: 0,
@@ -1061,7 +1065,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Artifact & revisions",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Artifact & revisions group active. The panel is flattened: Artifact is a fixed section at the top and Revisions takes the remaining height and scrolls internally. The Agent tab is at the top of the rail; the active artifact tab is filled and clearly highlighted. Rail tabs reveal their names on hover and the Agent tab shows a progress circle while working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. The Review/Mapping tab is inactive and shows a speech-bubble icon with a badge counting annotations not yet submitted. Clicking an annotation on the canvas opens the Review group at its focused card. Approve has a stronger hover fill and border. The viewed revision is marked latest; current-ui remains separate.",
+          "Artifact & revisions group active. The panel is flattened: Artifact is a fixed section at the top and Revisions takes the remaining height and scrolls internally. The Agent tab is at the top of the rail; the active artifact tab is filled and clearly highlighted. Rail tabs reveal their names on hover and the Agent tab shows a progress circle while working. The sidebar uses a light gray surface with a dark gray left border; the rail has its own slightly darker gray surface that spans the full sidebar height and stays pinned when the content scrolls. The Review/Mapping tab is inactive and shows a speech-bubble icon with a badge counting annotations not yet submitted. Clicking an annotation on the canvas opens the Review group at its focused card. Changes in this revision opens a modal dialog with the diff. Approve has a stronger hover fill and border. The viewed revision is marked latest; current-ui remains separate.",
         layout: {
           type: "column",
           gap: 0,
@@ -1131,6 +1135,190 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                     },
                   ],
                 },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        id: "revision-prompt-dialog",
+        title: "Revision prompt dialog",
+        viewport: { width: 1440, height: 1000, device: "desktop" },
+        notes:
+          "Revision prompt opens in a modal dialog over the workspace. The dialog traps focus, closes with Escape or the close button, and the sidebar prompt button is the trigger. The workspace behind is dimmed. The sidebar status footer is removed; transient status appears as toasts instead.",
+        layout: {
+          type: "column",
+          gap: 0,
+          padding: 0,
+          children: [
+            {
+              id: "revision-prompt-overlay",
+              type: "container",
+              height: 1000,
+              background: "#d1d5db",
+              padding: 0,
+              gap: 0,
+              align: "center",
+              children: [
+                text("revision-prompt-context", "Review workspace dimmed behind the dialog", {
+                  height: 20,
+                  typography: { fontSize: 12 },
+                }),
+                text("revision-prompt-spacer-top", " ", { height: 350 }),
+                {
+                  id: "revision-prompt-modal",
+                  type: "card",
+                  width: 820,
+                  padding: 20,
+                  gap: 10,
+                  children: [
+                    row("revision-prompt-modal-header", [
+                      text("revision-prompt-modal-title", "Revision prompt", {
+                        height: 22,
+                        typography: { fontWeight: 600 },
+                      }),
+                      text("revision-prompt-modal-header-fill", " ", { height: 1 }),
+                      button("revision-prompt-modal-close-icon", "✕", {
+                        width: 24,
+                        height: 24,
+                        variant: "ghost",
+                      }),
+                    ], { gap: 8 }),
+                    text("revision-prompt-modal-subtitle", "What the agent will address", {
+                      height: 16,
+                      muted: true,
+                      typography: { fontSize: 12 },
+                    }),
+                    {
+                      id: "revision-prompt-modal-prompt",
+                      type: "container",
+                      background: "#f3f4f6",
+                      padding: 12,
+                      gap: 4,
+                      children: [
+                        text("revision-prompt-modal-body", "3 annotations to address.", {
+                          height: 18,
+                          typography: { fontSize: 12 },
+                        }),
+                        text("revision-prompt-modal-line-1", "1. ann-001 · workspace · revision-prompt: open in a modal dialog.", {
+                          height: 18,
+                          typography: { fontSize: 12 },
+                        }),
+                        text("revision-prompt-modal-line-2", "2. ann-002 · workspace · sidebar: remove the status footer.", {
+                          height: 18,
+                          typography: { fontSize: 12 },
+                        }),
+                        text("revision-prompt-modal-line-3", "3. ann-003 · artifact-tab · revision-history: open the diff in a modal dialog.", {
+                          height: 18,
+                          typography: { fontSize: 12 },
+                        }),
+                      ],
+                    },
+                    row("revision-prompt-modal-actions", [
+                      text("revision-prompt-modal-actions-fill", " ", { height: 1 }),
+                      button("revision-prompt-modal-copy", "Copy prompt", {
+                        width: 120,
+                        height: 30,
+                        variant: "secondary",
+                      }),
+                      button("revision-prompt-modal-close", "Close", {
+                        width: 90,
+                        height: 30,
+                        variant: "ghost",
+                      }),
+                    ], { gap: 6 }),
+                  ],
+                },
+                text("revision-prompt-spacer-bottom", " ", { height: 200 }),
+              ],
+            },
+          ],
+        },
+      },
+      {
+        id: "diff-dialog",
+        title: "Changes in revision dialog",
+        viewport: { width: 1440, height: 1000, device: "desktop" },
+        notes:
+          "Changes in this revision opens in a modal dialog from the revision history card. The diff scrolls inside the dialog; Close returns to the artifact panel. The artifact panel behind is dimmed.",
+        layout: {
+          type: "column",
+          gap: 0,
+          padding: 0,
+          children: [
+            {
+              id: "diff-dialog-overlay",
+              type: "container",
+              height: 1000,
+              background: "#d1d5db",
+              padding: 0,
+              gap: 0,
+              align: "center",
+              children: [
+                text("diff-dialog-context", "Artifact & revisions dimmed behind the dialog", {
+                  height: 20,
+                  typography: { fontSize: 12 },
+                }),
+                text("diff-dialog-spacer-top", " ", { height: 300 }),
+                {
+                  id: "diff-dialog-modal",
+                  type: "card",
+                  width: 900,
+                  padding: 20,
+                  gap: 10,
+                  children: [
+                    row("diff-dialog-header", [
+                      text("diff-dialog-title", "Changes in rev-020", {
+                        height: 22,
+                        typography: { fontWeight: 600 },
+                      }),
+                      text("diff-dialog-header-fill", " ", { height: 1 }),
+                      button("diff-dialog-close-icon", "✕", {
+                        width: 24,
+                        height: 24,
+                        variant: "ghost",
+                      }),
+                    ], { gap: 8 }),
+                    text("diff-dialog-subtitle", "Semantic diff · scrolls inside the dialog", {
+                      height: 16,
+                      muted: true,
+                      typography: { fontSize: 12 },
+                    }),
+                    {
+                      id: "diff-dialog-body",
+                      type: "container",
+                      background: "#f3f4f6",
+                      padding: 12,
+                      gap: 3,
+                      children: [
+                        text("diff-dialog-line-1", "Screens: ~2 changed", { height: 16, typography: { fontSize: 12 } }),
+                        text("diff-dialog-line-2", "  ~ workspace", { height: 16, typography: { fontSize: 12 } }),
+                        text("diff-dialog-line-3", "  ~ artifact-tab", { height: 16, typography: { fontSize: 12 } }),
+                        text("diff-dialog-line-4", "Elements: +3 added, ~27 changed", { height: 16, typography: { fontSize: 12 } }),
+                        text("diff-dialog-line-5", "  + annotation-focus-badge", { height: 16, typography: { fontSize: 12 } }),
+                        text("diff-dialog-line-6", "  + approve-hover-note", { height: 16, typography: { fontSize: 12 } }),
+                        text("diff-dialog-line-7", "  + review-badge-note", { height: 16, typography: { fontSize: 12 } }),
+                        text("diff-dialog-line-8", "  ~ annotation-card", { height: 16, typography: { fontSize: 12 } }),
+                        text("diff-dialog-line-9", "  ~ revision-history-card", { height: 16, typography: { fontSize: 12 } }),
+                        text("diff-dialog-line-10", "  ~ sidebar-rail", { height: 16, typography: { fontSize: 12 } }),
+                      ],
+                    },
+                    row("diff-dialog-actions", [
+                      text("diff-dialog-actions-fill", " ", { height: 1 }),
+                      button("diff-dialog-copy", "Copy diff", {
+                        width: 110,
+                        height: 30,
+                        variant: "secondary",
+                      }),
+                      button("diff-dialog-close", "Close", {
+                        width: 90,
+                        height: 30,
+                        variant: "ghost",
+                      }),
+                    ], { gap: 6 }),
+                  ],
+                },
+                text("diff-dialog-spacer-bottom", " ", { height: 180 }),
               ],
             },
           ],
