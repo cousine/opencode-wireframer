@@ -8,6 +8,7 @@ import {
   agentFeedback,
   annotationStats,
   formatAnnotationsForPrompt,
+  hasReviewerReply,
   removeAnnotation,
   reopenAnnotation,
   resolveAnnotation,
@@ -269,6 +270,13 @@ export function useWorkspaceBoard() {
     () => annotationStats(annotationDocument, { source: "agent" }),
     [annotationDocument],
   );
+  const hasReviewerReplies = useMemo(
+    () =>
+      annotationDocument.annotations.some((annotation) =>
+        hasReviewerReply(annotation),
+      ),
+    [annotationDocument],
+  );
   const promptPreview = useMemo(
     () => formatAnnotationsForPrompt(annotationDocument, { document }),
     [annotationDocument, document],
@@ -313,7 +321,7 @@ export function useWorkspaceBoard() {
     activeRevisionCount > 1;
   const canSubmitReview =
     !!remote &&
-    annotationCounts.open > 0 &&
+    (annotationCounts.open > 0 || hasReviewerReplies) &&
     agentState?.status !== "working" &&
     !submittingReview;
 
@@ -1126,7 +1134,7 @@ export function useWorkspaceBoard() {
         message:
           agentState?.status === "working"
             ? "Wait for the agent to finish its current run before submitting."
-            : "Add or reopen a note before submitting.",
+            : "Add or reopen a note, or reply to a thread, before submitting.",
       });
       return;
     }
@@ -1687,6 +1695,7 @@ export function useWorkspaceBoard() {
     annotationCounts,
     feedbackAnnotations,
     feedbackCounts,
+    hasReviewerReplies,
     promptPreview,
     status,
     statusVariant,

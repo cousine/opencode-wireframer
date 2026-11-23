@@ -6,6 +6,7 @@ import {
   agentFeedback,
   annotationSource,
   annotationStats,
+  hasReviewerReply,
   createAnnotationDocument,
   formatAnnotationsForPrompt,
   nextAnnotationId,
@@ -145,6 +146,34 @@ describe("annotation document", () => {
     expect(prompt).toContain("Updated in rev-006");
     expect(prompt).toContain("↳ Ada:");
     expect(prompt).toContain("Makes sense");
+  });
+
+  it("includes an agent thread after a reviewer reply", () => {
+    const agentRoot = withAnnotations({
+      kind: "pin",
+      target: { screenId: "api-keys", wireframeElementId: "create-key" },
+      rect: { x: 132, y: 296, width: 24, height: 24 },
+      body: "Should the empty state keep this copy?",
+      source: "agent",
+      author: "agent",
+    });
+
+    expect(formatAnnotationsForPrompt(agentRoot)).not.toContain(
+      "Should the empty state keep this copy?",
+    );
+
+    const replied = addReply(
+      agentRoot,
+      "ann-001",
+      { body: "Keep it for now.", author: "Ada" },
+      { now },
+    );
+    expect(hasReviewerReply(replied.annotations[0]!)).toBe(true);
+    const prompt = formatAnnotationsForPrompt(replied);
+    expect(prompt).toContain("Should the empty state keep this copy?");
+    expect(prompt).toContain("↳ Ada:");
+    expect(prompt).toContain("Keep it for now.");
+    expect(prompt).toContain("1 annotation to address.");
   });
 
   it("separates agent feedback from reviewer notes", () => {

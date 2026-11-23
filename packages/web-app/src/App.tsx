@@ -41,8 +41,9 @@ export function App() {
       ? "Load an artifact revision to submit a review."
       : workspace.viewedDiscarded
         ? "Discarded revisions cannot be submitted."
-        : workspace.annotationCounts.open === 0
-          ? "Add or reopen a note before submitting."
+        : workspace.annotationCounts.open === 0 &&
+            !workspace.hasReviewerReplies
+          ? "Add or reopen a note, or reply to a thread, before submitting."
           : workspace.agentState?.status === "working"
             ? "Wait for the agent to finish its current run before submitting."
             : null;
@@ -94,6 +95,7 @@ export function App() {
           revisionId={workspace.revisionId}
           source={workspace.source}
           isCurrentRevision={workspace.isCurrentRevision}
+          isCurrentUi={workspace.isCurrentUi}
           mode={workspace.mode}
           annotations={workspace.annotations}
           annotationCounts={workspace.annotationCounts}

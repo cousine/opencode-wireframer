@@ -27,6 +27,7 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     revisionId: "rev-001",
     source: "fixture",
     isCurrentRevision: false,
+    isCurrentUi: false,
     mode: "edit",
     annotations: [],
     annotationCounts: { total: 0, open: 0, resolved: 0 },

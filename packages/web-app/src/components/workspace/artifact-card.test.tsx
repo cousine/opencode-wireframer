@@ -37,6 +37,7 @@ function renderCard(overrides: Partial<ArtifactCardProps> = {}) {
     revisionId: "rev-001",
     source: "artifact",
     isCurrentRevision: true,
+    isCurrentUi: false,
     mode: "edit",
     canApprove: true,
     approving: false,
@@ -84,6 +85,7 @@ describe("ArtifactCard", () => {
         revisionId="rev-001"
         source="artifact"
         isCurrentRevision={false}
+        isCurrentUi={false}
         mode="edit"
         canApprove={false}
         approving={false}
@@ -119,6 +121,12 @@ describe("ArtifactCard", () => {
     ).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(screen.getByRole("button", { name: "Edit mode" }));
     expect(props.onToggleMode).toHaveBeenCalledOnce();
+  });
+
+  it("shows the current-ui chip when the app implements the revision", () => {
+    renderCard({ isCurrentUi: true });
+
+    expect(screen.getByText("current-ui")).toBeInTheDocument();
   });
 
   it("shows review mode", () => {

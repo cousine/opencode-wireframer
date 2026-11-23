@@ -414,6 +414,8 @@ Annotations are threads as of `plugin-workspace` rev-012:
 - Each annotation card gets a reply count, an ordered reply list with author,
   source and time, and an inline **Reply… / Send** composer. Reviewer and agent
   replies use amber/blue attribution like their root notes.
+- A reviewer reply to an agent thread is review input: it is included in the
+  prompt and enables **Submit review to agent** once the agent is idle.
 - Either side can reply to a note created by either side.
 - Agents reply through `wireframe_feedback` (`action: "reply"`) and can list
   the thread with `action: "list"`; humans reply in the card.
@@ -435,7 +437,7 @@ tests, including persistence through the workspace API.
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 203 tests across 29 files |
+| `bun run test` | 205 tests across 29 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 7 Playwright tests pass, including annotation replies |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |

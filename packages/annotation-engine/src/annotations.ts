@@ -469,6 +469,24 @@ export function reviewerAnnotations(
   return annotationsBySource(document, "reviewer");
 }
 
+/** True when the thread contains at least one human/reviewer reply. */
+export function hasReviewerReply(annotation: Annotation): boolean {
+  return (annotation.replies ?? []).some(
+    (reply) => (reply.source ?? "reviewer") === "reviewer",
+  );
+}
+
+/** Agent feedback threads that a reviewer has replied to. */
+export function agentThreadsWithReviewerReplies(
+  document: AnnotationDocument,
+): Annotation[] {
+  return document.annotations.filter(
+    (annotation) =>
+      annotationSource(annotation) === "agent" &&
+      hasReviewerReply(annotation),
+  );
+}
+
 export function openAnnotations(
   document: AnnotationDocument,
   filter?: AnnotationFilter,

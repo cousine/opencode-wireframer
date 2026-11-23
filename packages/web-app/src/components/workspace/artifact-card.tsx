@@ -1,4 +1,10 @@
-import { CheckCircle2, Hammer, Lock, ShieldCheck, Unlock } from "lucide-react";
+import {
+  CheckCircle2,
+  Hammer,
+  Lock,
+  ShieldCheck,
+  Unlock,
+} from "lucide-react";
 import type { ArtifactSummary } from "@wireframer/core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +18,7 @@ export interface ArtifactCardProps {
   revisionId: string;
   source: "fixture" | "artifact";
   isCurrentRevision: boolean;
+  isCurrentUi: boolean;
   mode: "edit" | "review";
   canApprove: boolean;
   approving: boolean;
@@ -34,6 +41,7 @@ export function ArtifactCard({
   revisionId,
   source,
   isCurrentRevision,
+  isCurrentUi,
   mode,
   canApprove,
   approving,
@@ -84,6 +92,12 @@ export function ArtifactCard({
         >
           {stateLabel}
         </Badge>
+        {isCurrentUi ? (
+          <Badge variant="outline">
+            <Hammer aria-hidden />
+            current-ui
+          </Badge>
+        ) : null}
         <Button
           size="sm"
           variant={reviewMode ? "default" : "outline"}

@@ -34,6 +34,7 @@ export interface ReviewPanelProps {
   revisionId: string;
   source: "fixture" | "artifact";
   isCurrentRevision: boolean;
+  isCurrentUi: boolean;
   mode: "edit" | "review";
   annotations: Annotation[];
   annotationCounts: { total: number; open: number; resolved: number };
@@ -98,6 +99,7 @@ export function ReviewPanel({
   revisionId,
   source,
   isCurrentRevision,
+  isCurrentUi,
   mode,
   annotations,
   annotationCounts,
@@ -180,6 +182,7 @@ export function ReviewPanel({
         revisionId={revisionId}
         source={source}
         isCurrentRevision={isCurrentRevision}
+        isCurrentUi={isCurrentUi}
         mode={mode}
         canApprove={canApprove}
         approving={approving}

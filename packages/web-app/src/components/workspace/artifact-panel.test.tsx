@@ -23,6 +23,7 @@ function renderPanel(overrides: Partial<ArtifactPanelProps> = {}) {
     revisionId: "rev-001",
     source: "artifact",
     isCurrentRevision: true,
+    isCurrentUi: false,
     mode: "edit",
     canApprove: true,
     approving: false,

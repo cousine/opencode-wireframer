@@ -6,6 +6,7 @@ import {
   type WireframeElement,
 } from "@wireframer/shared";
 import {
+  agentThreadsWithReviewerReplies,
   annotationStats,
   openAnnotations,
   reviewerAnnotations,
@@ -32,11 +33,14 @@ export function formatAnnotationsForPrompt(
   annotationDocument: AnnotationDocument,
   options: FormatAnnotationsOptions = {},
 ): string {
-  const annotations = (
-    options.includeResolved
+  const annotations = [
+    ...(options.includeResolved
       ? reviewerAnnotations(annotationDocument)
-      : openAnnotations(annotationDocument, { source: "reviewer" })
-  )
+      : openAnnotations(annotationDocument, { source: "reviewer" })),
+    // Agent feedback is normally reviewer-only context, but a human reply is
+    // review input and must reach the agent.
+    ...agentThreadsWithReviewerReplies(annotationDocument),
+  ]
     .slice()
     .sort((a, b) => a.id.localeCompare(b.id));
 

@@ -39,15 +39,18 @@ implementation plan.
 - Canvas annotate mode: click an element or drag an area, then write the note in
   an inline composer on the board (not a native Excalidraw tool).
 - Annotation threads: reviewers and agents can reply to notes created by either
-  side; replies are context and do not change approval or implementation gates.
+  side; a reviewer reply to an agent thread counts as review input and enables
+  Submit review once the agent is idle. Replies do not change approval or
+  implementation gates.
 - Live updates: the workspace polls a lightweight state endpoint and reloads
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live
   indicator use lucide icons consistently.
 - Two-level sidebar: an artifact panel with Artifact/Revisions tabs (selector,
-  current/historical badge, mode toggle, approval, Build, fixed-height history
-  and diff), an agent card, and Review/Mapping tabs below, with a tinted
-  sidebar and white panels that separate from the light-gray canvas.
+  current/historical and current-ui badges, mode toggle, approval, Build,
+  fixed-height history and diff), an agent card, and Review/Mapping tabs below,
+  with a tinted sidebar and white panels that separate from the light-gray
+  canvas.
 - Searchable dropdowns for artifacts, agents and models, plus hover/focus
   tooltips on the top-bar actions.
 - Mapping tree: semantic ids nest under their screen/containers with +/- nodes;
