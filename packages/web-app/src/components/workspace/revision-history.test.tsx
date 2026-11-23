@@ -78,12 +78,16 @@ describe("RevisionHistory", () => {
     );
   });
 
-  it("keeps the history card at a fixed height", () => {
+  it("fills the available height", () => {
     renderHistory();
 
     expect(screen.getByTestId("revision-history-card")).toHaveClass(
-      "h-[22rem]",
+      "h-full",
+      "min-h-0",
       "overflow-hidden",
+    );
+    expect(screen.getByTestId("revision-history-card")).not.toHaveClass(
+      "h-[22rem]",
     );
   });
 

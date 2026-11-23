@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
+  Bot,
   Boxes,
   ListTree,
+  Loader2,
   MessageSquare,
   MousePointer2,
 } from "lucide-react";
@@ -10,6 +12,7 @@ import type { MappingTreeNode } from "@/lib/mapping-tree";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip } from "@/components/ui/tooltip";
 import {
   annotationSource,
   type Annotation,
@@ -25,6 +28,7 @@ import { AnnotationComposer } from "./annotation-composer";
 import { AnnotationsPanel } from "./annotations-panel";
 import { ArtifactPanel } from "./artifact-panel";
 import { AgentCard } from "./agent-card";
+import { ReviewSubmission } from "./review-submission";
 import { SectionHeading } from "./section-heading";
 import { SemanticMappingTable } from "./semantic-mapping-table";
 import { SnapshotPreview } from "./snapshot-preview";
@@ -100,7 +104,7 @@ export interface ReviewPanelProps {
   onCopyPrompt: () => void;
 }
 
-type SidebarGroup = "artifact" | "review";
+type SidebarGroup = "artifact" | "agent" | "review";
 
 function agentActivityIds(annotations: readonly Annotation[]): string[] {
   const ids: string[] = [];
@@ -234,6 +238,13 @@ export function ReviewPanel({
           }`
         : `${selectedRefs.length} elements`;
 
+  const agentWorking = agentState?.status === "working";
+  const selectedMappingId =
+    selectedRefs.length === 1
+      ? (selectedRefs[0]?.wireframeElementId ?? selectedRefs[0]?.screenId ?? null)
+      : null;
+  const mappingHighlight = highlightedSemanticId ?? selectedMappingId;
+
   const artifactGroup = (
     <ArtifactPanel
       artifactId={artifactId}
@@ -268,25 +279,31 @@ export function ReviewPanel({
     />
   );
 
-  const reviewGroup = (
-    <div className="space-y-2">
-      <AgentCard
-        state={agentState}
-        catalog={agentCatalog}
-        switching={switchingAgent}
-        reconnecting={reconnectingAgent}
-        onSwitchAgent={onSwitchAgent}
-        onSwitchModel={onSwitchModel}
-        onReconnect={onReconnectAgent}
-        interrupting={interruptingAgent}
-        onInterrupt={onInterruptAgent}
-        canSubmitReview={canSubmitReview}
-        submittingReview={submittingReview}
-        reviewSubmitHint={reviewSubmitHint}
-        onSubmitReview={onSubmitReview}
-      />
+  const agentGroup = (
+    <AgentCard
+      state={agentState}
+      catalog={agentCatalog}
+      switching={switchingAgent}
+      reconnecting={reconnectingAgent}
+      onSwitchAgent={onSwitchAgent}
+      onSwitchModel={onSwitchModel}
+      onReconnect={onReconnectAgent}
+      interrupting={interruptingAgent}
+      onInterrupt={onInterruptAgent}
+      canSubmitReview={canSubmitReview}
+      submittingReview={submittingReview}
+      reviewSubmitHint={reviewSubmitHint}
+      onSubmitReview={onSubmitReview}
+    />
+  );
 
-      <Tabs value={tab} onValueChange={setTab} className="flex flex-col">
+  const reviewGroup = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Tabs
+        value={tab}
+        onValueChange={setTab}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         <TabsList className="grid w-full shrink-0 grid-cols-2">
           <TabsTrigger value="review">
             <MessageSquare aria-hidden />
@@ -294,11 +311,28 @@ export function ReviewPanel({
           </TabsTrigger>
           <TabsTrigger value="mapping">
             <ListTree aria-hidden />
-            Mapping
+            Elements
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="review" className="mt-2 space-y-4">
+        {tab === "review" ? (
+          <div
+            data-testid="pinned-review-submission"
+            className="shrink-0 pt-2"
+          >
+            <ReviewSubmission
+              canSubmit={canSubmitReview}
+              submitting={submittingReview}
+              hint={reviewSubmitHint}
+              onSubmit={onSubmitReview}
+            />
+          </div>
+        ) : null}
+
+        <TabsContent
+          value="review"
+          className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
+        >
           <section className="space-y-2">
             <SectionHeading icon={MousePointer2}>Selected target</SectionHeading>
             {selectedRefs.length === 1 ? (
@@ -367,12 +401,15 @@ export function ReviewPanel({
           </section>
         </TabsContent>
 
-        <TabsContent value="mapping" className="mt-2 space-y-4">
+        <TabsContent
+          value="mapping"
+          className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
+        >
           <section className="space-y-2">
             <SectionHeading icon={ListTree}>Semantic id mapping</SectionHeading>
             <SemanticMappingTable
               rows={mapping}
-              highlightedSemanticId={highlightedSemanticId}
+              highlightedSemanticId={mappingHighlight}
               onHighlight={onHighlightMapping}
               onSelect={(semanticId) => {
                 onSelectMapping(semanticId);
@@ -391,15 +428,21 @@ export function ReviewPanel({
   );
 
   return (
-    <aside className="flex w-[21.5rem] shrink-0 border-l bg-muted/80">
+    <aside className="flex w-[21.5rem] shrink-0 border-l bg-gray-200">
       <div className="flex min-h-0 flex-1 flex-col">
         <div
           className={cn(
             "min-h-0 flex-1 p-3",
-            group === "artifact" ? "flex flex-col" : "overflow-y-auto",
+            group === "agent"
+              ? "overflow-y-auto"
+              : "flex flex-col overflow-hidden",
           )}
         >
-          {group === "artifact" ? artifactGroup : reviewGroup}
+          {group === "artifact"
+            ? artifactGroup
+            : group === "agent"
+              ? agentGroup
+              : reviewGroup}
         </div>
         <div className="shrink-0 border-t p-3 pt-2">
           <StatusLine status={status} variant={statusVariant} />
@@ -408,31 +451,57 @@ export function ReviewPanel({
 
       <nav
         aria-label="Sidebar groups"
-        className="flex w-11 shrink-0 flex-col items-center gap-2 border-l bg-muted/40 p-2"
+        className="flex w-11 shrink-0 flex-col items-center gap-2 border-l bg-gray-200 p-2"
       >
-        <Button
-          type="button"
-          size="icon"
-          variant={group === "artifact" ? "secondary" : "ghost"}
-          aria-label="Artifact and revisions"
-          aria-pressed={group === "artifact"}
-          title="Artifact and revisions"
-          onClick={() => selectGroup("artifact")}
-        >
-          <Boxes />
-        </Button>
-        <div className="relative">
+        <Tooltip content="Artifact & revisions" align="end">
           <Button
             type="button"
             size="icon"
-            variant={group === "review" ? "secondary" : "ghost"}
-            aria-label="Review and mapping"
-            aria-pressed={group === "review"}
-            title="Review and mapping"
-            onClick={() => selectGroup("review")}
+            variant={group === "artifact" ? "secondary" : "ghost"}
+            aria-label="Artifact and revisions"
+            aria-pressed={group === "artifact"}
+            onClick={() => selectGroup("artifact")}
           >
-            <MessageSquare />
+            <Boxes />
           </Button>
+        </Tooltip>
+        <div className="relative">
+          <Tooltip content="Agent" align="end">
+            <Button
+              type="button"
+              size="icon"
+              variant={group === "agent" ? "secondary" : "ghost"}
+              aria-label="Agent"
+              aria-pressed={group === "agent"}
+              onClick={() => selectGroup("agent")}
+            >
+              <Bot />
+            </Button>
+          </Tooltip>
+          {agentWorking ? (
+            <span
+              data-testid="agent-progress"
+              role="status"
+              aria-label="Agent working"
+              className="absolute -right-0.5 -top-0.5 flex size-3.5 items-center justify-center rounded-full bg-gray-200"
+            >
+              <Loader2 className="size-3 animate-spin text-primary" aria-hidden />
+            </span>
+          ) : null}
+        </div>
+        <div className="relative">
+          <Tooltip content="Review & mapping" align="end">
+            <Button
+              type="button"
+              size="icon"
+              variant={group === "review" ? "secondary" : "ghost"}
+              aria-label="Review and mapping"
+              aria-pressed={group === "review"}
+              onClick={() => selectGroup("review")}
+            >
+              <MessageSquare />
+            </Button>
+          </Tooltip>
           {reviewBadge > 0 ? (
             <span
               data-testid="review-badge"

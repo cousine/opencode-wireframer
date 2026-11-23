@@ -129,38 +129,39 @@ export function ArtifactCard({
         />
       </label>
 
-      <Button
-        size="sm"
-        variant="secondary"
-        className="w-full"
-        onClick={onApprove}
-        disabled={!canApprove}
-      >
-        {approving ? (
-          <CheckCircle2 className="animate-pulse" />
-        ) : (
-          <ShieldCheck />
-        )}
-        {approving ? "Approving…" : "Approve revision"}
-      </Button>
+      <div className="flex items-center gap-1.5">
+        <Button
+          size="sm"
+          variant="secondary"
+          className="h-8 min-w-0 flex-1 px-2 text-[11px]"
+          onClick={onApprove}
+          disabled={!canApprove}
+        >
+          {approving ? (
+            <CheckCircle2 className="animate-pulse" />
+          ) : (
+            <ShieldCheck />
+          )}
+          {approving ? "Approving…" : "Approve revision"}
+        </Button>
+        <Button
+          size="sm"
+          className="h-8 min-w-0 flex-1 px-2 text-[11px]"
+          onClick={onBuild}
+          disabled={!canBuild}
+          title={
+            canBuild
+              ? "Switch to the build agent and implement the approved revision."
+              : (buildHint ?? "Build requires an approved current revision.")
+          }
+        >
+          <Hammer />
+          {building ? "Starting build…" : "Build revision"}
+        </Button>
+      </div>
       {!canApprove && approvalHint ? (
         <p className="text-[10px] text-muted-foreground">{approvalHint}</p>
       ) : null}
-
-      <Button
-        size="sm"
-        className="w-full"
-        onClick={onBuild}
-        disabled={!canBuild}
-        title={
-          canBuild
-            ? "Switch to the build agent and implement the approved revision."
-            : (buildHint ?? "Build requires an approved current revision.")
-        }
-      >
-        <Hammer />
-        {building ? "Starting build…" : "Build approved revision"}
-      </Button>
       {!canBuild && buildHint ? (
         <p className="text-[10px] text-muted-foreground">{buildHint}</p>
       ) : null}

@@ -151,11 +151,20 @@ describe("ArtifactCard", () => {
     expect(props.onApprove).toHaveBeenCalledOnce();
   });
 
+  it("keeps approval and build on one horizontal row", () => {
+    renderCard();
+
+    const approve = screen.getByRole("button", { name: "Approve revision" });
+    const build = screen.getByRole("button", { name: "Build revision" });
+    expect(approve.parentElement).toBe(build.parentElement);
+    expect(approve.parentElement).toHaveClass("flex");
+  });
+
   it("gates build on approval and explains why", () => {
     renderCard();
 
     expect(
-      screen.getByRole("button", { name: "Build approved revision" }),
+      screen.getByRole("button", { name: "Build revision" }),
     ).toBeDisabled();
     expect(
       screen.getByText("Approve this revision before building."),
@@ -166,7 +175,7 @@ describe("ArtifactCard", () => {
     const props = renderCard({ canBuild: true, buildHint: null });
 
     const build = screen.getByRole("button", {
-      name: "Build approved revision",
+      name: "Build revision",
     });
     expect(build).toBeEnabled();
     await userEvent.click(build);

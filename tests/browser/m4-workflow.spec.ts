@@ -195,7 +195,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
 
   // Mapping rows highlight the matching board object and select it on click.
   await showReview();
-  await page.getByRole("tab", { name: "Mapping" }).click();
+  await page.getByRole("tab", { name: "Elements" }).click();
   const mapping = page.getByRole("row", {
     name: "Select create-key on the canvas",
   });
@@ -217,6 +217,20 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(
     page.getByText("Target: create-key · button"),
   ).toBeVisible();
+
+  // The submit action stays pinned while the review list scrolls.
+  const pinnedSubmit = page.getByTestId("pinned-review-submission");
+  const pinnedBefore = await pinnedSubmit.boundingBox();
+  const reviewTab = page.getByRole("tabpanel", { name: "Review" });
+  await reviewTab.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect.poll(async () => (await pinnedSubmit.boundingBox())?.y).toBe(
+    pinnedBefore?.y,
+  );
+  await reviewTab.evaluate((element) => {
+    element.scrollTop = 0;
+  });
 
   // Area notes wrap the selected elements instead of pinning them.
   await page.getByRole("button", { name: "Area" }).click();

@@ -53,21 +53,26 @@ implementation plan.
 - Icon-led UI: section headings, revision badges, actions and the live
   indicator use lucide icons consistently.
 - Vertical sidebar groups: a right-aligned icon rail switches between a
-  flattened Artifact & revisions group (fixed artifact section, scrolling
-  revision history, latest/current-ui badges, approval and Build) and a
-  Review/Mapping group (agent card plus review and mapping). The Review tab
-  shows a badge for new agent annotations while inactive.
+  flattened Artifact & revisions group (fixed artifact section, full-height
+  revision history, latest/current-ui badges, horizontal approval and Build),
+  an Agent group (status, agent/model selectors and horizontal Interrupt /
+  Submit review actions) and a Review group with Review and Elements tabs.
+  Rail tabs reveal their names in tooltips, the Agent tab shows a progress
+  circle while working, and the Review tab shows a badge for new agent
+  annotations while inactive. The sidebar uses a darker gray surface so it
+  separates from the canvas.
 - Searchable dropdowns for artifacts, agents and models, plus hover/focus
   tooltips on the top-bar actions.
 - Mapping tree: semantic ids nest under their screen/containers with +/- nodes;
-  hover a row to outline its board objects, click anywhere on the row to select
-  and centre them.
+  hover a row to outline its board objects, select a target to highlight its
+  row, and click anywhere on the row to select and centre them.
 - Pin or area notes: annotate selected elements with a numbered pin or a dashed
   area around the whole selection.
 - Agent card: switch agent and model, see ready or working state, reconnect a
-  closed session, interrupt the run, and submit the review. Build sits in the
-  artifact card and is enabled only for the approved current revision while the
-  agent is idle and the revision is not already `current-ui`.
+  closed session, interrupt the run, and submit the review from the Agent group
+  or from the pinned action above the Review list. Build sits in the artifact
+  card and is enabled only for the approved current revision while the agent is
+  idle and the revision is not already `current-ui`.
 - Agent feedback: `wireframe_feedback` adds/list/resolves blue agent notes on
   the board; they inform the reviewer without counting as review notes or
   blocking approval.

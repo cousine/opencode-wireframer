@@ -63,6 +63,7 @@ export function SemanticMappingTable({
             aria-label={
               onSelect ? `Select ${node.semanticId} on the canvas` : undefined
             }
+            data-highlighted={highlighted ? "true" : undefined}
             onMouseEnter={() => onHighlight?.(node.semanticId)}
             onMouseLeave={() => onHighlight?.(null)}
             onFocus={() => onHighlight?.(node.semanticId)}

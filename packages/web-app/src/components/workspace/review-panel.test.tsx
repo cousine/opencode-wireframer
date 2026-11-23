@@ -142,7 +142,7 @@ describe("ReviewPanel", () => {
       onSelectMapping,
     });
 
-    await userEvent.click(screen.getByRole("tab", { name: "Mapping" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
     await userEvent.click(
       screen.getByRole("row", {
         name: "Select create-key on the canvas",
@@ -186,7 +186,7 @@ describe("ReviewPanel", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Review and mapping" }),
     );
-    await userEvent.click(screen.getByRole("tab", { name: "Mapping" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
 
     expect(screen.getByText("page-header")).toBeInTheDocument();
     expect(
@@ -235,14 +235,14 @@ describe("ReviewPanel", () => {
       screen.getByRole("button", { name: "Approve revision" }),
     ).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "Build approved revision" }),
+      screen.getByRole("button", { name: "Build revision" }),
     ).toBeDisabled();
     expect(
       screen.getByText("Approve this revision before building."),
     ).toBeInTheDocument();
   });
 
-  it("hosts the review submission in the agent card", async () => {
+  it("pins the review submission above the selected target", async () => {
     const onSubmitReview = vi.fn();
     renderPanel({
       canSubmitReview: true,
@@ -250,10 +250,85 @@ describe("ReviewPanel", () => {
       annotationCounts: { total: 1, open: 1, resolved: 0 },
     });
 
+    expect(
+      screen.getByTestId("pinned-review-submission"),
+    ).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Submit review to agent" }),
     );
     expect(onSubmitReview).toHaveBeenCalledOnce();
+  });
+
+  it("moves the agent card into its own rail group", async () => {
+    const onSubmitReview = vi.fn();
+    renderPanel({ canSubmitReview: true, onSubmitReview });
+
+    expect(
+      screen.queryByRole("button", { name: "Agent dropdown" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Agent" }));
+
+    expect(
+      screen.getByRole("button", { name: "Agent dropdown" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Submit review to agent" }),
+    );
+    expect(onSubmitReview).toHaveBeenCalledOnce();
+  });
+
+  it("labels each rail group with a tooltip", () => {
+    renderPanel();
+
+    expect(
+      screen.getAllByRole("tooltip").map((tooltip) => tooltip.textContent),
+    ).toEqual(["Artifact & revisions", "Agent", "Review & mapping"]);
+  });
+
+  it("shows progress on the agent rail tab while working", () => {
+    renderPanel({
+      agentState: {
+        connected: true,
+        sessionId: "ses_test",
+        agent: "build",
+        model: "anthropic/claude-sonnet",
+        status: "working",
+      },
+    });
+
+    expect(screen.getByTestId("agent-progress")).toBeInTheDocument();
+  });
+
+  it("highlights the selected target in the elements list", async () => {
+    renderPanel({
+      selectedRefs: [
+        {
+          wireframeElementId: "create-key",
+          screenId: "api-keys",
+          revisionId: "rev-001",
+          role: "wireframe",
+          primitive: "button",
+        },
+      ],
+      mapping: [
+        {
+          semanticId: "create-key",
+          screenId: "api-keys",
+          primitive: "button",
+          objectCount: 2,
+          types: ["rectangle", "text"],
+          parentId: null,
+          children: [],
+        },
+      ],
+    });
+
+    await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
+
+    expect(
+      screen.getByRole("row", { name: "Select create-key on the canvas" }),
+    ).toHaveAttribute("data-highlighted", "true");
   });
 
   it("shows a multi-element selection", () => {

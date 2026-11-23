@@ -58,7 +58,7 @@ export function RevisionHistory({
   return (
     <div
       data-testid="revision-history-card"
-      className="flex h-[22rem] flex-col gap-2 overflow-hidden rounded-lg border bg-card p-3 shadow-xs"
+      className="flex h-full min-h-0 flex-col gap-2 overflow-hidden rounded-lg border bg-card p-3 shadow-xs"
     >
       <div className="flex shrink-0 items-center gap-1.5 text-[10px] text-muted-foreground">
         <Radio className="size-3 text-emerald-600" aria-hidden />

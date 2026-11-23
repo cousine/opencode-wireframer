@@ -53,22 +53,26 @@ Coverage:
 
 ## Sidebar structure and contrast
 
-The right sidebar has two vertical, right-aligned icon groups:
+The right sidebar has three vertical, right-aligned icon groups:
 
 1. **Artifact & revisions** — a flattened panel with a fixed **Artifact**
    section at the top (selector, latest/current-ui state, edit/review toggle,
-   reviewer name, Approve and Build) and a **Revisions** section below with
-   auto-reload, history, discard and the semantic diff. Only the revision
-   section scrolls; the artifact section stays pinned.
-2. **Review / Mapping** — the agent card plus the Review/Mapping tabs with the
-   selected target, annotation composer, annotation list, revision prompt,
-   mapping tree and persisted snapshot.
+   reviewer name, horizontal Approve and Build) and a **Revisions** section
+   below with auto-reload, history, discard and the semantic diff. The revision
+   card fills the remaining height and scrolls internally.
+2. **Agent** — the agent card with status, agent/model selectors, reconnect,
+   and a horizontal Interrupt / Submit review row.
+3. **Review** — Review and Elements tabs with the selected target, annotation
+   composer, annotation list, revision prompt, mapping tree and persisted
+   snapshot. Submit review is pinned above the Selected target card, outside
+   the scrolling list. Selecting a canvas target highlights its Elements row.
 
-The Review/Mapping rail button uses a speech-bubble icon and displays a count
-badge for new agent annotations while that group is inactive. The sidebar uses
-a tinted `bg-muted/80` surface with white card panels, shadows and darker
-section headings; the Excalidraw canvas background is
-  `#f7f8fa`, so wireframe surfaces and sidebar cards read as distinct layers.
+Rail tabs show their names in custom tooltips, and the Agent tab shows a
+progress circle while the agent is working. The Review tab uses a speech-bubble
+icon and displays a count badge for new agent annotations while that group is
+inactive. The sidebar uses a darker `bg-gray-200` surface with white card
+panels, shadows and darker section headings; the Excalidraw canvas background
+is `#f7f8fa`, so wireframe surfaces and sidebar cards read as distinct layers.
 - Icons annotate the active tab and section headings.
 
 Tests were updated to switch both tab bars: ReviewPanel tests assert that
@@ -498,12 +502,33 @@ The sidebar is now two vertical, right-aligned icon tabs:
 
 `rev-015` was marked `current-ui` after the implementation was verified.
 
+## Revision 18 implemented
+
+The sidebar now has three right-aligned icon groups:
+
+- **Artifact & revisions**: horizontal Approve / Build revision actions, and a
+  revision-history card that fills the available height instead of a fixed
+  22rem box.
+- **Agent**: the agent card moved out of the Review group; Interrupt and Submit
+  review share one horizontal row.
+- **Review**: the Mapping inner tab is renamed **Elements**; Submit review sits
+  in a pinned block above the Selected target card and stays in place while the
+  review list scrolls. Selecting a canvas target highlights its row in the
+  Elements list.
+- Rail tabs have custom hover/focus tooltips, the Agent tab shows a progress
+  circle while working, and the sidebar surface is now `bg-gray-200` for
+  stronger separation from the canvas.
+- The self-wireframe now has four screens: Review workspace, Agent, Elements and
+  Artifact & revisions.
+
+`rev-018` was marked `current-ui` after the implementation was verified.
+
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 214 tests across 30 files |
+| `bun run test` | 221 tests across 30 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 9 Playwright tests pass, including agent annotation auto-reload |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |

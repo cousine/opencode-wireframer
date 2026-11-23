@@ -161,6 +161,17 @@ describe("AgentCard", () => {
     expect(props.onSubmitReview).toHaveBeenCalledOnce();
   });
 
+  it("keeps interrupt and submit review on one horizontal row", () => {
+    renderCard(working);
+
+    const interrupt = screen.getByRole("button", { name: "Interrupt" });
+    const submit = screen.getByRole("button", {
+      name: "Submit review to agent",
+    });
+    expect(interrupt.parentElement).toBe(submit.parentElement);
+    expect(interrupt.parentElement).toHaveClass("flex");
+  });
+
   it("shows the submission hint when it cannot submit", () => {
     renderCard(ready, {
       canSubmitReview: false,
@@ -179,7 +190,7 @@ describe("AgentCard", () => {
     renderCard(ready, { catalog });
 
     expect(
-      screen.queryByRole("button", { name: /Build approved revision/ }),
+      screen.queryByRole("button", { name: /Build revision/ }),
     ).not.toBeInTheDocument();
   });
 });

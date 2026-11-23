@@ -3,12 +3,13 @@ import {
   CheckCircle2,
   Loader2,
   RefreshCw,
+  Send,
   Square,
 } from "lucide-react";
 import type { AgentCatalog, AgentState } from "@wireframer/core";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ReviewSubmission } from "./review-submission";
+import { DEFAULT_REVIEW_SUBMIT_HINT } from "./review-submission";
 import { SelectField } from "./select-field";
 
 export interface AgentCardProps {
@@ -124,23 +125,35 @@ export function AgentCard({
         onChange={onSwitchModel}
       />
 
-      <Button
-        size="sm"
-        variant="outline"
-        className="w-full"
-        onClick={onInterrupt}
-        disabled={!working || interrupting}
-      >
-        {interrupting ? <Loader2 className="animate-spin" /> : <Square />}
-        {interrupting ? "Interrupting…" : "Interrupt"}
-      </Button>
-
-      <ReviewSubmission
-        canSubmit={canSubmitReview}
-        submitting={submittingReview}
-        hint={reviewSubmitHint}
-        onSubmit={onSubmitReview}
-      />
+      <div className="flex items-center gap-1.5">
+        <Button
+          size="sm"
+          variant="outline"
+          className="flex-1"
+          onClick={onInterrupt}
+          disabled={!working || interrupting}
+        >
+          {interrupting ? <Loader2 className="animate-spin" /> : <Square />}
+          {interrupting ? "Interrupting…" : "Interrupt"}
+        </Button>
+        <Button
+          size="sm"
+          className="flex-1"
+          onClick={onSubmitReview}
+          disabled={!canSubmitReview || submittingReview}
+          aria-label="Submit review to agent"
+        >
+          {submittingReview ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            <Send />
+          )}
+          {submittingReview ? "Submitting…" : "Submit review"}
+        </Button>
+      </div>
+      <p className="text-[10px] leading-relaxed text-muted-foreground">
+        {reviewSubmitHint ?? DEFAULT_REVIEW_SUBMIT_HINT}
+      </p>
     </div>
   );
 }

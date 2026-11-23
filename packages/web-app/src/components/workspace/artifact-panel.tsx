@@ -37,7 +37,7 @@ export function ArtifactPanel({
 
       <section className="flex min-h-0 flex-1 flex-col gap-1.5">
         <SectionHeading icon={GitBranch}>Revisions</SectionHeading>
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="min-h-0 flex-1">
           <RevisionHistory
             revisions={revisions}
             viewedRevisionId={viewedRevisionId}
