@@ -170,11 +170,45 @@ export function createSettingsApiKeysDocument(): WireframeDocument {
 /* The plugin's own review workspace                                          */
 /* ------------------------------------------------------------------------- */
 
+/** Semantic colour accents used by the self-wireframe and the app UI. */
+const WORKSPACE_COLORS = {
+  accent: "#4f46e5",
+  accentSoft: "#e0e7ff",
+  accentBorder: "#6366f1",
+  accentText: "#3730a3",
+  success: "#059669",
+  successSoft: "#ecfdf5",
+  successBorder: "#34d399",
+  successText: "#047857",
+  danger: "#dc2626",
+  dangerSoft: "#fef2f2",
+  dangerBorder: "#f87171",
+  dangerText: "#b91c1c",
+  info: "#2563eb",
+  infoSoft: "#eff6ff",
+  infoBorder: "#93c5fd",
+  infoText: "#1d4ed8",
+  annotation: "#b45309",
+  annotationSoft: "#fef3c7",
+  annotationBorder: "#fbbf24",
+  annotationText: "#92400e",
+  violetText: "#6d28d9",
+  violetSoft: "#f5f3ff",
+  violetBorder: "#c4b5fd",
+  tealText: "#0f766e",
+  skyText: "#0369a1",
+  slateText: "#475569",
+} as const;
+
 interface TextOptions {
   width?: number;
   height?: number;
   muted?: boolean;
-  typography?: { fontSize?: number; fontWeight?: 400 | 500 | 600 | 700 };
+  typography?: {
+    fontSize?: number;
+    fontWeight?: 400 | 500 | 600 | 700;
+    color?: string;
+  };
 }
 
 function text(id: string, value: string, options: TextOptions = {}) {
@@ -192,7 +226,14 @@ function text(id: string, value: string, options: TextOptions = {}) {
 function button(
   id: string,
   label: string,
-  options: { width?: number; height?: number; variant?: "primary" | "secondary" | "ghost" } = {},
+  options: {
+    width?: number;
+    height?: number;
+    variant?: "primary" | "secondary" | "ghost";
+    background?: string;
+    border?: string;
+    color?: string;
+  } = {},
 ) {
   return {
     id,
@@ -201,6 +242,9 @@ function button(
     width: options.width,
     height: options.height ?? 32,
     ...(options.variant ? { variant: options.variant } : {}),
+    ...(options.background ? { background: options.background } : {}),
+    ...(options.border ? { border: options.border } : {}),
+    ...(options.color ? { typography: { color: options.color } } : {}),
   };
 }
 
@@ -235,7 +279,7 @@ function sidebarLeftBorder(prefix: string, height: number): LayoutChild {
     padding: 0,
     gap: 0,
     align: "center",
-    background: "#4b5563",
+    background: "#d1d5db",
     children: [
       text(id("sidebar-resize-top"), " ", { height: spacer }),
       {
@@ -245,7 +289,7 @@ function sidebarLeftBorder(prefix: string, height: number): LayoutChild {
         height: gripHeight,
         padding: 0,
         gap: 0,
-        background: "#d1d5db",
+        background: "#9ca3af",
         children: [
           text(id("sidebar-resize-grip-fill"), " ", {
             width: 1,
@@ -285,13 +329,23 @@ function sidebarRail(
             width: 30,
             height: 30,
             variant: variant("agent"),
+            ...(active === "agent"
+              ? {
+                  background: WORKSPACE_COLORS.accentSoft,
+                  border: WORKSPACE_COLORS.accentBorder,
+                  color: WORKSPACE_COLORS.accentText,
+                }
+              : {}),
           }),
           ...(working
             ? [
                 text(id("sidebar-agent-progress"), "◔", {
                   width: 14,
                   height: 18,
-                  typography: { fontSize: 14 },
+                  typography: {
+                    fontSize: 14,
+                    color: WORKSPACE_COLORS.accentText,
+                  },
                 }),
               ]
             : []),
@@ -305,6 +359,13 @@ function sidebarRail(
             width: 30,
             height: 30,
             variant: variant("artifact"),
+            ...(active === "artifact"
+              ? {
+                  background: WORKSPACE_COLORS.accentSoft,
+                  border: WORKSPACE_COLORS.accentBorder,
+                  color: WORKSPACE_COLORS.accentText,
+                }
+              : {}),
           }),
         ],
         { gap: 2 },
@@ -316,6 +377,13 @@ function sidebarRail(
             width: 30,
             height: 30,
             variant: variant("review"),
+            ...(active === "review"
+              ? {
+                  background: WORKSPACE_COLORS.accentSoft,
+                  border: WORKSPACE_COLORS.accentBorder,
+                  color: WORKSPACE_COLORS.accentText,
+                }
+              : {}),
           }),
           ...(badge
             ? [
@@ -323,6 +391,8 @@ function sidebarRail(
                   width: 18,
                   height: 18,
                   variant: "primary",
+                  background: WORKSPACE_COLORS.accent,
+                  color: "#ffffff",
                 }),
               ]
             : []),
@@ -365,18 +435,26 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
           text("artifact-current", "latest", {
             width: 46,
             height: 16,
-            muted: true,
-            typography: { fontSize: 12 },
+            typography: {
+              fontSize: 12,
+              color: WORKSPACE_COLORS.accentText,
+            },
           }),
           text("artifact-approved-state", "approved", {
             width: 64,
             height: 16,
-            typography: { fontSize: 12 },
+            typography: {
+              fontSize: 12,
+              color: WORKSPACE_COLORS.successText,
+            },
           }),
           button("artifact-mode", "Edit mode", {
             width: 74,
             height: 20,
             variant: "secondary",
+            background: WORKSPACE_COLORS.accentSoft,
+            border: WORKSPACE_COLORS.accentBorder,
+            color: WORKSPACE_COLORS.accentText,
           }),
         ],
         { gap: 6 },
@@ -387,11 +465,16 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
           width: 140,
           height: 28,
           variant: "secondary",
+          background: WORKSPACE_COLORS.dangerSoft,
+          border: WORKSPACE_COLORS.dangerBorder,
+          color: WORKSPACE_COLORS.dangerText,
         }),
         button("build-revision", "Build revision", {
           width: 105,
           height: 28,
           variant: "secondary",
+          background: WORKSPACE_COLORS.accent,
+          color: "#ffffff",
         }),
       ], { gap: 6 }),
       text("build-busy-hint", "Approved but not built · toggles to Disapprove.", {
@@ -411,25 +494,36 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     children: [
       text("revision-history-title", "Revision history · fills available height", {
         height: 16,
-        typography: { fontWeight: 600 },
+        typography: {
+          fontWeight: 600,
+          color: WORKSPACE_COLORS.violetText,
+        },
       }),
       row("revision-row-rev-008", [
         text("revision-id-rev-008", "rev-008", { width: 58 }),
         text("revision-latest", "latest", {
           width: 44,
           height: 16,
-          typography: { fontSize: 12 },
+          typography: {
+            fontSize: 12,
+            color: WORKSPACE_COLORS.accentText,
+          },
         }),
         text("revision-current-ui", "current-ui", {
           width: 70,
           height: 16,
-          typography: { fontSize: 12 },
+          typography: {
+            fontSize: 12,
+            color: WORKSPACE_COLORS.successText,
+          },
         }),
         text("revision-approved", "approved", {
           width: 64,
           height: 16,
-          muted: true,
-          typography: { fontSize: 12 },
+          typography: {
+            fontSize: 12,
+            color: WORKSPACE_COLORS.successText,
+          },
         }),
       ], { gap: 6 }),
       text("revision-meta-rev-008", "0 open · 0 resolved · built into the app", {
@@ -462,8 +556,10 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         text("revision-pending", "pending", {
           width: 58,
           height: 16,
-          muted: true,
-          typography: { fontSize: 12 },
+          typography: {
+            fontSize: 12,
+            color: WORKSPACE_COLORS.annotationText,
+          },
         }),
       ], { gap: 6 }),
       text("revision-meta-rev-006", "0 open · 0 resolved · not built", {
@@ -489,6 +585,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
       button("open-diff-dialog", "Changes in this revision", {
         height: 28,
         variant: "ghost",
+        color: WORKSPACE_COLORS.violetText,
       }),
     ],
   };
@@ -501,12 +598,18 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     children: [
       text("artifact-section-title", "Artifact", {
         height: 16,
-        typography: { fontWeight: 600 },
+        typography: {
+          fontWeight: 600,
+          color: WORKSPACE_COLORS.accentText,
+        },
       }),
       artifactCard,
       text("revisions-section-title", "Revisions", {
         height: 16,
-        typography: { fontWeight: 600 },
+        typography: {
+          fontWeight: 600,
+          color: WORKSPACE_COLORS.violetText,
+        },
       }),
       revisionHistoryCard,
       text("revision-card-note", "Artifact stays pinned; only the revision list scrolls.", {
@@ -523,11 +626,15 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     title: "Agent",
     padding: 10,
     gap: 6,
+    typography: { color: WORKSPACE_COLORS.infoText },
     children: [
       row(
         "agent-status-row",
         [
-          text("agent-status", "Working", { width: 84, muted: true }),
+          text("agent-status", "Working", {
+            width: 84,
+            typography: { color: WORKSPACE_COLORS.infoText },
+          }),
         ],
         { gap: 6 },
       ),
@@ -559,6 +666,8 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
           width: 120,
           height: 28,
           variant: "primary",
+          background: WORKSPACE_COLORS.accent,
+          color: "#ffffff",
         }),
       ], { gap: 6 }),
       text("submit-review-hint", "Add or reopen a note before submitting.", {
@@ -594,6 +703,8 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
       button("workspace-submit-review", "Submit review to agent", {
         height: 30,
         variant: "primary",
+        background: WORKSPACE_COLORS.accent,
+        color: "#ffffff",
       }),
       text("workspace-pinned-note", "Pinned · does not scroll with the list.", {
         height: 16,
@@ -609,6 +720,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     title: "Selected target",
     padding: 8,
     gap: 4,
+    typography: { color: WORKSPACE_COLORS.skyText },
     children: [
       text("selected-empty", "Select one or more objects on the canvas.", { height: 30, muted: true }),
     ],
@@ -620,17 +732,37 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     padding: 0,
     gap: 6,
     children: [
-      text("annotations-label", "Annotations", { height: 16, typography: { fontWeight: 600 } }),
-      text("agent-feedback-label", "Agent feedback · 1 open", { height: 16, typography: { fontWeight: 600 } }),
+      text("annotations-label", "Annotations", {
+        height: 16,
+        typography: {
+          fontWeight: 600,
+          color: WORKSPACE_COLORS.annotationText,
+        },
+      }),
+      text("agent-feedback-label", "Agent feedback · 1 open", {
+        height: 16,
+        typography: {
+          fontWeight: 600,
+          color: WORKSPACE_COLORS.infoText,
+        },
+      }),
       {
         id: "agent-feedback-card",
         type: "card" as const,
+        background: WORKSPACE_COLORS.infoSoft,
+        border: WORKSPACE_COLORS.infoBorder,
         padding: 8,
         gap: 4,
         children: [
           row("agent-feedback-row", [
             text("agent-feedback-id", "ann-002", { width: 70 }),
-            text("agent-feedback-source", "agent", { width: 40, muted: true }),
+            text("agent-feedback-source", "agent", {
+              width: 40,
+              typography: {
+                fontSize: 12,
+                color: WORKSPACE_COLORS.infoText,
+              },
+            }),
           ]),
           text("agent-feedback-body", "Should the empty state keep the same copy?", {
             height: 30,
@@ -651,11 +783,24 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         gap: 6,
         children: [
           row("composer-kinds", [
-            button("composer-pin", "Pin", { width: 120, height: 28, variant: "secondary" }),
+            button("composer-pin", "Pin", {
+              width: 120,
+              height: 28,
+              variant: "secondary",
+              background: WORKSPACE_COLORS.accentSoft,
+              border: WORKSPACE_COLORS.accentBorder,
+              color: WORKSPACE_COLORS.accentText,
+            }),
             button("composer-area", "Area", { width: 120, height: 28, variant: "ghost" }),
           ]),
           { id: "composer-input", type: "input" as const, placeholder: "What should change?", height: 44 },
-          button("add-note", "Add note", { width: 90, height: 30, variant: "primary" }),
+          button("add-note", "Add note", {
+            width: 90,
+            height: 30,
+            variant: "primary",
+            background: WORKSPACE_COLORS.accent,
+            color: "#ffffff",
+          }),
         ],
       },
       row("annotation-stats-row", [
@@ -665,7 +810,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
       {
         id: "annotation-card",
         type: "card" as const,
-        border: "#4b5563",
+        border: WORKSPACE_COLORS.annotationBorder,
         padding: 8,
         gap: 4,
         children: [
@@ -673,7 +818,13 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
             text("annotation-id", "ann-001", { width: 70 }),
             text("annotation-kind", "pin", { width: 40, muted: true }),
             text("annotation-replies", "2 replies", { width: 56, height: 16, muted: true, typography: { fontSize: 12 } }),
-            button("annotation-focus-badge", "focused", { width: 60, height: 16, variant: "primary" }),
+            button("annotation-focus-badge", "focused", {
+              width: 60,
+              height: 16,
+              background: WORKSPACE_COLORS.annotationSoft,
+              border: WORKSPACE_COLORS.annotationBorder,
+              color: WORKSPACE_COLORS.annotationText,
+            }),
           ], { gap: 6 }),
           text("annotation-body", "Show the model next to the agent status.", {
             height: 30,
@@ -709,15 +860,33 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
             ],
           },
           row("annotation-actions", [
-            button("resolve-note", "Resolve", { width: 70, height: 24, variant: "ghost" }),
-            button("edit-note", "Edit", { width: 50, height: 24, variant: "ghost" }),
-            button("delete-note", "Delete", { width: 60, height: 24, variant: "ghost" }),
+            button("resolve-note", "Resolve", {
+              width: 70,
+              height: 24,
+              variant: "ghost",
+              color: WORKSPACE_COLORS.successText,
+            }),
+            button("edit-note", "Edit", {
+              width: 50,
+              height: 24,
+              variant: "ghost",
+              color: WORKSPACE_COLORS.accentText,
+            }),
+            button("delete-note", "Delete", {
+              width: 60,
+              height: 24,
+              variant: "ghost",
+              color: WORKSPACE_COLORS.dangerText,
+            }),
           ], { gap: 4 }),
         ],
       },
       button("revision-prompt", "Revision prompt", {
         height: 30,
         variant: "secondary",
+        background: WORKSPACE_COLORS.accentSoft,
+        border: WORKSPACE_COLORS.accentBorder,
+        color: WORKSPACE_COLORS.accentText,
       }),
     ],
   };
@@ -740,6 +909,19 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         border: "#d1d5db",
         surface: "#ffffff",
         surfaceMuted: "#f3f4f6",
+        sidebar: "#f3f4f6",
+        rail: "#e5e7eb",
+        handle: "#d1d5db",
+        accent: "#4f46e5",
+        accentSoft: "#e0e7ff",
+        success: "#059669",
+        successSoft: "#ecfdf5",
+        danger: "#dc2626",
+        dangerSoft: "#fef2f2",
+        info: "#2563eb",
+        infoSoft: "#eff6ff",
+        annotation: "#b45309",
+        annotationSoft: "#fef3c7",
       },
       typography: { fontFamily: "Inter", sizes: { body: 14, label: 12 } },
     },
@@ -1034,6 +1216,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                               title: "Selected target",
                               padding: 8,
                               gap: 4,
+                              typography: { color: WORKSPACE_COLORS.skyText },
                               children: [
                                 text("map-selected-id", "create-key · button", { height: 16, typography: { fontSize: 12 } }),
                               ],
@@ -1044,6 +1227,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                               title: "Semantic id mapping",
                               padding: 8,
                               gap: 4,
+                              typography: { color: WORKSPACE_COLORS.tealText },
                               children: [
                                 button("mapping-selected-row", "create-key · button · selected", {
                                   height: 28,
@@ -1202,7 +1386,10 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                     row("revision-prompt-modal-header", [
                       text("revision-prompt-modal-title", "Revision prompt", {
                         height: 22,
-                        typography: { fontWeight: 600 },
+                        typography: {
+                          fontWeight: 600,
+                          color: WORKSPACE_COLORS.accentText,
+                        },
                       }),
                       text("revision-prompt-modal-header-fill", " ", { height: 1 }),
                       button("revision-prompt-modal-close-icon", "✕", {
@@ -1247,6 +1434,9 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                         width: 120,
                         height: 30,
                         variant: "secondary",
+                        background: WORKSPACE_COLORS.accentSoft,
+                        border: WORKSPACE_COLORS.accentBorder,
+                        color: WORKSPACE_COLORS.accentText,
                       }),
                       button("revision-prompt-modal-close", "Close", {
                         width: 90,
@@ -1297,7 +1487,10 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                     row("diff-dialog-header", [
                       text("diff-dialog-title", "Changes in rev-020", {
                         height: 22,
-                        typography: { fontWeight: 600 },
+                        typography: {
+                          fontWeight: 600,
+                          color: WORKSPACE_COLORS.violetText,
+                        },
                       }),
                       text("diff-dialog-header-fill", " ", { height: 1 }),
                       button("diff-dialog-close-icon", "✕", {
@@ -1336,6 +1529,9 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                         width: 110,
                         height: 30,
                         variant: "secondary",
+                        background: WORKSPACE_COLORS.violetSoft,
+                        border: WORKSPACE_COLORS.violetBorder,
+                        color: WORKSPACE_COLORS.violetText,
                       }),
                       button("diff-dialog-close", "Close", {
                         width: 90,
@@ -1346,6 +1542,126 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   ],
                 },
                 text("diff-dialog-spacer-bottom", " ", { height: 180 }),
+              ],
+            },
+          ],
+        },
+      },
+      {
+        id: "notifications",
+        title: "Notifications",
+        viewport: { width: 1440, height: 1000, device: "desktop" },
+        notes:
+          "Only events that need attention raise a toast: errors, approvals, review and build outcomes, new revisions and agent connection changes. Routine edits, focus changes and copy actions stay inline. Toast copy is short. Success toasts are green, errors red, and informational notices blue.",
+        layout: {
+          type: "column",
+          gap: 14,
+          padding: 24,
+          children: [
+            text("notifications-title", "Notifications", {
+              height: 30,
+              typography: {
+                fontSize: 20,
+                fontWeight: 600,
+                color: WORKSPACE_COLORS.accentText,
+              },
+            }),
+            text("notifications-policy", "Only events that need attention. Routine actions stay inline.", {
+              height: 18,
+              muted: true,
+              typography: { fontSize: 12 },
+            }),
+            {
+              id: "toast-success",
+              type: "card",
+              width: 420,
+              background: WORKSPACE_COLORS.successSoft,
+              border: WORKSPACE_COLORS.successBorder,
+              padding: 12,
+              gap: 6,
+              children: [
+                row("toast-success-header", [
+                  text("toast-success-title", "Revision approved", {
+                    height: 18,
+                    typography: {
+                      fontWeight: 600,
+                      color: WORKSPACE_COLORS.successText,
+                    },
+                  }),
+                  text("toast-success-fill", " ", { height: 1 }),
+                  button("toast-success-dismiss", "✕", {
+                    width: 24,
+                    height: 24,
+                    variant: "ghost",
+                    color: WORKSPACE_COLORS.successText,
+                  }),
+                ], { gap: 8 }),
+                text("toast-success-body", "rev-023 is ready to build.", {
+                  height: 16,
+                  typography: { fontSize: 12 },
+                }),
+              ],
+            },
+            {
+              id: "toast-error",
+              type: "card",
+              width: 420,
+              background: WORKSPACE_COLORS.dangerSoft,
+              border: WORKSPACE_COLORS.dangerBorder,
+              padding: 12,
+              gap: 6,
+              children: [
+                row("toast-error-header", [
+                  text("toast-error-title", "Approval failed", {
+                    height: 18,
+                    typography: {
+                      fontWeight: 600,
+                      color: WORKSPACE_COLORS.dangerText,
+                    },
+                  }),
+                  text("toast-error-fill", " ", { height: 1 }),
+                  button("toast-error-dismiss", "✕", {
+                    width: 24,
+                    height: 24,
+                    variant: "ghost",
+                    color: WORKSPACE_COLORS.dangerText,
+                  }),
+                ], { gap: 8 }),
+                text("toast-error-body", "The agent session is unavailable. Reconnect and retry.", {
+                  height: 16,
+                  typography: { fontSize: 12 },
+                }),
+              ],
+            },
+            {
+              id: "toast-info",
+              type: "card",
+              width: 420,
+              background: WORKSPACE_COLORS.infoSoft,
+              border: WORKSPACE_COLORS.infoBorder,
+              padding: 12,
+              gap: 6,
+              children: [
+                row("toast-info-header", [
+                  text("toast-info-title", "New revision available", {
+                    height: 18,
+                    typography: {
+                      fontWeight: 600,
+                      color: WORKSPACE_COLORS.infoText,
+                    },
+                  }),
+                  text("toast-info-fill", " ", { height: 1 }),
+                  button("toast-info-dismiss", "✕", {
+                    width: 24,
+                    height: 24,
+                    variant: "ghost",
+                    color: WORKSPACE_COLORS.infoText,
+                  }),
+                ], { gap: 8 }),
+                text("toast-info-body", "rev-024 is ready to review.", {
+                  height: 16,
+                  typography: { fontSize: 12 },
+                }),
               ],
             },
           ],

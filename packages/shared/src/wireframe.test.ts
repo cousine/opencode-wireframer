@@ -111,6 +111,7 @@ describe("semantic wireframe schema", () => {
       "artifact-tab",
       "revision-prompt-dialog",
       "diff-dialog",
+      "notifications",
     ]);
 
     const screenIds = document.screens.map((screen) => screen.id);
@@ -208,6 +209,16 @@ describe("semantic wireframe schema", () => {
       "diff-dialog-body",
       "diff-dialog-copy",
       "diff-dialog-close",
+      "notifications-title",
+      "toast-success",
+      "toast-success-title",
+      "toast-success-dismiss",
+      "toast-error",
+      "toast-error-title",
+      "toast-error-dismiss",
+      "toast-info",
+      "toast-info-title",
+      "toast-info-dismiss",
       "revision-history-card",
       "revision-current-ui",
       "revision-row-rev-006",
