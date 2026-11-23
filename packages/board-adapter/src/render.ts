@@ -567,9 +567,10 @@ function surfaceSkeletons(
     {
       type: "rectangle",
       ...common(laidOut, ctx, laidOut.semanticId, "surface"),
-      strokeColor: PALETTE.line,
+      strokeColor: element.border ?? PALETTE.line,
       backgroundColor:
-        element.type === "card" ? PALETTE.surface : PALETTE.transparent,
+        element.background ??
+        (element.type === "card" ? PALETTE.surface : PALETTE.transparent),
       roundness: { type: 3 },
     } as ExcalidrawElementSkeleton,
   ];

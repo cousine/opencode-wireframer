@@ -200,6 +200,46 @@ describe("semantic wireframe board renderer", () => {
     expect(getSemanticRef(button)?.screenId).toBe("api-keys-mobile");
   });
 
+  it("honours semantic background and border on surfaces", () => {
+    const surface = renderWireframeDocument({
+      document: {
+        schemaVersion: 1,
+        id: "surface",
+        title: "Surface",
+        screens: [
+          {
+            id: "surface-screen",
+            title: "Surface",
+            viewport: { width: 400, height: 300 },
+            layout: {
+              type: "column",
+              children: [
+                {
+                  id: "panel",
+                  type: "container",
+                  background: "#e5e7eb",
+                  border: "#9ca3af",
+                  children: [
+                    { id: "panel-label", type: "text", text: "Panel" },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      },
+      artifactId: "surface",
+      revisionId: "rev-001",
+    });
+
+    const panel = surface.elements.find(
+      (element) =>
+        element.id === "wf-surface-panel" && element.type === "rectangle",
+    );
+    expect(panel?.backgroundColor).toBe("#e5e7eb");
+    expect(panel?.strokeColor).toBe("#9ca3af");
+  });
+
   it("can lock every object for review mode", () => {
     const locked = renderWireframeDocument({
       document,
