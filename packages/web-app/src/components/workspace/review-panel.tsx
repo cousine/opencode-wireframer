@@ -392,7 +392,12 @@ export function ReviewPanel({
           className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1"
         >
           <section className="space-y-2">
-            <SectionHeading icon={MousePointer2}>Selected target</SectionHeading>
+            <SectionHeading
+              icon={MousePointer2}
+              iconClassName="text-sky-600"
+            >
+              Selected target
+            </SectionHeading>
             {selectedRefs.length === 1 ? (
               <div className="space-y-1 rounded-md border bg-card p-2 text-xs shadow-xs">
                 <div className="flex items-center gap-2">
@@ -436,7 +441,12 @@ export function ReviewPanel({
           </section>
 
           <section className="space-y-2">
-            <SectionHeading icon={MessageSquare}>Annotations</SectionHeading>
+            <SectionHeading
+              icon={MessageSquare}
+              iconClassName="text-amber-600"
+            >
+              Annotations
+            </SectionHeading>
             <AnnotationComposer
               target={selectedTarget}
               onSubmit={onAddAnnotation}
@@ -466,7 +476,9 @@ export function ReviewPanel({
           className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1"
         >
           <section className="space-y-2">
-            <SectionHeading icon={ListTree}>Semantic id mapping</SectionHeading>
+            <SectionHeading icon={ListTree} iconClassName="text-teal-600">
+              Semantic id mapping
+            </SectionHeading>
             <SemanticMappingTable
               rows={mapping}
               selectedSemanticId={selectedMappingId}
@@ -480,7 +492,9 @@ export function ReviewPanel({
           </section>
 
           <section className="space-y-2">
-            <SectionHeading icon={Archive}>Persisted snapshot</SectionHeading>
+            <SectionHeading icon={Archive} iconClassName="text-slate-500">
+              Persisted snapshot
+            </SectionHeading>
             <SnapshotPreview snapshot={snapshot} />
           </section>
         </TabsContent>
@@ -503,14 +517,14 @@ export function ReviewPanel({
         aria-valuenow={sidebarWidth}
         tabIndex={0}
         data-testid="sidebar-resize-handle"
-        className="group flex w-1 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-gray-600 outline-none transition-colors hover:bg-gray-700 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+        className="group flex w-1 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-gray-300 outline-none transition-colors hover:bg-gray-400 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
         onPointerDown={startResize}
         onPointerMove={moveResize}
         onPointerUp={endResize}
         onPointerCancel={endResize}
         onKeyDown={resizeFromKeyboard}
       >
-        <span className="pointer-events-none h-10 w-0.5 rounded-full bg-gray-300 shadow-sm" />
+        <span className="pointer-events-none h-10 w-0.5 rounded-full bg-gray-400 shadow-sm" />
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -570,6 +584,11 @@ export function ReviewPanel({
             type="button"
             size="icon"
             variant={group === "artifact" ? "secondary" : "ghost"}
+            className={
+              group === "artifact"
+                ? "border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                : undefined
+            }
             aria-label="Artifact and revisions"
             aria-pressed={group === "artifact"}
             onClick={() => setGroup("artifact")}
@@ -583,6 +602,11 @@ export function ReviewPanel({
               type="button"
               size="icon"
               variant={group === "review" ? "secondary" : "ghost"}
+              className={
+                group === "review"
+                  ? "border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                  : undefined
+              }
               aria-label="Review and mapping"
               aria-pressed={group === "review"}
               onClick={() => setGroup("review")}

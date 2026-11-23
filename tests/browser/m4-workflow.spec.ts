@@ -61,7 +61,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
 
   // The pending board is attached by the worker, enabling approval later.
   await expect(
-    page.getByText(/Rendered and attached the board for rev-001/),
+    page.getByText(/Board attached for rev-001/),
   ).toBeVisible({
     timeout: 25_000,
   });
@@ -110,16 +110,16 @@ test("renders a pending revision, attaches the board and persists annotations", 
 
   // Saving writes the current visual state back to the artifact store.
   await page.getByRole("button", { name: "Save snapshot" }).click();
-  await expect(
-    page.getByText(/Board saved to the artifact store/),
-  ).toBeVisible();
+  await expect(page.getByTestId("status-message")).toHaveText(
+    /Board saved to the artifact store/,
+  );
 
   // The artifact card toggles review mode, which leaves notes editable.
   await showArtifact();
   await page.getByRole("button", { name: "Edit mode" }).click();
-  await expect(
-    page.getByText(/Review mode: wireframe objects locked/),
-  ).toBeVisible();
+  await expect(page.getByTestId("status-message")).toHaveText(
+    /Review mode: wireframe objects locked/,
+  );
   await expect(
     page.getByRole("button", { name: "Review mode" }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -139,7 +139,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
   ).toBeEnabled();
   await page.getByRole("button", { name: "Approve revision" }).click();
   await expect(
-    page.getByText(/Approved settings-api-keys at rev-001/),
+    page.getByText(/Approved rev-001\./),
   ).toBeVisible();
   await expect
     .poll(
@@ -157,7 +157,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
   // Approval can be withdrawn until the revision is built.
   await page.getByRole("button", { name: "Disapprove revision" }).click();
   await expect(
-    page.getByText(/Withdrew approval for settings-api-keys at rev-001/),
+    page.getByText(/Approval withdrawn for rev-001\./),
   ).toBeVisible();
   await expect
     .poll(
@@ -170,7 +170,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
     .toBe(false);
   await page.getByRole("button", { name: "Approve revision" }).click();
   await expect(
-    page.getByText(/Approved settings-api-keys at rev-001/),
+    page.getByText(/Approved rev-001\./),
   ).toBeVisible();
 
   // The artifact group marks the revision approved and opens the diff modal.
@@ -215,7 +215,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
     },
   });
   await expect(
-    page.getByText(/New revision rev-003 is available/),
+    page.getByText(/New revision rev-003 available/),
   ).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("viewed-revision")).toHaveText("rev-001");
 
@@ -231,9 +231,9 @@ test("renders a pending revision, attaches the board and persists annotations", 
   expect(box?.width ?? 0).toBeGreaterThan(20);
 
   await mapping.click();
-  await expect(
-    page.getByText("Selected create-key on the canvas."),
-  ).toBeVisible();
+  await expect(page.getByTestId("status-message")).toHaveText(
+    "Selected create-key on the canvas.",
+  );
 
   // Clicking a mapping selects it for annotation and opens the Review tab.
   await expect(page.getByRole("tab", { name: "Review" })).toHaveAttribute(
@@ -298,7 +298,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
   // The review can be handed back to the agent from the workspace.
   await page.getByRole("button", { name: "Submit review to agent" }).click();
   await expect(
-    page.getByText(/Review saved for rev-001|Review submitted to the agent session/),
+    page.getByText(/Review saved for rev-001|Review sent for rev-001/),
   ).toBeVisible();
   await expect
     .poll(async () => {

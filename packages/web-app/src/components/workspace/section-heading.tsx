@@ -7,12 +7,14 @@ export interface SectionHeadingProps {
   icon: LucideIcon;
   children: ReactNode;
   className?: string;
+  iconClassName?: string;
 }
 
 export function SectionHeading({
   icon: Icon,
   children,
   className,
+  iconClassName,
 }: SectionHeadingProps) {
   return (
     <h2
@@ -21,7 +23,10 @@ export function SectionHeading({
         className,
       )}
     >
-      <Icon className="size-3.5 shrink-0" aria-hidden />
+      <Icon
+        className={cn("size-3.5 shrink-0", iconClassName)}
+        aria-hidden
+      />
       {children}
     </h2>
   );

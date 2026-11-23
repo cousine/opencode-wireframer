@@ -71,11 +71,12 @@ The right sidebar has three vertical, right-aligned icon groups in this order:
 Rail tabs show their names in custom tooltips, and the Agent tab shows a
 progress circle while the agent is working. The Review tab uses a speech-bubble
 icon and displays a count badge for annotations not yet submitted while that
-group is inactive. The sidebar is a light `bg-gray-100` surface with a slim, draggable left resize
-handle and white cards; the rail is a darker `bg-gray-200` and spans the full
-sidebar height with right padding for badges. The status footer is removed;
-transient status messages use toasts, while Revision prompt and semantic diff
-open from proper buttons in modal dialogs. The Elements list keeps its
+group is inactive. The sidebar is a light `bg-gray-100` surface with a slim
+`bg-gray-300` draggable left resize handle and white cards; the rail is a darker
+`bg-gray-200` and spans the full sidebar height with right padding for badges.
+The status footer is removed; routine status lives in a visually hidden live
+region, while only important events raise coloured toasts. Revision prompt and
+semantic diff open from proper buttons in modal dialogs. The Elements list keeps its
 expanded/collapsed and scroll state, the selected row stays highlighted while
 another row is hovered, and canvas highlights are clipped so they cannot add
 page scroll.
@@ -555,7 +556,7 @@ The final sidebar interaction set:
 
 Review follow-ups on the sidebar and Elements list:
 
-- The dark sidebar resize handle and grip are slimmer.
+- The sidebar resize handle and grip are slimmer.
 - The rail is slightly wider so count badges have clear right padding, while
   the sidebar width stays fixed.
 - Revision prompt is a filled secondary button rather than a ghost action.
@@ -569,6 +570,33 @@ Review follow-ups on the sidebar and Elements list:
 
 `rev-023` was marked `current-ui` after the implementation was verified.
 
+## Colour and notification polish
+
+Interface colour is now semantic and concentrated where it helps:
+
+- **Indigo** primary actions, active rail tabs, focus rings, the review badge,
+  the logo and active annotate mode.
+- **Green** approvals, `current-ui`, the ready agent state and success toasts.
+- **Red** disapprove, delete and error toasts.
+- **Blue** agent feedback, the agent identity, the working state and notices.
+- **Amber** reviewer annotations and the focused note.
+- Section icons are tinted by area: indigo Artifact, violet Revisions, sky
+  Selected target, amber Annotations, teal Elements and slate Snapshot.
+- Badges are semantic: indigo latest, green approved/current-ui, amber pending
+  and slate discarded.
+- The resize handle is `bg-gray-300`, two steps darker than the sidebar, with a
+  `bg-gray-400` grip.
+
+Notifications were made quieter:
+
+- Only errors, approvals, review/build outcomes, new revisions and agent
+  connection changes raise a toast.
+- Toast copy is short, and success/error/info toasts use green/red/blue
+  surfaces rather than a black-and-white shell.
+- Routine feedback (focus, mode toggles, saves, selection changes and copy
+  actions) stays inline and is mirrored into a visually hidden live region for
+  accessibility and tests.
+
 ## Verification results
 
 | Check | Result |
@@ -577,7 +605,7 @@ Review follow-ups on the sidebar and Elements list:
 | `bun run test` | 232 tests across 31 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 10 Playwright tests pass, including sidebar resize and modal flows |
-| Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
+| Visual check | indigo primary accents, semantic badges, green/red toasts, light resize handle and no routine toast noise |
 
 ## Deliberate limitations
 

@@ -19,7 +19,15 @@ describe("ToastViewport", () => {
     );
 
     expect(screen.getByText("Revision updated.")).toBeInTheDocument();
+    expect(screen.getByText("Revision updated.").closest("[data-testid='toast']")).toHaveClass(
+      "bg-emerald-50",
+      "border-emerald-300",
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("Save failed.");
+    expect(screen.getByRole("alert")).toHaveClass(
+      "bg-red-50",
+      "border-red-300",
+    );
     expect(screen.getAllByTestId("toast-progress")[0]).toHaveStyle({
       animationPlayState: "running",
     });

@@ -25,7 +25,7 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
 
   await expect(page.locator(".excalidraw")).toBeVisible();
   await expect(
-    page.getByText(/Rendered and attached the board for rev-001/),
+    page.getByText(/Board attached for rev-001/),
   ).toBeVisible({ timeout: 25_000 });
 
   await expect(page.getByTestId("annotation-stats")).toHaveText(
@@ -60,7 +60,7 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
   await page.getByLabel("Reviewer name").fill("Ada");
   await page.getByRole("button", { name: "Approve revision" }).click();
   await expect(
-    page.getByText(/Approved packaged-api-keys at rev-001/),
+    page.getByText(/Approved rev-001\./),
   ).toBeVisible();
   await expect
     .poll(async () => (await readArtifact(page)).manifest.approvals[0]?.approvedBy, {

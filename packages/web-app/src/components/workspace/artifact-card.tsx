@@ -105,7 +105,10 @@ export function ArtifactCard({
           {stateLabel}
         </Badge>
         {isCurrentUi ? (
-          <Badge variant="outline">
+          <Badge
+            variant="outline"
+            className="border-emerald-300 bg-emerald-50 text-emerald-700"
+          >
             <Hammer aria-hidden />
             current-ui
           </Badge>
@@ -145,7 +148,11 @@ export function ArtifactCard({
         <Button
           size="sm"
           variant="secondary"
-          className="h-8 min-w-0 flex-1 px-2 text-[11px]"
+          className={
+            showDisapprove
+              ? "h-8 min-w-0 flex-1 border border-red-200 bg-red-50 px-2 text-[11px] text-red-700 hover:bg-red-100"
+              : "h-8 min-w-0 flex-1 border border-emerald-200 bg-emerald-50 px-2 text-[11px] text-emerald-700 hover:bg-emerald-100"
+          }
           onClick={showDisapprove ? onDisapprove : onApprove}
           disabled={showDisapprove ? !canDisapprove : !canApprove}
         >

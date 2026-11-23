@@ -8,9 +8,12 @@ test("clicking an annotation card focuses it on the board", async ({ page }) => 
   await card.scrollIntoViewIfNeeded();
   await card.getByText(/primary action/).click();
 
+  await expect(page.getByTestId("status-message")).toHaveText(
+    "Focused ann-101 on the board.",
+  );
   await expect(
-    page.getByText("Focused ann-101 on the board."),
-  ).toBeVisible();
+    page.getByTestId("toast").filter({ hasText: "Focused ann-101" }),
+  ).toHaveCount(0);
 });
 
 test("replies to an annotation thread", async ({ page }) => {
@@ -63,13 +66,15 @@ test("toggles annotation markers on the canvas", async ({ page }) => {
   await expect(page.locator(".excalidraw")).toBeVisible();
 
   await page.getByRole("button", { name: "Hide annotations" }).click();
-  await expect(
-    page.getByText("Annotations hidden on the canvas. Notes remain in the sidebar."),
-  ).toBeVisible();
+  await expect(page.getByTestId("status-message")).toHaveText(
+    "Annotations hidden on the canvas. Notes remain in the sidebar.",
+  );
   await expect(
     page.getByRole("button", { name: "Show annotations" }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Show annotations" }).click();
-  await expect(page.getByText("Annotations shown on the canvas.")).toBeVisible();
+  await expect(page.getByTestId("status-message")).toHaveText(
+    "Annotations shown on the canvas.",
+  );
 });

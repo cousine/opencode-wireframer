@@ -43,7 +43,7 @@ test("shows agent annotations that arrive while the board is open", async ({
         .getByTestId("toast")
         .filter({
           hasText: new RegExp(
-            `Annotations for ${revisionId} updated automatically`,
+            `Annotations updated for ${revisionId}`,
           ),
         }),
     ).toBeVisible();

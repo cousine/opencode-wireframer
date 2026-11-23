@@ -90,7 +90,8 @@ export function AnnotationCard({
   return (
     <article
       className={cn(
-        "space-y-1.5 rounded-md border bg-card p-2 text-xs shadow-xs",
+        "space-y-1.5 rounded-md border border-l-2 bg-card p-2 text-xs shadow-xs",
+        isAgent ? "border-l-blue-400" : "border-l-amber-400",
         flashing && "annotation-flash",
         onSelect && "cursor-pointer transition-colors hover:border-primary/40",
       )}
@@ -299,7 +300,11 @@ export function AnnotationCard({
         <Button
           size="sm"
           variant="ghost"
-          className="h-6 px-2 text-[11px]"
+          className={
+            isAgent
+              ? "h-6 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
+              : "h-6 px-2 text-[11px] text-emerald-700 hover:bg-emerald-50"
+          }
           onClick={() => onToggleStatus(annotation.id)}
         >
           {resolved ? <RotateCcw /> : <Check />}
@@ -308,7 +313,7 @@ export function AnnotationCard({
         <Button
           size="sm"
           variant="ghost"
-          className="h-6 px-2 text-[11px]"
+          className="h-6 px-2 text-[11px] text-indigo-700 hover:bg-indigo-50"
           onClick={() => {
             setReplyDraft("");
             setReplying(true);
@@ -321,7 +326,7 @@ export function AnnotationCard({
           <Button
             size="sm"
             variant="ghost"
-            className="h-6 px-2 text-[11px]"
+            className="h-6 px-2 text-[11px] text-indigo-700 hover:bg-indigo-50"
             onClick={() => {
               setDraft(annotation.body);
               setEditing(true);
@@ -334,7 +339,7 @@ export function AnnotationCard({
         <Button
           size="sm"
           variant="ghost"
-          className="h-6 px-2 text-[11px] text-muted-foreground"
+          className="h-6 px-2 text-[11px] text-red-700 hover:bg-red-50"
           onClick={() => onDelete(annotation.id)}
         >
           <Trash2 />

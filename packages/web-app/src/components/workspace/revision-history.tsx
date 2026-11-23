@@ -92,34 +92,51 @@ export function RevisionHistory({
                   <span className="flex flex-wrap items-center gap-1.5">
                     <code className="font-mono">{revision.id}</code>
                     {revision.current ? (
-                      <Badge variant="secondary">latest</Badge>
+                      <Badge
+                        variant="secondary"
+                        className="bg-indigo-50 text-indigo-700"
+                      >
+                        latest
+                      </Badge>
                     ) : null}
                     {revision.kind === "baseline" ? (
-                      <Badge variant="outline">
+                      <Badge
+                        variant="outline"
+                        className="border-sky-200 text-sky-700"
+                      >
                         <Monitor aria-hidden />
                         current UI
                       </Badge>
                     ) : null}
                     {revision.currentUi ? (
-                      <Badge variant="outline">
+                      <Badge
+                        variant="outline"
+                        className="border-emerald-200 bg-emerald-50 text-emerald-700"
+                      >
                         <Hammer aria-hidden />
                         current-ui
                       </Badge>
                     ) : null}
                     {revision.approved ? (
-                      <Badge>
+                      <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
                         <ShieldCheck aria-hidden />
                         approved
                       </Badge>
                     ) : null}
                     {revision.discarded ? (
-                      <Badge variant="outline">
+                      <Badge
+                        variant="outline"
+                        className="border-slate-300 text-slate-600"
+                      >
                         <ArchiveX aria-hidden />
                         discarded
                       </Badge>
                     ) : null}
                     {revision.boardStatus === "pending" ? (
-                      <Badge variant="outline">
+                      <Badge
+                        variant="outline"
+                        className="border-amber-200 bg-amber-50 text-amber-700"
+                      >
                         <Clock aria-hidden />
                         pending
                       </Badge>
@@ -171,7 +188,7 @@ export function RevisionHistory({
           type="button"
           size="sm"
           variant="ghost"
-          className="w-full shrink-0 justify-start"
+          className="w-full shrink-0 justify-start text-violet-700 hover:bg-violet-50"
           onClick={() => setDiffOpen(true)}
         >
           <GitCompare />

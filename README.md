@@ -45,16 +45,20 @@ implementation plan.
   reply, dismiss or approve suggestions.
 - Agent suggestions: the agent can propose options/edits; the reviewer approves
   a suggestion and it is included in the implementation brief.
-- Event toasts: high-contrast top-right toasts with ease-in/out animation and
-  an 8-second progress bar; they pause while unfocused and resume on focus.
+- Event toasts: only events that need attention raise a toast — errors, approvals,
+  review/build outcomes, new revisions and agent connection changes. Success
+  toasts are green, errors red and notices blue, with short copy, an 8-second
+  progress bar and pause-on-blur. Routine status stays in a hidden live region.
 - The selected artifact and URL are remembered across reloads.
 - Live updates: the workspace polls a lightweight state endpoint and reloads
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live
-  indicator use lucide icons consistently.
-- Resizable sidebar: a slim dark left drag handle resizes and remembers the
-  width; the content column stays fixed-width so a vertical scrollbar cannot
-  push the rail off-screen. The rail reserves right padding for count badges.
+  indicator use lucide icons consistently, with indigo primary accents, green
+  success, red danger, blue agent/info and amber annotation colours.
+- Resizable sidebar: a slim light-grey left drag handle, two steps darker than
+  the sidebar, resizes and remembers the width; the content column stays
+  fixed-width so a vertical scrollbar cannot push the rail off-screen. The rail
+  reserves right padding for count badges.
 - Vertical sidebar groups: a right-aligned icon rail ordered Agent, Artifact &
   revisions, then Review switches between a flattened Artifact & revisions
   group (fixed artifact section, full-height revision history, latest/current-ui

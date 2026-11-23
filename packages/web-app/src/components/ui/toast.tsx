@@ -26,6 +26,27 @@ const ICONS = {
   info: Info,
 } as const;
 
+const TONES = {
+  success: {
+    toast: "border-emerald-300 bg-emerald-50 text-emerald-950 ring-emerald-200/60",
+    icon: "text-emerald-600",
+    dismiss: "text-emerald-700/70 hover:bg-emerald-200/40 hover:text-emerald-900",
+    progress: "bg-emerald-500/60",
+  },
+  error: {
+    toast: "border-red-300 bg-red-50 text-red-950 ring-red-200/60",
+    icon: "text-red-600",
+    dismiss: "text-red-700/70 hover:bg-red-200/40 hover:text-red-900",
+    progress: "bg-red-500/60",
+  },
+  info: {
+    toast: "border-sky-300 bg-sky-50 text-sky-950 ring-sky-200/60",
+    icon: "text-sky-600",
+    dismiss: "text-sky-700/70 hover:bg-sky-200/40 hover:text-sky-900",
+    progress: "bg-sky-500/60",
+  },
+} as const;
+
 export function ToastViewport({
   toasts,
   onDismiss,
@@ -43,27 +64,22 @@ export function ToastViewport({
     >
       {toasts.map((toast) => {
         const Icon = ICONS[toast.kind];
+        const tone = TONES[toast.kind];
         return (
           <div
             key={toast.id}
             role={toast.kind === "error" ? "alert" : "status"}
             data-testid="toast"
             className={cn(
-              "pointer-events-none relative overflow-hidden rounded-lg border border-white/15 bg-neutral-900 px-3 py-2.5 text-white shadow-2xl ring-1 ring-black/20 toast-in",
-              toast.kind === "error" && "border-red-400/50",
-              toast.kind === "success" && "border-emerald-400/50",
+              "pointer-events-none relative overflow-hidden rounded-lg border px-3 py-2.5 shadow-lg ring-1 toast-in",
+              tone.toast,
               toast.closing && "toast-out",
             )}
           >
             <div className="flex items-start gap-2">
               <Icon
                 aria-hidden
-                className={cn(
-                  "mt-0.5 size-4 shrink-0",
-                  toast.kind === "error" && "text-red-400",
-                  toast.kind === "success" && "text-emerald-400",
-                  toast.kind === "info" && "text-sky-300",
-                )}
+                className={cn("mt-0.5 size-4 shrink-0", tone.icon)}
               />
               <p className="min-w-0 flex-1 text-xs leading-relaxed">
                 {toast.message}
@@ -72,7 +88,10 @@ export function ToastViewport({
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="pointer-events-auto size-5 shrink-0 text-white/70 hover:bg-white/10 hover:text-white"
+                className={cn(
+                  "pointer-events-auto size-5 shrink-0",
+                  tone.dismiss,
+                )}
                 aria-label="Dismiss notification"
                 onClick={() => onDismiss(toast.id)}
               >
@@ -84,7 +103,10 @@ export function ToastViewport({
                 key={`${toast.id}-${timerEpoch}`}
                 aria-hidden
                 data-testid="toast-progress"
-                className="absolute inset-x-0 bottom-0 h-0.5 bg-white/60"
+                className={cn(
+                  "absolute inset-x-0 bottom-0 h-0.5",
+                  tone.progress,
+                )}
                 style={{
                   animation: `toast-progress ${TOAST_DURATION_MS}ms linear forwards`,
                   animationPlayState: paused ? "paused" : "running",

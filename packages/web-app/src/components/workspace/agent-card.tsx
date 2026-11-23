@@ -70,20 +70,26 @@ export function AgentCard({
   return (
     <div className="shrink-0 space-y-2 rounded-lg border bg-card p-2.5 shadow-xs">
       <div className="flex items-center gap-1.5">
-        <Bot className="size-3.5" aria-hidden />
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-foreground/60">
+        <Bot className="size-3.5 text-blue-600" aria-hidden />
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-blue-700">
           Agent
         </span>
         <span className="ml-auto">
           {!connected ? (
             <Badge variant="outline">No live session</Badge>
           ) : working ? (
-            <Badge variant="secondary">
+            <Badge
+              variant="secondary"
+              className="border-sky-200 bg-sky-50 text-sky-700"
+            >
               <Loader2 className="animate-spin" aria-hidden />
               Working
             </Badge>
           ) : (
-            <Badge variant="outline" className="text-emerald-700">
+            <Badge
+              variant="outline"
+              className="border-emerald-200 bg-emerald-50 text-emerald-700"
+            >
               <CheckCircle2 aria-hidden />
               Ready
             </Badge>

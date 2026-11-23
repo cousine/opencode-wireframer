@@ -161,6 +161,14 @@ export function App() {
           onCopyPrompt={workspace.copyPrompt}
         />
       </main>
+      <p
+        data-testid="status-message"
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+      >
+        {workspace.status.kind === "idle" ? "" : workspace.status.message}
+      </p>
       <ToastViewport
         toasts={workspace.toasts}
         onDismiss={workspace.dismissToast}
