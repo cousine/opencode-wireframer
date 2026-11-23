@@ -523,10 +523,28 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
     "workspace-tabs",
     [
       button("tab-review", "Review", { width: 96, height: 28, variant: "secondary" }),
-      button("tab-mapping", "Mapping", { width: 96, height: 28, variant: "ghost" }),
+      button("tab-mapping", "Elements", { width: 96, height: 28, variant: "ghost" }),
     ],
     { gap: 6 },
   );
+
+  const pinnedReviewActions = {
+    id: "workspace-pinned-actions",
+    type: "container" as const,
+    padding: 0,
+    gap: 4,
+    children: [
+      button("workspace-submit-review", "Submit review to agent", {
+        height: 30,
+        variant: "primary",
+      }),
+      text("workspace-pinned-note", "Pinned · does not scroll with the list.", {
+        height: 16,
+        muted: true,
+        typography: { fontSize: 12 },
+      }),
+    ],
+  };
 
   const selectedTarget = {
     id: "selected-target",
@@ -669,7 +687,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Tabbed sidebar: vertical icon tabs sit on the right edge for Artifact & revisions, Agent and Review/Mapping. This screen shows the Review/Mapping group with its Review inner tab; the agent card has its own tab. Hovering a rail tab shows its name in a tooltip. The Agent tab shows a progress circle while the agent is working. The sidebar surface is a darker gray than the canvas so the panel reads as a separate region. When Review/Mapping is inactive and new agent annotations arrive, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Agent, Mapping and Artifact screens for the other states.",
+          "Tabbed sidebar: vertical icon tabs sit on the right edge for Artifact & revisions, Agent and Review/Mapping. This screen shows the Review/Mapping group with its Review inner tab; the second inner tab is Elements. The agent card has its own tab. Submit review sits above the Selected target card in a pinned block and stays visible while the review list scrolls. Hovering a rail tab shows its name in a tooltip. The Agent tab shows a progress circle while the agent is working. The sidebar surface is a darker gray than the canvas. When Review/Mapping is inactive and new agent annotations arrive, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Agent, Elements and Artifact screens for the other states.",
         layout: {
           type: "column",
           gap: 0,
@@ -763,7 +781,12 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                           width: 280,
                           padding: 12,
                           gap: 6,
-                          children: [tabs, selectedTarget, annotations],
+                          children: [
+                            tabs,
+                            pinnedReviewActions,
+                            selectedTarget,
+                            annotations,
+                          ],
                         },
                         sidebarRail("", "review", { working: true }),
                       ],
@@ -870,10 +893,10 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
       },
       {
         id: "mapping-tab",
-        title: "Mapping",
+        title: "Elements",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Review/Mapping group active on the Mapping inner tab. The selected canvas target is highlighted in the mapping list; the selected row is filled and marked selected. Rail tabs reveal their names on hover, the Agent tab shows a progress circle while working and the sidebar uses a darker gray surface. The Artifact & revisions and Agent rail tabs are inactive. The Review tab remains available for annotations.",
+          "Review/Mapping group active on the Elements inner tab. The selected canvas target is highlighted in the mapping list; the selected row is filled and marked selected. Submit review is pinned above Selected target in the Review tab. Rail tabs reveal their names on hover, the Agent tab shows a progress circle while working and the sidebar uses a darker gray surface. The Artifact & revisions and Agent rail tabs are inactive. The Review tab remains available for annotations.",
         layout: {
           type: "column",
           gap: 0,
@@ -934,7 +957,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                           children: [
                             row("map-tabs", [
                               button("map-tab-review", "Review", { width: 96, height: 28, variant: "ghost" }),
-                              button("map-tab-mapping", "Mapping", { width: 96, height: 28, variant: "secondary" }),
+                              button("map-tab-mapping", "Elements", { width: 96, height: 28, variant: "secondary" }),
                             ], { gap: 6 }),
                             {
                               id: "map-selected-target",
