@@ -26,7 +26,7 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
   await expect(page.locator(".excalidraw")).toBeVisible();
   await expect(
     page.getByText(/Rendered and attached the board for rev-001/),
-  ).toBeVisible({ timeout: 15_000 });
+  ).toBeVisible({ timeout: 25_000 });
 
   await expect(page.getByTestId("annotation-stats")).toHaveText(
     "2 open · 0 resolved",

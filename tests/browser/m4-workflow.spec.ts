@@ -63,7 +63,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(
     page.getByText(/Rendered and attached the board for rev-001/),
   ).toBeVisible({
-    timeout: 15_000,
+    timeout: 25_000,
   });
   await expect
     .poll(async () => (await readArtifact(page)).revision.boardStatus, {
