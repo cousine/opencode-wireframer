@@ -397,6 +397,8 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
           text("agent-feedback-meta", "workspace · on empty-state · agent", { height: 16, muted: true, typography: { fontSize: 12 } }),
           row("agent-feedback-actions", [
             button("dismiss-agent-feedback", "Dismiss", { width: 70, height: 24, variant: "ghost" }),
+            button("reply-agent-feedback", "Reply", { width: 60, height: 24, variant: "ghost" }),
+            text("agent-feedback-replies", "1 reply", { width: 50, height: 16, muted: true, typography: { fontSize: 12 } }),
           ], { gap: 4 }),
         ],
       },
@@ -427,12 +429,41 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
           row("annotation-row", [
             text("annotation-id", "ann-001", { width: 70 }),
             text("annotation-kind", "pin", { width: 40, muted: true }),
-          ]),
+            text("annotation-replies", "2 replies", { width: 56, height: 16, muted: true, typography: { fontSize: 12 } }),
+          ], { gap: 6 }),
           text("annotation-body", "Show the model next to the agent status.", {
             height: 30,
             typography: { fontSize: 12 },
           }),
           text("annotation-meta", "workspace · on agent-card · reviewer", { height: 16, muted: true, typography: { fontSize: 12 } }),
+          {
+            id: "annotation-thread",
+            type: "container" as const,
+            padding: 6,
+            gap: 4,
+            children: [
+              row("thread-reply-agent", [
+                text("thread-agent-author", "agent", { width: 44, height: 16, muted: true, typography: { fontSize: 12 } }),
+                text("thread-agent-time", "2m", { width: 30, height: 16, muted: true, typography: { fontSize: 12 } }),
+              ], { gap: 6 }),
+              text("thread-agent-body", "Updated in rev-006; the destructive style is intentional.", {
+                height: 30,
+                typography: { fontSize: 12 },
+              }),
+              row("thread-reply-reviewer", [
+                text("thread-reviewer-author", "reviewer", { width: 60, height: 16, muted: true, typography: { fontSize: 12 } }),
+                text("thread-reviewer-time", "1m", { width: 30, height: 16, muted: true, typography: { fontSize: 12 } }),
+              ], { gap: 6 }),
+              text("thread-reviewer-body", "Makes sense — keep it.", {
+                height: 16,
+                typography: { fontSize: 12 },
+              }),
+              row("thread-reply-composer", [
+                { id: "thread-reply-input", type: "input" as const, placeholder: "Reply…", height: 30 },
+                button("send-thread-reply", "Send", { width: 56, height: 28, variant: "secondary" }),
+              ], { gap: 6 }),
+            ],
+          },
           row("annotation-actions", [
             button("resolve-note", "Resolve", { width: 70, height: 24, variant: "ghost" }),
             button("edit-note", "Edit", { width: 50, height: 24, variant: "ghost" }),
@@ -471,7 +502,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Default Review tab. One top bar holds identity and actions; hovering each action shows a tooltip describing it. All dropdowns are searchable comboboxes. The artifact card has a searchable artifact selector and marks the viewed revision as current or historical; the board-status chip is removed. Build is enabled only when the revision is approved AND the agent is not working; while the agent is working the button is disabled and the hint explains why. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, discard and diff in a fixed-height scrolling card. A revision marked current-ui is the one actually built into the app. Agent feedback notes are blue markers/cards authored by the agent with wireframe_feedback; they are not reviewer notes and do not block approval or implementation. The reviewer dismisses them when addressed. Reconnect appears only when the stored session is disconnected. See the Revisions screen for the fixed-height history card.",
+          "Default Review tab. One top bar holds identity and actions; hovering each action shows a tooltip describing it. All dropdowns are searchable comboboxes. The artifact card has a searchable artifact selector and marks the viewed revision as current or historical; the board-status chip is removed. Build is enabled only when the revision is approved AND the agent is not working; while the agent is working the button is disabled and the hint explains why. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, discard and diff in a fixed-height scrolling card. A revision marked current-ui is the one actually built into the app. Agent feedback notes are blue markers/cards authored by the agent with wireframe_feedback; they are not reviewer notes and do not block approval or implementation. Annotations are threads: reviewer and agent replies appear under the root note with author/time, and either side can reply to notes created by either side. The thread composer sends a reply as the current reviewer or through wireframe_feedback action=reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. Reconnect appears only when the stored session is disconnected. See the Revisions screen for the fixed-height history card.",
         layout: {
           type: "column",
           gap: 0,
@@ -535,9 +566,9 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                           padding: 12,
                           gap: 8,
                           children: [
-                            text("canvas-annotation-pin", "①  Pin annotation on an element", { height: 18 }),
+                            text("canvas-annotation-pin", "①  Pin annotation · 2 replies", { height: 18 }),
                             text("canvas-annotation-area", "▢  Area annotation around a group", { height: 18, muted: true }),
-                            text("canvas-agent-feedback", "②  Agent feedback marker (blue)", { height: 18, muted: true }),
+                            text("canvas-agent-feedback", "②  Agent feedback · 1 reply", { height: 18, muted: true }),
                           ],
                         },
                       ],

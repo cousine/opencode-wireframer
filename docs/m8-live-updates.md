@@ -407,6 +407,26 @@ Annotations are linked in both directions:
 Coverage: a pure test for the front-index helper, component tests for card
 selection and flash, and a Playwright flow for card-to-board focus.
 
+## Revision 12 (pending review)
+
+Annotations are proposed as threads in `plugin-workspace` rev-012:
+
+- Each annotation card gets a reply count, an ordered reply list with author,
+  source and time, and an inline **Reply… / Send** composer. Reviewer and agent
+  replies use amber/blue attribution like their root notes.
+- Either side can reply to a note created by either side.
+- Agents reply through `wireframe_feedback` (`action: "reply"`) and can list
+  the thread with `action: "list"`; humans reply in the card.
+- Replies are context: they are included in `wireframe_review` prompts but do
+  not change open/resolved counts, approvals or implementation gates. The root
+  annotation's status still controls the review item; a reply does not reopen a
+  resolved thread automatically.
+- Board markers show the thread reply count.
+
+The screen shows an agent reply and a human reply on a reviewer note, plus a
+reply action on agent feedback. This is a UI/data-model change and is not
+implemented until the revision is approved.
+
 ## Verification results
 
 | Check | Result |
