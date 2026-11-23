@@ -92,7 +92,7 @@ export function AnnotationsPanel({
 
       {agentNotes.length > 0 ? (
         <section className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-brand-mid">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-blue-700">
             <Bot className="size-3" aria-hidden />
             Agent feedback · {agentOpen} open
           </div>
@@ -142,7 +142,7 @@ export function AnnotationsPanel({
         type="button"
         size="sm"
         variant="secondary"
-        className="w-full justify-start border border-brand-cyan bg-brand-soft text-brand-dark hover:bg-brand-soft"
+        className="w-full justify-start border border-brand-secondary bg-brand-secondary-soft text-brand hover:bg-brand-secondary-soft"
         onClick={() => setPromptOpen(true)}
       >
         <FileText />

@@ -38,7 +38,7 @@ export function ArtifactPanel({
       </section>
 
       <section className="flex min-h-0 flex-1 flex-col gap-1.5">
-        <SectionHeading icon={GitBranch} iconClassName="text-brand-mid">
+        <SectionHeading icon={GitBranch} iconClassName="text-brand">
           Revisions
         </SectionHeading>
         <div className="min-h-0 flex-1">

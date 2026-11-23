@@ -94,7 +94,7 @@ export function RevisionHistory({
                     {revision.current ? (
                       <Badge
                         variant="secondary"
-                        className="bg-brand-soft text-brand-dark"
+                        className="bg-brand-secondary-soft text-brand"
                       >
                         latest
                       </Badge>
@@ -102,7 +102,7 @@ export function RevisionHistory({
                     {revision.kind === "baseline" ? (
                       <Badge
                         variant="outline"
-                        className="border-brand-cyan/50 text-brand-mid"
+                        className="border-blue-200 text-blue-700"
                       >
                         <Monitor aria-hidden />
                         current UI
@@ -135,7 +135,7 @@ export function RevisionHistory({
                     {revision.boardStatus === "pending" ? (
                       <Badge
                         variant="outline"
-                        className="border-amber-200 bg-amber-50 text-amber-700"
+                        className="border-brand-secondary/50 bg-brand-secondary-soft text-brand"
                       >
                         <Clock aria-hidden />
                         pending
@@ -188,7 +188,7 @@ export function RevisionHistory({
           type="button"
           size="sm"
           variant="ghost"
-          className="w-full shrink-0 justify-start text-brand-mid hover:bg-brand-soft"
+          className="w-full shrink-0 justify-start text-brand hover:bg-brand-secondary-soft"
           onClick={() => setDiffOpen(true)}
         >
           <GitCompare />

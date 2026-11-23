@@ -91,7 +91,7 @@ export function AnnotationCard({
     <article
       className={cn(
         "space-y-1.5 rounded-md border border-l-2 bg-card p-2 text-xs shadow-xs",
-        isAgent ? "border-l-brand-cyan" : "border-l-amber-400",
+        isAgent ? "border-l-blue-400" : "border-l-brand-secondary",
         flashing && "annotation-flash",
         onSelect && "cursor-pointer transition-colors hover:border-primary/40",
       )}
@@ -110,8 +110,8 @@ export function AnnotationCard({
         <span
           className={
             isAgent
-              ? "flex size-5 shrink-0 items-center justify-center rounded-full border border-brand-cyan/40 bg-brand-soft text-[10px] font-semibold text-brand-dark"
-              : "flex size-5 shrink-0 items-center justify-center rounded-full border bg-amber-100 text-[10px] font-semibold text-amber-900"
+              ? "flex size-5 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-blue-50 text-[10px] font-semibold text-blue-900"
+              : "flex size-5 shrink-0 items-center justify-center rounded-full border border-brand-secondary bg-brand-secondary-soft text-[10px] font-semibold text-brand"
           }
         >
           {index}
@@ -120,7 +120,7 @@ export function AnnotationCard({
         {isAgent ? (
           <Badge
             variant="outline"
-            className="ml-auto shrink-0 border-brand-cyan/50 text-brand-mid"
+            className="ml-auto shrink-0 border-blue-300 text-blue-700"
           >
             <Bot aria-hidden />
             agent
@@ -129,7 +129,7 @@ export function AnnotationCard({
         {suggestion ? (
           <Badge
             variant="outline"
-            className="shrink-0 border-brand-cyan/50 text-brand-mid"
+            className="shrink-0 border-blue-300 text-blue-700"
           >
             <Sparkles aria-hidden />
             suggestion
@@ -195,8 +195,8 @@ export function AnnotationCard({
       </p>
 
       {suggestion ? (
-        <div className="space-y-1.5 rounded-md border border-brand-cyan/40 bg-brand-soft p-2">
-          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-brand-mid">
+        <div className="space-y-1.5 rounded-md border border-blue-200 bg-blue-50/60 p-2">
+          <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-blue-700">
             <Sparkles className="size-3" aria-hidden />
             {suggestion.approved
               ? "Suggestion approved"
@@ -216,7 +216,7 @@ export function AnnotationCard({
                     checked={selectedOption === option}
                     disabled={suggestion.approved === true}
                     onChange={() => setSelectedOption(option)}
-                    className="mt-0.5 accent-brand"
+                    className="mt-0.5 accent-blue-600"
                   />
                   <span>{option}</span>
                 </label>
@@ -224,7 +224,7 @@ export function AnnotationCard({
             </div>
           ) : null}
           {suggestion.approved ? (
-            <p className="text-[10px] text-brand-dark">
+            <p className="text-[10px] text-blue-900">
               {suggestion.selectedOption
                 ? `Selected: ${suggestion.selectedOption}`
                 : "Approved as proposed"}
@@ -267,8 +267,8 @@ export function AnnotationCard({
                 key={reply.id}
                 className={
                   agent
-                    ? "rounded-md border border-brand-cyan/40 bg-brand-soft px-1.5 py-1"
-                    : "rounded-md border border-amber-200 bg-amber-50/60 px-1.5 py-1"
+                    ? "rounded-md border border-blue-200 bg-blue-50/60 px-1.5 py-1"
+                    : "rounded-md border border-brand-secondary/50 bg-brand-secondary-soft/60 px-1.5 py-1"
                 }
               >
                 <div className="flex items-center gap-1.5 text-[10px]">
@@ -277,7 +277,7 @@ export function AnnotationCard({
                   </span>
                   <span
                     className={
-                      agent ? "text-brand-mid" : "text-amber-800"
+                      agent ? "text-blue-700" : "text-brand"
                     }
                   >
                     {source}
@@ -302,7 +302,7 @@ export function AnnotationCard({
           variant="ghost"
           className={
             isAgent
-              ? "h-6 px-2 text-[11px] text-brand-mid hover:bg-brand-soft"
+              ? "h-6 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
               : "h-6 px-2 text-[11px] text-emerald-700 hover:bg-emerald-50"
           }
           onClick={() => onToggleStatus(annotation.id)}
@@ -313,7 +313,7 @@ export function AnnotationCard({
         <Button
           size="sm"
           variant="ghost"
-          className="h-6 px-2 text-[11px] text-brand-mid hover:bg-brand-soft"
+          className="h-6 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
           onClick={() => {
             setReplyDraft("");
             setReplying(true);
@@ -326,7 +326,7 @@ export function AnnotationCard({
           <Button
             size="sm"
             variant="ghost"
-            className="h-6 px-2 text-[11px] text-brand-mid hover:bg-brand-soft"
+            className="h-6 px-2 text-[11px] text-blue-700 hover:bg-blue-50"
             onClick={() => {
               setDraft(annotation.body);
               setEditing(true);

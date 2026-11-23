@@ -430,7 +430,7 @@ export function BoardCanvas({
         <div
           data-testid="mapping-highlight"
           aria-hidden
-          className="pointer-events-none absolute z-10 rounded-sm border-2 border-amber-500 bg-amber-400/10 shadow-[0_0_0_1px_rgba(255,255,255,0.8)]"
+          className="pointer-events-none absolute z-10 rounded-sm border-2 border-brand-secondary bg-brand-secondary/10 shadow-[0_0_0_1px_rgba(255,255,255,0.8)]"
           style={{
             left: `${highlightFrame.left}px`,
             top: `${highlightFrame.top}px`,

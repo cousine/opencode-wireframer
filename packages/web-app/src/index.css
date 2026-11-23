@@ -10,23 +10,21 @@
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --brand-navy: #03256c;
-  --brand-primary: #2541b2;
-  --brand-mid: #1768ac;
-  --brand-cyan: #06bee1;
-  --brand-soft: #e6f7fb;
+  --brand-primary: #1b1f3b;
+  --brand-secondary: #ffbd00;
+  --brand-secondary-soft: #fff6d6;
   --primary: var(--brand-primary);
   --primary-foreground: #ffffff;
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
-  --accent: var(--brand-soft);
-  --accent-foreground: var(--brand-navy);
+  --accent: var(--brand-secondary-soft);
+  --accent-foreground: var(--brand-primary);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: var(--brand-cyan);
+  --ring: var(--brand-primary);
 }
 
 @theme inline {
@@ -43,10 +41,8 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-brand: var(--brand-primary);
-  --color-brand-dark: var(--brand-navy);
-  --color-brand-mid: var(--brand-mid);
-  --color-brand-cyan: var(--brand-cyan);
-  --color-brand-soft: var(--brand-soft);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-brand-secondary-soft: var(--brand-secondary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -97,8 +93,8 @@
 }
 
 .annotation-flash[data-source="reviewer"] {
-  --annotation-flash-bg: #fffbeb;
-  --annotation-flash-ring: rgba(180, 83, 9, 0.3);
+  --annotation-flash-bg: #fff6d6;
+  --annotation-flash-ring: rgba(255, 189, 0, 0.35);
 }
 
 .annotation-flash[data-source="agent"] {

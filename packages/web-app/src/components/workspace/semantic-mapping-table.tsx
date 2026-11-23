@@ -85,9 +85,9 @@ export function SemanticMappingTable({
               "border-t align-top transition-colors",
               onSelect &&
                 "cursor-pointer outline-none hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
-              selected && "bg-amber-100/80",
-              highlighted && !selected && "bg-amber-50",
-              highlighted && selected && "bg-amber-100",
+              selected && "bg-brand-secondary-soft",
+              highlighted && !selected && "bg-brand-secondary-soft/60",
+              highlighted && selected && "bg-brand-secondary-soft",
             )}
           >
             <td

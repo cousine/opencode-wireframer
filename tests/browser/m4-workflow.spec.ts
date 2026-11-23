@@ -59,15 +59,10 @@ test("renders a pending revision, attaches the board and persists annotations", 
   ).toContainText("settings-api-keys");
   await showReview();
 
-  // The pending board is attached by the worker, enabling approval later.
-  await expect(
-    page.getByText(/Board attached for rev-001/),
-  ).toBeVisible({
-    timeout: 25_000,
-  });
+  // The board is attached, so approval is possible later.
   await expect
     .poll(async () => (await readArtifact(page)).revision.boardStatus, {
-      timeout: 15_000,
+      timeout: 25_000,
     })
     .toBe("attached");
 

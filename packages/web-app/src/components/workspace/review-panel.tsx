@@ -394,7 +394,7 @@ export function ReviewPanel({
           <section className="space-y-2">
             <SectionHeading
               icon={MousePointer2}
-              iconClassName="text-brand-cyan"
+              iconClassName="text-brand-secondary"
             >
               Selected target
             </SectionHeading>
@@ -443,7 +443,7 @@ export function ReviewPanel({
           <section className="space-y-2">
             <SectionHeading
               icon={MessageSquare}
-              iconClassName="text-amber-600"
+              iconClassName="text-brand-secondary"
             >
               Annotations
             </SectionHeading>
@@ -561,6 +561,11 @@ export function ReviewPanel({
               type="button"
               size="icon"
               variant={group === "agent" ? "secondary" : "ghost"}
+              className={
+                group === "agent"
+                  ? "border border-brand-secondary bg-brand-secondary-soft text-brand hover:bg-brand-secondary-soft"
+                  : undefined
+              }
               aria-label="Agent"
               aria-pressed={group === "agent"}
               onClick={() => setGroup("agent")}
@@ -586,7 +591,7 @@ export function ReviewPanel({
             variant={group === "artifact" ? "secondary" : "ghost"}
             className={
               group === "artifact"
-                ? "border border-brand-cyan bg-brand-soft text-brand-dark hover:bg-brand-soft"
+                ? "border border-brand-secondary bg-brand-secondary-soft text-brand hover:bg-brand-secondary-soft"
                 : undefined
             }
             aria-label="Artifact and revisions"
@@ -604,7 +609,7 @@ export function ReviewPanel({
               variant={group === "review" ? "secondary" : "ghost"}
               className={
                 group === "review"
-                  ? "border border-brand-cyan bg-brand-soft text-brand-dark hover:bg-brand-soft"
+                  ? "border border-brand-secondary bg-brand-secondary-soft text-brand hover:bg-brand-secondary-soft"
                   : undefined
               }
               aria-label="Review and mapping"
@@ -617,7 +622,7 @@ export function ReviewPanel({
           {reviewBadge > 0 ? (
             <span
               data-testid="review-badge"
-              className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground"
+              className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-secondary px-1 text-[10px] font-semibold leading-none text-brand"
             >
               {reviewBadge > 9 ? "9+" : reviewBadge}
             </span>

@@ -574,18 +574,20 @@ Review follow-ups on the sidebar and Elements list:
 
 Interface colour is now semantic and concentrated where it helps:
 
-- The **Coolors palette** `#03256c · #2541b2 · #1768ac · #06bee1 · #ffffff`
-  drives primary actions, active rail tabs, focus rings, the review badge, the
-  logo, the prompt trigger and active annotate mode.
-- **Green** approvals, `current-ui`, the ready agent state and success toasts.
-- **Red** disapprove, delete and error toasts.
-- **Blue** agent feedback, the agent identity, the working state and notices.
-- **Amber** reviewer annotations and the focused note.
-- Section icons are tinted by area: primary blue Artifact, mid-blue Revisions,
-  cyan Selected target, amber Annotations, primary blue Elements and slate
-  Snapshot.
-- Badges are semantic: primary blue latest, green approved/current-ui, amber
-  pending and slate discarded.
+- **Primary `#1B1F3B`** for primary actions, the logo, focus rings, dialog and
+  tab emphasis, the diff trigger and active annotate mode.
+- **Secondary `#FFBD00`** (soft `#FFF6D6`) for active rail tabs, the review
+  badge, the prompt trigger, latest/pending badges and reviewer annotation
+  highlights.
+- **Light green** for approvals, `current-ui`, the ready agent state and
+  success toasts.
+- **Light red** for disapprove, delete and error toasts.
+- **Light blue** for agent feedback, the agent identity, the working state and
+  informational notices.
+- Section icons use primary for Artifact, Revisions and Elements, secondary for
+  Selected target and Annotations, and slate for Snapshot.
+- Badges are semantic: secondary latest/pending, green approved/current-ui and
+  slate discarded.
 - The resize handle is `bg-gray-300`, two steps darker than the sidebar, with a
   `bg-gray-400` grip.
 
@@ -607,7 +609,7 @@ Notifications were made quieter:
 | `bun run test` | 232 tests across 31 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
 | `bun run test:browser` | 10 Playwright tests pass, including sidebar resize and modal flows |
-| Visual check | palette primary accents, semantic badges, green/red/cyan toasts, light resize handle and no routine toast noise |
+| Visual check | navy primary and yellow secondary accents, green/blue/red semantics, light resize handle and no routine toast noise |
 
 ## Deliberate limitations
 

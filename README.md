@@ -53,9 +53,9 @@ implementation plan.
 - Live updates: the workspace polls a lightweight state endpoint and reloads
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live
-  indicator use lucide icons consistently, with a `#2541b2` primary palette
-  (`#03256c` navy, `#1768ac` blue, `#06bee1` cyan), green success, red danger
-  and amber annotation colours.
+  indicator use lucide icons consistently, with a `#1B1F3B` primary and
+  `#FFBD00` secondary, plus light green success, light blue agent/info and
+  light red danger accents.
 - Resizable sidebar: a slim light-grey left drag handle, two steps darker than
   the sidebar, resizes and remembers the width; the content column stays
   fixed-width so a vertical scrollbar cannot push the rail off-screen. The rail

@@ -40,10 +40,10 @@ const TONES = {
     progress: "bg-red-500/60",
   },
   info: {
-    toast: "border-brand-cyan/50 bg-brand-soft text-brand-dark ring-brand-cyan/30",
-    icon: "text-brand-cyan",
-    dismiss: "text-brand-dark/70 hover:bg-brand-cyan/10 hover:text-brand-dark",
-    progress: "bg-brand-cyan/60",
+    toast: "border-sky-300 bg-sky-50 text-sky-950 ring-sky-200/60",
+    icon: "text-sky-600",
+    dismiss: "text-sky-700/70 hover:bg-sky-200/40 hover:text-sky-900",
+    progress: "bg-sky-500/60",
   },
 } as const;
 

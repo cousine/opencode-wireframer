@@ -99,7 +99,12 @@ export function ArtifactCard({
           {revisionId}
         </Badge>
         <Badge
-          variant={isCurrentRevision ? "default" : "outline"}
+          variant={isCurrentRevision ? "secondary" : "outline"}
+          className={
+            isCurrentRevision
+              ? "bg-brand-secondary-soft text-brand"
+              : undefined
+          }
           data-testid="artifact-current-state"
         >
           {stateLabel}
