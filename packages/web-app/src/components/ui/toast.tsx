@@ -49,7 +49,7 @@ export function ToastViewport({
             role={toast.kind === "error" ? "alert" : "status"}
             data-testid="toast"
             className={cn(
-              "pointer-events-auto relative overflow-hidden rounded-lg border border-white/15 bg-neutral-900 px-3 py-2.5 text-white shadow-2xl ring-1 ring-black/20 toast-in",
+              "pointer-events-none relative overflow-hidden rounded-lg border border-white/15 bg-neutral-900 px-3 py-2.5 text-white shadow-2xl ring-1 ring-black/20 toast-in",
               toast.kind === "error" && "border-red-400/50",
               toast.kind === "success" && "border-emerald-400/50",
               toast.closing && "toast-out",
@@ -72,7 +72,7 @@ export function ToastViewport({
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="size-5 shrink-0 text-white/70 hover:bg-white/10 hover:text-white"
+                className="pointer-events-auto size-5 shrink-0 text-white/70 hover:bg-white/10 hover:text-white"
                 aria-label="Dismiss notification"
                 onClick={() => onDismiss(toast.id)}
               >

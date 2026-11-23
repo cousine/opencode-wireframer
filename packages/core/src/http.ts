@@ -191,6 +191,17 @@ async function route(
   if (
     revisions === "revisions" &&
     revisionId &&
+    resource === "disapprove" &&
+    req.method === "POST"
+  ) {
+    await service.disapprove(artifactId, revisionId);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (
+    revisions === "revisions" &&
+    revisionId &&
     resource === "agent" &&
     !action &&
     req.method === "GET"

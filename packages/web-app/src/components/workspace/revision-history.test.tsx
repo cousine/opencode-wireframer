@@ -52,7 +52,7 @@ function renderHistory(
 }
 
 describe("RevisionHistory", () => {
-  it("lists revisions with state and annotation counts", () => {
+  it("lists revisions with state and annotation counts", async () => {
     renderHistory();
 
     expect(screen.getByRole("button", { name: /^rev-001/ })).toHaveTextContent(
@@ -72,6 +72,9 @@ describe("RevisionHistory", () => {
     );
     expect(screen.getByRole("button", { name: /^rev-002/ })).toHaveTextContent(
       "from rev-001",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Changes in this revision" }),
     );
     expect(screen.getByTestId("revision-diff")).toHaveTextContent(
       "~ create-key",

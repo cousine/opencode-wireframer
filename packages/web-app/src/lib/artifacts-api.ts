@@ -226,6 +226,16 @@ export async function approveRevision(
   );
 }
 
+export async function disapproveRevision(
+  artifactId: string,
+  revisionId: string,
+): Promise<void> {
+  await request<{ ok: true }>(
+    `/api/wireframes/${encodeURIComponent(artifactId)}/revisions/${encodeURIComponent(revisionId)}/disapprove`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+}
+
 export async function saveArtifactAnnotations(
   artifactId: string,
   revisionId: string,

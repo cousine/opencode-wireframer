@@ -53,26 +53,29 @@ Coverage:
 
 ## Sidebar structure and contrast
 
-The right sidebar has three vertical, right-aligned icon groups:
+The right sidebar has three vertical, right-aligned icon groups in this order:
+**Agent**, **Artifact & revisions**, then **Review**.
 
 1. **Artifact & revisions** — a flattened panel with a fixed **Artifact**
    section at the top (selector, latest/current-ui state, edit/review toggle,
-   reviewer name, horizontal Approve and Build) and a **Revisions** section
-   below with auto-reload, history, discard and the semantic diff. The revision
-   card fills the remaining height and scrolls internally.
+   reviewer name, horizontal Approve/Disapprove and Build) and a **Revisions**
+   section below with auto-reload, history, discard and the semantic diff. The
+   revision card fills the remaining height and scrolls internally.
 2. **Agent** — the agent card with status, agent/model selectors, reconnect,
    and a horizontal Interrupt / Submit review row.
 3. **Review** — Review and Elements tabs with the selected target, annotation
-   composer, annotation list, revision prompt, mapping tree and persisted
-   snapshot. Submit review is pinned above the Selected target card, outside
-   the scrolling list. Selecting a canvas target highlights its Elements row.
+   composer, annotation list, pinned Submit review, mapping tree and persisted
+   snapshot. Selecting a canvas target highlights its Elements row; clicking a
+   canvas annotation switches here and scrolls its card into view.
 
 Rail tabs show their names in custom tooltips, and the Agent tab shows a
 progress circle while the agent is working. The Review tab uses a speech-bubble
-icon and displays a count badge for new agent annotations while that group is
-inactive. The sidebar uses a darker `bg-gray-200` surface with white card
-panels, shadows and darker section headings; the Excalidraw canvas background
-is `#f7f8fa`, so wireframe surfaces and sidebar cards read as distinct layers.
+icon and displays a count badge for annotations not yet submitted while that
+group is inactive. The sidebar is a light `bg-gray-100` surface with a dark,
+draggable left resize handle and white cards; the rail is a darker
+`bg-gray-200` and spans the full sidebar height. The status footer is removed;
+transient status messages use toasts, while Revision prompt and semantic diff
+open in modal dialogs.
 - Icons annotate the active tab and section headings.
 
 Tests were updated to switch both tab bars: ReviewPanel tests assert that
@@ -523,14 +526,36 @@ The sidebar now has three right-aligned icon groups:
 
 `rev-018` was marked `current-ui` after the implementation was verified.
 
+## Revision 22 implemented
+
+The final sidebar interaction set:
+
+- The Agent rail tab sits at the top, followed by Artifact & revisions and
+  Review. Rail tabs have hover/focus tooltips.
+- The sidebar has a dark left resize handle with a grip. Pointer dragging and
+  Arrow/Home/End keys resize it between 300 and 560 px, and the width persists.
+  The content keeps a fixed column width so vertical scrollbars cannot push the
+  rail off-screen.
+- The rail has its own `bg-gray-200` surface across the full height; the
+  sidebar is `bg-gray-100` with white cards. The old status footer is gone and
+  action feedback is delivered as toasts.
+- The Review badge counts annotations not yet submitted. Clicking a canvas
+  annotation opens Review and scrolls the focused card into view.
+- Revision prompt and semantic diff open in accessible modal dialogs with
+  focus trapping, Escape/backdrop close, Copy and Close actions.
+- Approve toggles to **Disapprove revision** while the current revision is
+  approved but not built; built revisions cannot be disapproved.
+
+`rev-022` was marked `current-ui` after the implementation was verified.
+
 ## Verification results
 
 | Check | Result |
 |---|---|
 | `bun run typecheck:all` | pass |
-| `bun run test` | 221 tests across 30 files |
+| `bun run test` | 230 tests across 31 files |
 | `bun run build` | pass (plugin bundle + skill assets + web build) |
-| `bun run test:browser` | 9 Playwright tests pass, including agent annotation auto-reload |
+| `bun run test:browser` | 10 Playwright tests pass, including sidebar resize and modal flows |
 | Visual check | disabled Build while working, blue agent feedback and the separate feedback section |
 
 ## Deliberate limitations

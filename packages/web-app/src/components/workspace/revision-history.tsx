@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArchiveX,
+  ClipboardCopy,
   Clock,
   GitCompare,
   Hammer,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import type { RevisionSummary } from "@wireframer/core";
 
@@ -40,6 +42,8 @@ export function RevisionHistory({
   onDiscard,
 }: RevisionHistoryProps) {
   const [confirming, setConfirming] = useState(false);
+  const [diffOpen, setDiffOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -163,19 +167,59 @@ export function RevisionHistory({
       ) : null}
 
       {diffText ? (
-        <details className="shrink-0 rounded-md border bg-muted/30 p-2">
-          <summary className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-muted-foreground">
-            <GitCompare className="size-3" aria-hidden />
-            {diffLabel}
-          </summary>
-          <pre
-            data-testid="revision-diff"
-            className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap text-[10px] leading-relaxed"
-          >
-            {diffText}
-          </pre>
-        </details>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="w-full shrink-0 justify-start"
+          onClick={() => setDiffOpen(true)}
+        >
+          <GitCompare />
+          {diffLabel}
+        </Button>
       ) : null}
+
+      <Dialog
+        open={diffOpen}
+        onClose={() => setDiffOpen(false)}
+        title={diffLabel}
+        description="Semantic diff for this revision"
+        footer={
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                if (!diffText) {
+                  return;
+                }
+                void navigator.clipboard?.writeText(diffText).catch(() => {});
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1200);
+              }}
+            >
+              <ClipboardCopy />
+              {copied ? "Copied" : "Copy diff"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setDiffOpen(false)}
+            >
+              Close
+            </Button>
+          </>
+        }
+      >
+        <pre
+          data-testid="revision-diff"
+          className="whitespace-pre-wrap text-[11px] leading-relaxed"
+        >
+          {diffText}
+        </pre>
+      </Dialog>
     </div>
   );
 }

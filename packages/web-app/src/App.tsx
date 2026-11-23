@@ -89,8 +89,6 @@ export function App() {
           />
         </div>
         <ReviewPanel
-          status={workspace.status}
-          statusVariant={workspace.statusVariant}
           artifactId={workspace.document.id}
           artifacts={workspace.artifacts}
           title={workspace.document.title}
@@ -98,6 +96,7 @@ export function App() {
           source={workspace.source}
           isCurrentRevision={workspace.isCurrentRevision}
           isCurrentUi={workspace.isCurrentUi}
+          approved={workspace.approved}
           mode={workspace.mode}
           annotations={workspace.annotations}
           annotationCounts={workspace.annotationCounts}
@@ -108,6 +107,7 @@ export function App() {
           highlightedSemanticId={workspace.highlightedSemanticId}
           focusedAnnotationId={workspace.focusedAnnotationId}
           annotationFlash={workspace.annotationFlash}
+          unsubmittedAnnotationCount={workspace.unsubmittedAnnotationCount}
           onHighlightMapping={workspace.highlightMapping}
           onSelectMapping={workspace.focusSemanticElement}
           onFocusAnnotation={workspace.focusAnnotationOnBoard}
@@ -118,6 +118,9 @@ export function App() {
           canApprove={workspace.canApprove}
           approving={workspace.approving}
           approvalHint={approvalHint}
+          canDisapprove={workspace.canDisapprove}
+          disapproving={workspace.disapproving}
+          onDisapproveRevision={workspace.disapproveCurrent}
           canBuild={workspace.canBuild}
           building={workspace.building}
           buildHint={buildHint}

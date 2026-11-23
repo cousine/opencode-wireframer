@@ -1,7 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import { ReviewPanel, type ReviewPanelProps } from "./review-panel";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ReviewPanel,
+  SIDEBAR_WIDTH_STORAGE_KEY,
+  type ReviewPanelProps,
+} from "./review-panel";
 
 const artifacts: ReviewPanelProps["artifacts"] = [
   {
@@ -19,8 +23,6 @@ const artifacts: ReviewPanelProps["artifacts"] = [
 
 function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
   const props: ReviewPanelProps = {
-    status: { kind: "idle", message: "Ready" },
-    statusVariant: "outline",
     artifactId: "settings-api-keys",
     artifacts,
     title: "API Key Management",
@@ -28,6 +30,7 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     source: "fixture",
     isCurrentRevision: false,
     isCurrentUi: false,
+    approved: false,
     mode: "edit",
     annotations: [],
     annotationCounts: { total: 0, open: 0, resolved: 0 },
@@ -38,6 +41,7 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     highlightedSemanticId: null,
     focusedAnnotationId: null,
     annotationFlash: 0,
+    unsubmittedAnnotationCount: 0,
     onHighlightMapping: () => {},
     onSelectMapping: () => {},
     onFocusAnnotation: () => {},
@@ -48,6 +52,9 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
     canApprove: false,
     approving: false,
     approvalHint: "Load an artifact revision to approve it.",
+    canDisapprove: false,
+    disapproving: false,
+    onDisapproveRevision: () => {},
     canBuild: false,
     building: false,
     buildHint: "Load an artifact revision to build it.",
@@ -87,6 +94,14 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
   render(<ReviewPanel {...props} />);
   return props;
 }
+
+beforeEach(() => {
+  try {
+    localStorage.removeItem(SIDEBAR_WIDTH_STORAGE_KEY);
+  } catch {
+    // Storage is optional in the test environment.
+  }
+});
 
 async function showArtifactGroup() {
   await userEvent.click(
@@ -194,7 +209,7 @@ describe("ReviewPanel", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders review annotations and exposes the prompt", () => {
+  it("renders review annotations and exposes the prompt", async () => {
     renderPanel({
       annotations: [
         {
@@ -214,6 +229,9 @@ describe("ReviewPanel", () => {
 
     expect(screen.getByText("1 open · 0 resolved")).toBeInTheDocument();
     expect(screen.getByText("Use sentence case.")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Revision prompt" }),
+    );
     expect(screen.getByTestId("annotation-prompt")).toHaveTextContent(
       "1 annotation to address.",
     );
@@ -283,7 +301,206 @@ describe("ReviewPanel", () => {
 
     expect(
       screen.getAllByRole("tooltip").map((tooltip) => tooltip.textContent),
-    ).toEqual(["Artifact & revisions", "Agent", "Review & mapping"]);
+    ).toEqual(["Agent", "Artifact & revisions", "Review & mapping"]);
+  });
+
+  it("shows the unsubmitted annotation count while the review group is inactive", async () => {
+    renderPanel({ unsubmittedAnnotationCount: 2 });
+
+    expect(screen.queryByTestId("review-badge")).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Agent" }),
+    );
+    expect(screen.getByTestId("review-badge")).toHaveTextContent("2");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Review and mapping" }),
+    );
+    expect(screen.queryByTestId("review-badge")).not.toBeInTheDocument();
+  });
+
+  it("resizes the sidebar from the left handle", async () => {
+    renderPanel();
+
+    const handle = screen.getByRole("separator", {
+      name: "Resize sidebar",
+    });
+    expect(handle).toHaveAttribute("aria-valuenow", "344");
+    expect(screen.getByTestId("sidebar-panel")).toHaveStyle({
+      width: "344px",
+    });
+
+    handle.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(handle).toHaveAttribute("aria-valuenow", "360");
+    expect(screen.getByTestId("sidebar-panel")).toHaveStyle({
+      width: "360px",
+    });
+
+    await userEvent.keyboard("{ArrowRight}");
+    expect(handle).toHaveAttribute("aria-valuenow", "344");
+
+    await userEvent.keyboard("{Home}");
+    expect(handle).toHaveAttribute("aria-valuenow", "300");
+    await userEvent.keyboard("{End}");
+    expect(handle).toHaveAttribute("aria-valuenow", "560");
+  });
+
+  it("switches to Review when a canvas annotation is focused", async () => {
+    const { rerender } = render(
+      <ReviewPanel
+        {...({
+          artifactId: "settings-api-keys",
+          artifacts,
+          title: "API Key Management",
+          revisionId: "rev-001",
+          source: "fixture",
+          isCurrentRevision: false,
+          isCurrentUi: false,
+          approved: false,
+          mode: "edit",
+          annotations: [],
+          annotationCounts: { total: 0, open: 0, resolved: 0 },
+          promptPreview: "",
+          mapping: [],
+          snapshot: null,
+          selectedRefs: [],
+          highlightedSemanticId: null,
+          focusedAnnotationId: null,
+          annotationFlash: 0,
+          unsubmittedAnnotationCount: 0,
+          onHighlightMapping: () => {},
+          onSelectMapping: () => {},
+          onFocusAnnotation: () => {},
+          onReplyAnnotation: () => {},
+          onApproveSuggestion: () => {},
+          revisions: [],
+          viewedRevisionId: null,
+          canApprove: false,
+          approving: false,
+          approvalHint: null,
+          canDisapprove: false,
+          disapproving: false,
+          onDisapproveRevision: () => {},
+          canBuild: false,
+          building: false,
+          buildHint: null,
+          canDiscard: false,
+          discarding: false,
+          discardHint: null,
+          diffText: null,
+          diffLabel: "Changes in this revision",
+          canSubmitReview: false,
+          submittingReview: false,
+          reviewSubmitHint: null,
+          onSubmitReview: () => {},
+          agentState: null,
+          agentCatalog: null,
+          switchingAgent: false,
+          reconnectingAgent: false,
+          interruptingAgent: false,
+          onSwitchAgent: () => {},
+          onSwitchModel: () => {},
+          onReconnectAgent: () => {},
+          onInterruptAgent: () => {},
+          reviewer: "",
+          onReviewerChange: () => {},
+          onSelectArtifact: () => {},
+          onToggleMode: () => {},
+          onSelectRevision: () => {},
+          onApproveRevision: () => {},
+          onBuildRevision: () => {},
+          onDiscardRevision: () => {},
+          onToggleAnnotation: () => {},
+          onUpdateAnnotation: () => {},
+          onDeleteAnnotation: () => {},
+          onAddAnnotation: () => {},
+          onCopyPrompt: () => {},
+        } satisfies ReviewPanelProps)}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Artifact and revisions" }),
+    );
+    rerender(
+      <ReviewPanel
+        {...({
+          artifactId: "settings-api-keys",
+          artifacts,
+          title: "API Key Management",
+          revisionId: "rev-001",
+          source: "fixture",
+          isCurrentRevision: false,
+          isCurrentUi: false,
+          approved: false,
+          mode: "edit",
+          annotations: [],
+          annotationCounts: { total: 0, open: 0, resolved: 0 },
+          promptPreview: "",
+          mapping: [],
+          snapshot: null,
+          selectedRefs: [],
+          highlightedSemanticId: null,
+          focusedAnnotationId: "ann-001",
+          annotationFlash: 1,
+          unsubmittedAnnotationCount: 0,
+          onHighlightMapping: () => {},
+          onSelectMapping: () => {},
+          onFocusAnnotation: () => {},
+          onReplyAnnotation: () => {},
+          onApproveSuggestion: () => {},
+          revisions: [],
+          viewedRevisionId: null,
+          canApprove: false,
+          approving: false,
+          approvalHint: null,
+          canDisapprove: false,
+          disapproving: false,
+          onDisapproveRevision: () => {},
+          canBuild: false,
+          building: false,
+          buildHint: null,
+          canDiscard: false,
+          discarding: false,
+          discardHint: null,
+          diffText: null,
+          diffLabel: "Changes in this revision",
+          canSubmitReview: false,
+          submittingReview: false,
+          reviewSubmitHint: null,
+          onSubmitReview: () => {},
+          agentState: null,
+          agentCatalog: null,
+          switchingAgent: false,
+          reconnectingAgent: false,
+          interruptingAgent: false,
+          onSwitchAgent: () => {},
+          onSwitchModel: () => {},
+          onReconnectAgent: () => {},
+          onInterruptAgent: () => {},
+          reviewer: "",
+          onReviewerChange: () => {},
+          onSelectArtifact: () => {},
+          onToggleMode: () => {},
+          onSelectRevision: () => {},
+          onApproveRevision: () => {},
+          onBuildRevision: () => {},
+          onDiscardRevision: () => {},
+          onToggleAnnotation: () => {},
+          onUpdateAnnotation: () => {},
+          onDeleteAnnotation: () => {},
+          onAddAnnotation: () => {},
+          onCopyPrompt: () => {},
+        } satisfies ReviewPanelProps)}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Review" })).toHaveAttribute(
+      "data-state",
+      "active",
+    );
   });
 
   it("shows progress on the agent rail tab while working", () => {
@@ -378,6 +595,9 @@ describe("ReviewPanel", () => {
 
     await showArtifactGroup();
     expect(screen.getAllByText("rev-001").length).toBeGreaterThan(0);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Changes in this revision" }),
+    );
     expect(screen.getByTestId("revision-diff")).toHaveTextContent(
       "Initial revision",
     );

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot, ClipboardCopy, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import {
   annotationSource,
   type Annotation,
@@ -43,6 +44,7 @@ export function AnnotationsPanel({
 }: AnnotationsPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [flashingId, setFlashingId] = useState<string | null>(null);
+  const [promptOpen, setPromptOpen] = useState(false);
 
   useEffect(() => {
     if (!focusedAnnotationId) {
@@ -136,18 +138,52 @@ export function AnnotationsPanel({
         </div>
       )}
 
-      <details className="rounded-md border bg-card p-2 shadow-xs">
-        <summary className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-muted-foreground">
-          <FileText className="size-3" aria-hidden />
-          Revision prompt
-        </summary>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="w-full justify-start"
+        onClick={() => setPromptOpen(true)}
+      >
+        <FileText />
+        Revision prompt
+      </Button>
+
+      <Dialog
+        open={promptOpen}
+        onClose={() => setPromptOpen(false)}
+        title="Revision prompt"
+        description="What the agent will address"
+        footer={
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onCopyPrompt}
+              disabled={stats.open === 0}
+            >
+              <ClipboardCopy />
+              Copy prompt
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setPromptOpen(false)}
+            >
+              Close
+            </Button>
+          </>
+        }
+      >
         <pre
           data-testid="annotation-prompt"
-          className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap text-[10px] leading-relaxed"
+          className="whitespace-pre-wrap text-[11px] leading-relaxed"
         >
           {prompt}
         </pre>
-      </details>
+      </Dialog>
     </div>
   );
 }

@@ -488,6 +488,33 @@ describe("artifact store", () => {
     );
   });
 
+  it("withdraws approval until the revision is built", async () => {
+    const store = makeStore();
+    const document = createSettingsApiKeysDocument();
+    await store.createDocumentArtifact({ document });
+    await store.attachBoard("settings-api-keys", "rev-001", {
+      board: boardPayload("settings-api-keys", "rev-001"),
+      mapping: mappingPayload("settings-api-keys", "rev-001"),
+    });
+    await store.approveCurrentRevision("settings-api-keys", "reviewer");
+
+    const withdrawn = await store.disapproveRevision(
+      "settings-api-keys",
+      "rev-001",
+    );
+    expect(withdrawn.approvals).toHaveLength(0);
+    expect(await store.isCurrentRevisionApproved("settings-api-keys")).toBe(
+      false,
+    );
+
+    await store.approveCurrentRevision("settings-api-keys", "reviewer");
+    await store.markCurrentUi("settings-api-keys", "rev-001", "build-agent");
+
+    await expect(
+      store.disapproveRevision("settings-api-keys", "rev-001"),
+    ).rejects.toThrow(/current UI and cannot be disapproved/);
+  });
+
   it("marks an approved revision as the current UI and re-binds sessions", async () => {
     const store = makeStore();
     const document = createSettingsApiKeysDocument();

@@ -24,10 +24,14 @@ function renderPanel(overrides: Partial<ArtifactPanelProps> = {}) {
     source: "artifact",
     isCurrentRevision: true,
     isCurrentUi: false,
+    approved: false,
     mode: "edit",
     canApprove: true,
     approving: false,
     approvalHint: null,
+    canDisapprove: false,
+    disapproving: false,
+    onDisapprove: vi.fn(),
     canBuild: false,
     building: false,
     buildHint: null,
@@ -66,7 +70,7 @@ function renderPanel(overrides: Partial<ArtifactPanelProps> = {}) {
 }
 
 describe("ArtifactPanel", () => {
-  it("pins the artifact section above the revisions section", () => {
+  it("pins the artifact section above the revisions section", async () => {
     renderPanel();
 
     expect(
@@ -82,6 +86,9 @@ describe("ArtifactPanel", () => {
       screen.getByRole("heading", { name: "Revisions" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^rev-001/ })).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Changes in this revision" }),
+    );
     expect(screen.getByTestId("revision-diff")).toHaveTextContent(
       "Initial revision",
     );

@@ -79,10 +79,11 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(page.getByTestId("annotation-stats")).toHaveText(
     "2 open · 0 resolved",
   );
-  await page.getByText("Revision prompt").click();
+  await page.getByRole("button", { name: "Revision prompt" }).click();
   await expect(page.getByTestId("annotation-prompt")).toContainText(
     "2 annotations to address.",
   );
+  await page.getByRole("button", { name: "Close dialog" }).click();
 
   // Resolving a note is persisted through the dev bridge.
   await page
@@ -101,9 +102,11 @@ test("renders a pending revision, attaches the board and persists annotations", 
       { timeout: 10_000 },
     )
     .toBe("resolved");
+  await page.getByRole("button", { name: "Revision prompt" }).click();
   await expect(page.getByTestId("annotation-prompt")).toContainText(
     "1 annotation to address.",
   );
+  await page.getByRole("button", { name: "Close dialog" }).click();
 
   // Saving writes the current visual state back to the artifact store.
   await page.getByRole("button", { name: "Save snapshot" }).click();
@@ -148,14 +151,37 @@ test("renders a pending revision, attaches the board and persists annotations", 
     )
     .toBe(true);
   await expect(
-    page.getByRole("button", { name: "Approve revision" }),
-  ).toBeDisabled();
+    page.getByRole("button", { name: "Disapprove revision" }),
+  ).toBeEnabled();
 
-  // The artifact group marks the revision approved and shows the initial diff.
+  // Approval can be withdrawn until the revision is built.
+  await page.getByRole("button", { name: "Disapprove revision" }).click();
+  await expect(
+    page.getByText(/Withdrew approval for settings-api-keys at rev-001/),
+  ).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await readArtifact(page)).manifest.approvals.some(
+          (approval) => approval.revisionId === "rev-001",
+        ),
+      { timeout: 10_000 },
+    )
+    .toBe(false);
+  await page.getByRole("button", { name: "Approve revision" }).click();
+  await expect(
+    page.getByText(/Approved settings-api-keys at rev-001/),
+  ).toBeVisible();
+
+  // The artifact group marks the revision approved and opens the diff modal.
   await expect(
     page.getByRole("button", { name: /^rev-001/ }),
   ).toContainText("approved");
-  await expect(page.getByText("Changes in this revision")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Changes in this revision" })
+    .click();
+  await expect(page.getByTestId("revision-diff")).toBeVisible();
+  await page.getByRole("button", { name: "Close dialog" }).click();
   await expect(page.getByText("Auto-reload on")).toBeVisible();
 
   // An agent-side revision is picked up without clicking Reload.

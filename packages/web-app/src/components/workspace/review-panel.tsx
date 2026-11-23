@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   Archive,
   Bot,
@@ -13,10 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip } from "@/components/ui/tooltip";
-import {
-  annotationSource,
-  type Annotation,
-} from "@wireframer/annotation-engine";
+import type { Annotation } from "@wireframer/annotation-engine";
 import type { SemanticRef } from "@wireframer/board-adapter";
 import type {
   AgentCatalog,
@@ -32,12 +35,9 @@ import { ReviewSubmission } from "./review-submission";
 import { SectionHeading } from "./section-heading";
 import { SemanticMappingTable } from "./semantic-mapping-table";
 import { SnapshotPreview } from "./snapshot-preview";
-import { StatusLine } from "./status-line";
 import { cn } from "@/lib/utils";
 
 export interface ReviewPanelProps {
-  status: { kind: "idle" | "success" | "error"; message: string };
-  statusVariant: "outline" | "secondary" | "destructive";
   artifactId: string;
   artifacts: ArtifactSummary[];
   title: string;
@@ -45,6 +45,7 @@ export interface ReviewPanelProps {
   source: "fixture" | "artifact";
   isCurrentRevision: boolean;
   isCurrentUi: boolean;
+  approved: boolean;
   mode: "edit" | "review";
   annotations: Annotation[];
   annotationCounts: { total: number; open: number; resolved: number };
@@ -55,6 +56,7 @@ export interface ReviewPanelProps {
   highlightedSemanticId: string | null;
   focusedAnnotationId: string | null;
   annotationFlash: number;
+  unsubmittedAnnotationCount: number;
   onHighlightMapping: (semanticId: string | null) => void;
   onSelectMapping: (semanticId: string) => void;
   onFocusAnnotation: (annotationId: string) => void;
@@ -68,6 +70,9 @@ export interface ReviewPanelProps {
   canApprove: boolean;
   approving: boolean;
   approvalHint: string | null;
+  canDisapprove: boolean;
+  disapproving: boolean;
+  onDisapproveRevision: () => void;
   canBuild: boolean;
   building: boolean;
   buildHint: string | null;
@@ -106,24 +111,30 @@ export interface ReviewPanelProps {
 
 type SidebarGroup = "artifact" | "agent" | "review";
 
-function agentActivityIds(annotations: readonly Annotation[]): string[] {
-  const ids: string[] = [];
-  for (const annotation of annotations) {
-    if (annotationSource(annotation) === "agent") {
-      ids.push(annotation.id);
-    }
-    for (const reply of annotation.replies ?? []) {
-      if ((reply.source ?? "reviewer") === "agent") {
-        ids.push(`${annotation.id}:${reply.id}`);
-      }
-    }
+export const SIDEBAR_MIN_WIDTH = 300;
+export const SIDEBAR_MAX_WIDTH = 560;
+export const SIDEBAR_WIDTH_STORAGE_KEY = "wireframer.sidebar-width";
+const SIDEBAR_DEFAULT_WIDTH = 344;
+
+function clampSidebarWidth(value: number): number {
+  return Math.min(
+    SIDEBAR_MAX_WIDTH,
+    Math.max(SIDEBAR_MIN_WIDTH, Math.round(value)),
+  );
+}
+
+function readSidebarWidth(): number {
+  try {
+    const stored = Number(localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY));
+    return Number.isFinite(stored) && stored > 0
+      ? clampSidebarWidth(stored)
+      : SIDEBAR_DEFAULT_WIDTH;
+  } catch {
+    return SIDEBAR_DEFAULT_WIDTH;
   }
-  return ids;
 }
 
 export function ReviewPanel({
-  status,
-  statusVariant,
   artifactId,
   artifacts,
   title,
@@ -131,6 +142,7 @@ export function ReviewPanel({
   source,
   isCurrentRevision,
   isCurrentUi,
+  approved,
   mode,
   annotations,
   annotationCounts,
@@ -141,6 +153,7 @@ export function ReviewPanel({
   highlightedSemanticId,
   focusedAnnotationId,
   annotationFlash,
+  unsubmittedAnnotationCount,
   onHighlightMapping,
   onSelectMapping,
   onFocusAnnotation,
@@ -151,6 +164,9 @@ export function ReviewPanel({
   canApprove,
   approving,
   approvalHint,
+  canDisapprove,
+  disapproving,
+  onDisapproveRevision,
   canBuild,
   building,
   buildHint,
@@ -187,44 +203,81 @@ export function ReviewPanel({
   onCopyPrompt,
 }: ReviewPanelProps) {
   const [group, setGroup] = useState<SidebarGroup>("review");
-  const [reviewBadge, setReviewBadge] = useState(0);
   const [tab, setTab] = useState("review");
-  const agentActivity = useMemo(
-    () => agentActivityIds(annotations),
-    [annotations],
-  );
-  const seenAgentActivityRef = useRef(new Set<string>());
-  const agentActivityInitializedRef = useRef(false);
-
-  useEffect(() => {
-    if (!agentActivityInitializedRef.current) {
-      seenAgentActivityRef.current = new Set(agentActivity);
-      agentActivityInitializedRef.current = true;
-      return;
-    }
-    const unseen = agentActivity.filter(
-      (id) => !seenAgentActivityRef.current.has(id),
-    );
-    for (const id of unseen) {
-      seenAgentActivityRef.current.add(id);
-    }
-    if (unseen.length > 0 && group !== "review") {
-      setReviewBadge((count) => count + unseen.length);
-    }
-  }, [agentActivity, group]);
+  const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth);
+  const sidebarWidthRef = useRef(sidebarWidth);
+  const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const reviewBadge =
+    group === "review" ? 0 : Math.max(0, unsubmittedAnnotationCount);
 
   useEffect(() => {
     if (focusedAnnotationId) {
+      setGroup("review");
       setTab("review");
     }
   }, [annotationFlash, focusedAnnotationId]);
 
-  const selectGroup = (next: SidebarGroup) => {
-    setGroup(next);
-    if (next === "review") {
-      setReviewBadge(0);
-      seenAgentActivityRef.current = new Set(agentActivity);
+  const updateSidebarWidth = (next: number) => {
+    const clamped = clampSidebarWidth(next);
+    sidebarWidthRef.current = clamped;
+    setSidebarWidth(clamped);
+    return clamped;
+  };
+
+  const persistSidebarWidth = (next: number) => {
+    try {
+      localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(next));
+    } catch {
+      // Preference storage is optional.
     }
+  };
+
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (typeof event.currentTarget.setPointerCapture === "function") {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    resizeRef.current = {
+      startX: event.clientX,
+      startWidth: sidebarWidthRef.current,
+    };
+  };
+
+  const moveResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = resizeRef.current;
+    if (!drag) {
+      return;
+    }
+    updateSidebarWidth(drag.startWidth + (drag.startX - event.clientX));
+  };
+
+  const endResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!resizeRef.current) {
+      return;
+    }
+    resizeRef.current = null;
+    if (typeof event.currentTarget.releasePointerCapture === "function") {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    persistSidebarWidth(sidebarWidthRef.current);
+  };
+
+  const resizeFromKeyboard = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    let next: number | null = null;
+    if (event.key === "ArrowLeft") {
+      next = sidebarWidthRef.current + 16;
+    } else if (event.key === "ArrowRight") {
+      next = sidebarWidthRef.current - 16;
+    } else if (event.key === "Home") {
+      next = SIDEBAR_MIN_WIDTH;
+    } else if (event.key === "End") {
+      next = SIDEBAR_MAX_WIDTH;
+    }
+    if (next === null) {
+      return;
+    }
+    event.preventDefault();
+    persistSidebarWidth(updateSidebarWidth(next));
   };
 
   const selectedTarget =
@@ -254,10 +307,14 @@ export function ReviewPanel({
       source={source}
       isCurrentRevision={isCurrentRevision}
       isCurrentUi={isCurrentUi}
+      approved={approved}
       mode={mode}
       canApprove={canApprove}
       approving={approving}
       approvalHint={approvalHint}
+      canDisapprove={canDisapprove}
+      disapproving={disapproving}
+      onDisapprove={onDisapproveRevision}
       canBuild={canBuild}
       building={building}
       buildHint={buildHint}
@@ -331,7 +388,7 @@ export function ReviewPanel({
 
         <TabsContent
           value="review"
-          className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
+          className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1"
         >
           <section className="space-y-2">
             <SectionHeading icon={MousePointer2}>Selected target</SectionHeading>
@@ -403,7 +460,7 @@ export function ReviewPanel({
 
         <TabsContent
           value="mapping"
-          className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
+          className="mt-2 min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1"
         >
           <section className="space-y-2">
             <SectionHeading icon={ListTree}>Semantic id mapping</SectionHeading>
@@ -428,13 +485,38 @@ export function ReviewPanel({
   );
 
   return (
-    <aside className="flex w-[21.5rem] shrink-0 border-l bg-gray-200">
-      <div className="flex min-h-0 flex-1 flex-col">
+    <aside
+      data-testid="sidebar-panel"
+      className="flex shrink-0 bg-gray-100"
+      style={{ width: sidebarWidth }}
+    >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize sidebar"
+        aria-valuemin={SIDEBAR_MIN_WIDTH}
+        aria-valuemax={SIDEBAR_MAX_WIDTH}
+        aria-valuenow={sidebarWidth}
+        tabIndex={0}
+        data-testid="sidebar-resize-handle"
+        className="group flex w-2 shrink-0 cursor-col-resize touch-none select-none items-center justify-center bg-gray-600 outline-none transition-colors hover:bg-gray-700 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+        onPointerDown={startResize}
+        onPointerMove={moveResize}
+        onPointerUp={endResize}
+        onPointerCancel={endResize}
+        onKeyDown={resizeFromKeyboard}
+      >
+        <span className="pointer-events-none flex h-10 w-1.5 items-center justify-center rounded-full bg-gray-200 text-[9px] leading-none text-gray-700 shadow-sm">
+          ⋮
+        </span>
+      </div>
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           className={cn(
-            "min-h-0 flex-1 p-3",
+            "min-h-0 min-w-0 flex-1 p-3",
             group === "agent"
-              ? "overflow-y-auto"
+              ? "overflow-x-hidden overflow-y-auto"
               : "flex flex-col overflow-hidden",
           )}
         >
@@ -444,27 +526,12 @@ export function ReviewPanel({
               ? agentGroup
               : reviewGroup}
         </div>
-        <div className="shrink-0 border-t p-3 pt-2">
-          <StatusLine status={status} variant={statusVariant} />
-        </div>
       </div>
 
       <nav
         aria-label="Sidebar groups"
         className="flex w-11 shrink-0 flex-col items-center gap-2 border-l bg-gray-200 p-2"
       >
-        <Tooltip content="Artifact & revisions" align="end">
-          <Button
-            type="button"
-            size="icon"
-            variant={group === "artifact" ? "secondary" : "ghost"}
-            aria-label="Artifact and revisions"
-            aria-pressed={group === "artifact"}
-            onClick={() => selectGroup("artifact")}
-          >
-            <Boxes />
-          </Button>
-        </Tooltip>
         <div className="relative">
           <Tooltip content="Agent" align="end">
             <Button
@@ -473,7 +540,7 @@ export function ReviewPanel({
               variant={group === "agent" ? "secondary" : "ghost"}
               aria-label="Agent"
               aria-pressed={group === "agent"}
-              onClick={() => selectGroup("agent")}
+              onClick={() => setGroup("agent")}
             >
               <Bot />
             </Button>
@@ -489,6 +556,18 @@ export function ReviewPanel({
             </span>
           ) : null}
         </div>
+        <Tooltip content="Artifact & revisions" align="end">
+          <Button
+            type="button"
+            size="icon"
+            variant={group === "artifact" ? "secondary" : "ghost"}
+            aria-label="Artifact and revisions"
+            aria-pressed={group === "artifact"}
+            onClick={() => setGroup("artifact")}
+          >
+            <Boxes />
+          </Button>
+        </Tooltip>
         <div className="relative">
           <Tooltip content="Review & mapping" align="end">
             <Button
@@ -497,7 +576,7 @@ export function ReviewPanel({
               variant={group === "review" ? "secondary" : "ghost"}
               aria-label="Review and mapping"
               aria-pressed={group === "review"}
-              onClick={() => selectGroup("review")}
+              onClick={() => setGroup("review")}
             >
               <MessageSquare />
             </Button>

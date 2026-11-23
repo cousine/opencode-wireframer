@@ -569,6 +569,43 @@ export class ArtifactStore {
   }
 
   /**
+   * Removes the approval record for a revision. Built revisions stay locked:
+   * a revision that is already the current UI cannot be disapproved.
+   */
+  async disapproveRevision(
+    artifactId: string,
+    revisionId: string,
+  ): Promise<ArtifactManifest> {
+    return this.withLock(artifactId, async () => {
+      const manifest = await this.readManifest(artifactId);
+      if (!manifest.revisions.some((item) => item.id === revisionId)) {
+        throw new Error(`Unknown revision "${revisionId}" for "${artifactId}"`);
+      }
+      if (manifest.currentUi?.revisionId === revisionId) {
+        throw new Error(
+          `Revision "${revisionId}" is the current UI and cannot be disapproved`,
+        );
+      }
+      const approvals = manifest.approvals.filter(
+        (approval) => approval.revisionId !== revisionId,
+      );
+      if (approvals.length === manifest.approvals.length) {
+        return manifest;
+      }
+      const updated: ArtifactManifest = {
+        ...manifest,
+        updatedAt: this.now().toISOString(),
+        approvals,
+      };
+      await writeFileAtomic(
+        join(this.artifactDir(artifactId), "manifest.json"),
+        `${JSON.stringify(updated, null, 2)}\n`,
+      );
+      return updated;
+    });
+  }
+
+  /**
    * Records which revision the running app implements. The agent calls this
    * after applying an approved revision, so the workspace can distinguish the
    * newest proposal (`current`) from what users actually see (`current-ui`).

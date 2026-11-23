@@ -1,8 +1,10 @@
 import {
   CheckCircle2,
   Hammer,
+  Loader2,
   Lock,
   ShieldCheck,
+  ShieldOff,
   Unlock,
 } from "lucide-react";
 import type { ArtifactSummary } from "@wireframer/core";
@@ -19,10 +21,14 @@ export interface ArtifactCardProps {
   source: "fixture" | "artifact";
   isCurrentRevision: boolean;
   isCurrentUi: boolean;
+  approved: boolean;
   mode: "edit" | "review";
   canApprove: boolean;
   approving: boolean;
   approvalHint: string | null;
+  canDisapprove: boolean;
+  disapproving: boolean;
+  onDisapprove: () => void;
   canBuild: boolean;
   building: boolean;
   buildHint: string | null;
@@ -42,10 +48,14 @@ export function ArtifactCard({
   source,
   isCurrentRevision,
   isCurrentUi,
+  approved,
   mode,
   canApprove,
   approving,
   approvalHint,
+  canDisapprove,
+  disapproving,
+  onDisapprove,
   canBuild,
   building,
   buildHint,
@@ -71,6 +81,8 @@ export function ArtifactCard({
         ? "latest"
         : "historical";
   const reviewMode = mode === "review";
+  const showDisapprove =
+    approved && isCurrentRevision && !isCurrentUi && source === "artifact";
 
   return (
     <div className="space-y-2 rounded-md border bg-card p-2.5 text-xs shadow-xs">
@@ -134,15 +146,27 @@ export function ArtifactCard({
           size="sm"
           variant="secondary"
           className="h-8 min-w-0 flex-1 px-2 text-[11px]"
-          onClick={onApprove}
-          disabled={!canApprove}
+          onClick={showDisapprove ? onDisapprove : onApprove}
+          disabled={showDisapprove ? !canDisapprove : !canApprove}
         >
-          {approving ? (
+          {showDisapprove ? (
+            disapproving ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              <ShieldOff />
+            )
+          ) : approving ? (
             <CheckCircle2 className="animate-pulse" />
           ) : (
             <ShieldCheck />
           )}
-          {approving ? "Approving…" : "Approve revision"}
+          {showDisapprove
+            ? disapproving
+              ? "Withdrawing…"
+              : "Disapprove revision"
+            : approving
+              ? "Approving…"
+              : "Approve revision"}
         </Button>
         <Button
           size="sm"
@@ -159,7 +183,11 @@ export function ArtifactCard({
           {building ? "Starting build…" : "Build revision"}
         </Button>
       </div>
-      {!canApprove && approvalHint ? (
+      {showDisapprove ? (
+        <p className="text-[10px] text-muted-foreground">
+          Approved but not built · click to withdraw approval.
+        </p>
+      ) : !canApprove && approvalHint ? (
         <p className="text-[10px] text-muted-foreground">{approvalHint}</p>
       ) : null}
       {!canBuild && buildHint ? (

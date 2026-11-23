@@ -38,10 +38,14 @@ function renderCard(overrides: Partial<ArtifactCardProps> = {}) {
     source: "artifact",
     isCurrentRevision: true,
     isCurrentUi: false,
+    approved: false,
     mode: "edit",
     canApprove: true,
     approving: false,
     approvalHint: null,
+    canDisapprove: false,
+    disapproving: false,
+    onDisapprove: vi.fn(),
     canBuild: false,
     building: false,
     buildHint: "Approve this revision before building.",
@@ -86,10 +90,14 @@ describe("ArtifactCard", () => {
         source="artifact"
         isCurrentRevision={false}
         isCurrentUi={false}
+        approved={false}
         mode="edit"
         canApprove={false}
         approving={false}
         approvalHint="Historical revision selected."
+        canDisapprove={false}
+        disapproving={false}
+        onDisapprove={vi.fn()}
         canBuild={false}
         building={false}
         buildHint={null}
@@ -158,6 +166,39 @@ describe("ArtifactCard", () => {
     const build = screen.getByRole("button", { name: "Build revision" });
     expect(approve.parentElement).toBe(build.parentElement);
     expect(approve.parentElement).toHaveClass("flex");
+  });
+
+  it("toggles to disapprove while approved but not built", async () => {
+    const props = renderCard({
+      approved: true,
+      canApprove: false,
+      canDisapprove: true,
+      approvalHint: null,
+    });
+
+    const disapprove = screen.getByRole("button", {
+      name: "Disapprove revision",
+    });
+    expect(disapprove).toBeEnabled();
+    expect(
+      screen.getByText("Approved but not built · click to withdraw approval."),
+    ).toBeInTheDocument();
+
+    await userEvent.click(disapprove);
+    expect(props.onDisapprove).toHaveBeenCalledOnce();
+  });
+
+  it("hides disapprove once the revision is built", () => {
+    renderCard({
+      approved: true,
+      isCurrentUi: true,
+      canApprove: false,
+      canDisapprove: false,
+    });
+
+    expect(
+      screen.queryByRole("button", { name: "Disapprove revision" }),
+    ).not.toBeInTheDocument();
   });
 
   it("gates build on approval and explains why", () => {

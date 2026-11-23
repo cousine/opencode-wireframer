@@ -18,7 +18,7 @@ const annotation: Annotation = {
 const prompt = "## Wireframe review — settings-api-keys @ rev-001";
 
 describe("AnnotationsPanel", () => {
-  it("shows counts, cards and the revision prompt", () => {
+  it("shows counts, cards and the revision prompt", async () => {
     render(
       <AnnotationsPanel
         annotations={[annotation]}
@@ -39,6 +39,10 @@ describe("AnnotationsPanel", () => {
 
     expect(screen.getByText("1 open · 1 resolved")).toBeInTheDocument();
     expect(screen.getByText("ann-001")).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Revision prompt" }),
+    );
     expect(screen.getByTestId("annotation-prompt")).toHaveTextContent(prompt);
   });
 

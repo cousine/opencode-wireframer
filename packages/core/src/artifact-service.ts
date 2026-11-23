@@ -166,6 +166,16 @@ export class ArtifactService {
     await this.store.approveRevision(artifactId, revisionId, approvedBy);
   }
 
+  async disapprove(artifactId: string, revisionId: string): Promise<void> {
+    const manifest = await this.store.readManifest(artifactId);
+    if (revisionId !== manifest.currentRevision) {
+      throw new Error(
+        `Only the current revision can be disapproved (${manifest.currentRevision}).`,
+      );
+    }
+    await this.store.disapproveRevision(artifactId, revisionId);
+  }
+
   async diff(
     artifactId: string,
     revisionId: string,
