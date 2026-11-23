@@ -109,7 +109,7 @@ describe("ArtifactCard", () => {
 
     renderCard();
     expect(screen.getByTestId("artifact-current-state")).toHaveTextContent(
-      "current",
+      "latest",
     );
   });
 

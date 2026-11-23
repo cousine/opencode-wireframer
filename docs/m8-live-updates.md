@@ -53,23 +53,21 @@ Coverage:
 
 ## Sidebar structure and contrast
 
-The right sidebar has three blocks (shadcn/Radix `Tabs` for both tab bars):
+The right sidebar has two vertical, right-aligned icon groups:
 
-1. **Artifact panel** with `Artifact` and `Revisions` tabs.
-   - Artifact: artifact selector, revision plus current/historical badge, board
-     status, edit/review mode toggle, title, reviewer name, **Approve
-     revision** and **Build approved revision**.
-   - Revisions: auto-reload indicator, revision history, discard and the
-     semantic diff.
-2. **Agent card** with status, agent and model selectors, interrupt and submit
-   review.
-3. **Review / Mapping** tabs with the selected target, annotation composer,
-   annotation list, revision prompt, mapping tree and persisted snapshot.
+1. **Artifact & revisions** — a flattened panel with a fixed **Artifact**
+   section at the top (selector, latest/current-ui state, edit/review toggle,
+   reviewer name, Approve and Build) and a **Revisions** section below with
+   auto-reload, history, discard and the semantic diff. Only the revision
+   section scrolls; the artifact section stays pinned.
+2. **Review / Mapping** — the agent card plus the Review/Mapping tabs with the
+   selected target, annotation composer, annotation list, revision prompt,
+   mapping tree and persisted snapshot.
 
-- The whole sidebar scrolls when the viewport is short, so the annotation
-  actions stay reachable instead of being squeezed under the fixed cards.
-- The sidebar uses a tinted `bg-muted/80` surface with white card panels,
-  shadows and darker section headings; the Excalidraw canvas background is
+The Review/Mapping rail button uses a speech-bubble icon and displays a count
+badge for new agent annotations while that group is inactive. The sidebar uses
+a tinted `bg-muted/80` surface with white card panels, shadows and darker
+section headings; the Excalidraw canvas background is
   `#f7f8fa`, so wireframe surfaces and sidebar cards read as distinct layers.
 - Icons annotate the active tab and section headings.
 
@@ -480,9 +478,9 @@ reviewer, and resolves the agent thread. Approved suggestions are included in
 `wireframe_review` and `wireframe_implement`; the revision still needs its own
 approval before implementation.
 
-## Revision 15 (pending review)
+## Revision 15 implemented
 
-The sidebar is proposed as two vertical, right-aligned icon tabs:
+The sidebar is now two vertical, right-aligned icon tabs:
 
 - **Artifact & revisions** group: a flattened panel with a fixed **Artifact**
   section at the top (selector, latest/current-ui state, approve/build) and a
@@ -493,12 +491,12 @@ The sidebar is proposed as two vertical, right-aligned icon tabs:
   when new agent annotations arrive while that group is inactive.
 - The viewed revision is marked **latest** (formerly `current`); `current-ui`
   remains a separate built-state badge.
-- The rail is 64 px wide with 30 px icon buttons and a compact badge; content is
-  280 px so the badge stays inside the frame.
+- The rail is compact with icon buttons and a count badge for inactive Review
+  groups; the content and badge stay inside the sidebar frame.
+- The self-wireframe has two screens: the Review group and the flattened
+  Artifact & revisions group.
 
-The self-wireframe now has two screens: the Review group and the flattened
-Artifact & revisions group. `rev-014` introduced the rail; `rev-015` applies
-these review notes. No production UI changes until the revision is approved.
+`rev-015` was marked `current-ui` after the implementation was verified.
 
 ## Verification results
 

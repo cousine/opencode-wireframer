@@ -68,7 +68,7 @@ export function ArtifactCard({
     source === "fixture"
       ? "local"
       : isCurrentRevision
-        ? "current"
+        ? "latest"
         : "historical";
   const reviewMode = mode === "review";
 

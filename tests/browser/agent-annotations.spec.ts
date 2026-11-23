@@ -9,17 +9,17 @@ test("shows agent annotations that arrive while the board is open", async ({
   page,
 }) => {
   const artifactId = "plugin-workspace";
-  const revisionId = "rev-012";
   const store = new ArtifactStore({
     rootDir: defaultWireframesRoot(process.cwd()),
   });
+  const revisionId = (await store.readManifest(artifactId)).currentRevision;
 
   await page.goto(`/?artifact=${artifactId}`);
   await expect(page.locator(".excalidraw")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Artifact dropdown" }),
-  ).toContainText(artifactId);
   await page.waitForTimeout(2500);
+  await page
+    .getByRole("button", { name: "Artifact and revisions" })
+    .click();
 
   let annotations = createAnnotationDocument({ artifactId, revisionId });
   annotations = addAnnotation(annotations, {
@@ -38,14 +38,22 @@ test("shows agent annotations that arrive while the board is open", async ({
       external: true,
     });
 
-    await expect(page.locator('[data-annotation-id="ann-001"]')).toBeVisible({
-      timeout: 10_000,
-    });
     await expect(
       page
         .getByTestId("toast")
-        .filter({ hasText: /Annotations for rev-012 updated automatically/ }),
+        .filter({
+          hasText: new RegExp(
+            `Annotations for ${revisionId} updated automatically`,
+          ),
+        }),
     ).toBeVisible();
+    await expect(page.getByTestId("review-badge")).toHaveText("1");
+
+    await page
+      .getByRole("button", { name: "Review and mapping" })
+      .click();
+    await expect(page.locator('[data-annotation-id="ann-001"]')).toBeVisible();
+    await expect(page.getByTestId("review-badge")).toHaveCount(0);
   } finally {
     await store.saveAnnotations(
       artifactId,

@@ -1,14 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
+  Boxes,
   ListTree,
   MessageSquare,
   MousePointer2,
 } from "lucide-react";
 import type { MappingTreeNode } from "@/lib/mapping-tree";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Annotation } from "@wireframer/annotation-engine";
+import {
+  annotationSource,
+  type Annotation,
+} from "@wireframer/annotation-engine";
 import type { SemanticRef } from "@wireframer/board-adapter";
 import type {
   AgentCatalog,
@@ -24,6 +29,7 @@ import { SectionHeading } from "./section-heading";
 import { SemanticMappingTable } from "./semantic-mapping-table";
 import { SnapshotPreview } from "./snapshot-preview";
 import { StatusLine } from "./status-line";
+import { cn } from "@/lib/utils";
 
 export interface ReviewPanelProps {
   status: { kind: "idle" | "success" | "error"; message: string };
@@ -94,6 +100,23 @@ export interface ReviewPanelProps {
   onCopyPrompt: () => void;
 }
 
+type SidebarGroup = "artifact" | "review";
+
+function agentActivityIds(annotations: readonly Annotation[]): string[] {
+  const ids: string[] = [];
+  for (const annotation of annotations) {
+    if (annotationSource(annotation) === "agent") {
+      ids.push(annotation.id);
+    }
+    for (const reply of annotation.replies ?? []) {
+      if ((reply.source ?? "reviewer") === "agent") {
+        ids.push(`${annotation.id}:${reply.id}`);
+      }
+    }
+  }
+  return ids;
+}
+
 export function ReviewPanel({
   status,
   statusVariant,
@@ -159,13 +182,46 @@ export function ReviewPanel({
   onAddAnnotation,
   onCopyPrompt,
 }: ReviewPanelProps) {
+  const [group, setGroup] = useState<SidebarGroup>("review");
+  const [reviewBadge, setReviewBadge] = useState(0);
   const [tab, setTab] = useState("review");
+  const agentActivity = useMemo(
+    () => agentActivityIds(annotations),
+    [annotations],
+  );
+  const seenAgentActivityRef = useRef(new Set<string>());
+  const agentActivityInitializedRef = useRef(false);
+
+  useEffect(() => {
+    if (!agentActivityInitializedRef.current) {
+      seenAgentActivityRef.current = new Set(agentActivity);
+      agentActivityInitializedRef.current = true;
+      return;
+    }
+    const unseen = agentActivity.filter(
+      (id) => !seenAgentActivityRef.current.has(id),
+    );
+    for (const id of unseen) {
+      seenAgentActivityRef.current.add(id);
+    }
+    if (unseen.length > 0 && group !== "review") {
+      setReviewBadge((count) => count + unseen.length);
+    }
+  }, [agentActivity, group]);
 
   useEffect(() => {
     if (focusedAnnotationId) {
       setTab("review");
     }
   }, [annotationFlash, focusedAnnotationId]);
+
+  const selectGroup = (next: SidebarGroup) => {
+    setGroup(next);
+    if (next === "review") {
+      setReviewBadge(0);
+      seenAgentActivityRef.current = new Set(agentActivity);
+    }
+  };
 
   const selectedTarget =
     selectedRefs.length === 0
@@ -178,40 +234,42 @@ export function ReviewPanel({
           }`
         : `${selectedRefs.length} elements`;
 
-  return (
-    <aside className="flex w-[21.5rem] shrink-0 flex-col gap-2 overflow-y-auto border-l bg-muted/80 p-3">
-      <ArtifactPanel
-        artifactId={artifactId}
-        artifacts={artifacts}
-        title={title}
-        revisionId={revisionId}
-        source={source}
-        isCurrentRevision={isCurrentRevision}
-        isCurrentUi={isCurrentUi}
-        mode={mode}
-        canApprove={canApprove}
-        approving={approving}
-        approvalHint={approvalHint}
-        canBuild={canBuild}
-        building={building}
-        buildHint={buildHint}
-        reviewer={reviewer}
-        onReviewerChange={onReviewerChange}
-        onSelectArtifact={onSelectArtifact}
-        onToggleMode={onToggleMode}
-        onApprove={onApproveRevision}
-        onBuild={onBuildRevision}
-        revisions={revisions}
-        viewedRevisionId={viewedRevisionId}
-        canDiscard={canDiscard}
-        discarding={discarding}
-        discardHint={discardHint}
-        diffText={diffText}
-        diffLabel={diffLabel}
-        onSelectRevision={onSelectRevision}
-        onDiscardRevision={onDiscardRevision}
-      />
+  const artifactGroup = (
+    <ArtifactPanel
+      artifactId={artifactId}
+      artifacts={artifacts}
+      title={title}
+      revisionId={revisionId}
+      source={source}
+      isCurrentRevision={isCurrentRevision}
+      isCurrentUi={isCurrentUi}
+      mode={mode}
+      canApprove={canApprove}
+      approving={approving}
+      approvalHint={approvalHint}
+      canBuild={canBuild}
+      building={building}
+      buildHint={buildHint}
+      reviewer={reviewer}
+      onReviewerChange={onReviewerChange}
+      onSelectArtifact={onSelectArtifact}
+      onToggleMode={onToggleMode}
+      onApprove={onApproveRevision}
+      onBuild={onBuildRevision}
+      revisions={revisions}
+      viewedRevisionId={viewedRevisionId}
+      canDiscard={canDiscard}
+      discarding={discarding}
+      discardHint={discardHint}
+      diffText={diffText}
+      diffLabel={diffLabel}
+      onSelectRevision={onSelectRevision}
+      onDiscardRevision={onDiscardRevision}
+    />
+  );
 
+  const reviewGroup = (
+    <div className="space-y-2">
       <AgentCard
         state={agentState}
         catalog={agentCatalog}
@@ -329,8 +387,62 @@ export function ReviewPanel({
           </section>
         </TabsContent>
       </Tabs>
+    </div>
+  );
 
-      <StatusLine status={status} variant={statusVariant} />
+  return (
+    <aside className="flex w-[21.5rem] shrink-0 border-l bg-muted/80">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div
+          className={cn(
+            "min-h-0 flex-1 p-3",
+            group === "artifact" ? "flex flex-col" : "overflow-y-auto",
+          )}
+        >
+          {group === "artifact" ? artifactGroup : reviewGroup}
+        </div>
+        <div className="shrink-0 border-t p-3 pt-2">
+          <StatusLine status={status} variant={statusVariant} />
+        </div>
+      </div>
+
+      <nav
+        aria-label="Sidebar groups"
+        className="flex w-11 shrink-0 flex-col items-center gap-2 border-l bg-muted/40 p-2"
+      >
+        <Button
+          type="button"
+          size="icon"
+          variant={group === "artifact" ? "secondary" : "ghost"}
+          aria-label="Artifact and revisions"
+          aria-pressed={group === "artifact"}
+          title="Artifact and revisions"
+          onClick={() => selectGroup("artifact")}
+        >
+          <Boxes />
+        </Button>
+        <div className="relative">
+          <Button
+            type="button"
+            size="icon"
+            variant={group === "review" ? "secondary" : "ghost"}
+            aria-label="Review and mapping"
+            aria-pressed={group === "review"}
+            title="Review and mapping"
+            onClick={() => selectGroup("review")}
+          >
+            <MessageSquare />
+          </Button>
+          {reviewBadge > 0 ? (
+            <span
+              data-testid="review-badge"
+              className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground"
+            >
+              {reviewBadge > 9 ? "9+" : reviewBadge}
+            </span>
+          ) : null}
+        </div>
+      </nav>
     </aside>
   );
 }

@@ -46,12 +46,18 @@ test("renders a pending revision, attaches the board and persists annotations", 
   page,
 }) => {
   await page.goto("/?artifact=settings-api-keys");
+  const showArtifact = () =>
+    page.getByRole("button", { name: "Artifact and revisions" }).click();
+  const showReview = () =>
+    page.getByRole("button", { name: "Review and mapping" }).click();
 
   // The workspace loads the artifact and renders it in the browser.
   await expect(page.locator(".excalidraw")).toBeVisible();
+  await showArtifact();
   await expect(
     page.getByRole("button", { name: "Artifact dropdown" }),
   ).toContainText("settings-api-keys");
+  await showReview();
 
   // The pending board is attached by the worker, enabling approval later.
   await expect(
@@ -106,6 +112,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
   ).toBeVisible();
 
   // The artifact card toggles review mode, which leaves notes editable.
+  await showArtifact();
   await page.getByRole("button", { name: "Edit mode" }).click();
   await expect(
     page.getByText(/Review mode: wireframe objects locked/),
@@ -144,14 +151,12 @@ test("renders a pending revision, attaches the board and persists annotations", 
     page.getByRole("button", { name: "Approve revision" }),
   ).toBeDisabled();
 
-  // The Revisions tab marks the revision approved and shows the initial diff.
-  await page.getByRole("tab", { name: "Revisions" }).click();
+  // The artifact group marks the revision approved and shows the initial diff.
   await expect(
     page.getByRole("button", { name: /^rev-001/ }),
   ).toContainText("approved");
   await expect(page.getByText("Changes in this revision")).toBeVisible();
   await expect(page.getByText("Auto-reload on")).toBeVisible();
-  await page.getByRole("tab", { name: "Artifact" }).click();
 
   // An agent-side revision is picked up without clicking Reload.
   const store = new ArtifactStore({
@@ -174,9 +179,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(revisionToast).toHaveCount(0, { timeout: 12_000 });
 
   // Reviewing history is not interrupted by the poll.
-  await page.getByRole("tab", { name: "Revisions" }).click();
   await page.getByRole("button", { name: /^rev-001/ }).click();
-  await page.getByRole("tab", { name: "Artifact" }).click();
   await expect(page.getByTestId("viewed-revision")).toHaveText("rev-001");
 
   await store.addDocumentRevision("settings-api-keys", {
@@ -191,6 +194,7 @@ test("renders a pending revision, attaches the board and persists annotations", 
   await expect(page.getByTestId("viewed-revision")).toHaveText("rev-001");
 
   // Mapping rows highlight the matching board object and select it on click.
+  await showReview();
   await page.getByRole("tab", { name: "Mapping" }).click();
   const mapping = page.getByRole("row", {
     name: "Select create-key on the canvas",

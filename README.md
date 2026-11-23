@@ -52,11 +52,11 @@ implementation plan.
   automatically when the agent captures, revises or discards a revision.
 - Icon-led UI: section headings, revision badges, actions and the live
   indicator use lucide icons consistently.
-- Two-level sidebar: an artifact panel with Artifact/Revisions tabs (selector,
-  current/historical and current-ui badges, mode toggle, approval, Build,
-  fixed-height history and diff), an agent card, and Review/Mapping tabs below,
-  with a tinted sidebar and white panels that separate from the light-gray
-  canvas.
+- Vertical sidebar groups: a right-aligned icon rail switches between a
+  flattened Artifact & revisions group (fixed artifact section, scrolling
+  revision history, latest/current-ui badges, approval and Build) and a
+  Review/Mapping group (agent card plus review and mapping). The Review tab
+  shows a badge for new agent annotations while inactive.
 - Searchable dropdowns for artifacts, agents and models, plus hover/focus
   tooltips on the top-bar actions.
 - Mapping tree: semantic ids nest under their screen/containers with +/- nodes;

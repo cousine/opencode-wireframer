@@ -88,6 +88,12 @@ function renderPanel(overrides: Partial<ReviewPanelProps> = {}) {
   return props;
 }
 
+async function showArtifactGroup() {
+  await userEvent.click(
+    screen.getByRole("button", { name: "Artifact and revisions" }),
+  );
+}
+
 describe("ReviewPanel", () => {
   it("shows an empty selection hint by default", () => {
     renderPanel();
@@ -166,20 +172,25 @@ describe("ReviewPanel", () => {
       snapshot: '{"type":"wireframer-board"}',
     });
 
+    expect(
+      screen.getByRole("button", { name: "Artifact and revisions" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("page-header")).not.toBeInTheDocument();
+
+    await showArtifactGroup();
     expect(screen.getByText("API Key Management")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Artifact dropdown" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("page-header")).not.toBeInTheDocument();
 
+    await userEvent.click(
+      screen.getByRole("button", { name: "Review and mapping" }),
+    );
     await userEvent.click(screen.getByRole("tab", { name: "Mapping" }));
 
     expect(screen.getByText("page-header")).toBeInTheDocument();
     expect(
       screen.getByText('{"type":"wireframer-board"}'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Artifact dropdown" }),
     ).toBeInTheDocument();
   });
 
@@ -208,7 +219,7 @@ describe("ReviewPanel", () => {
     );
   });
 
-  it("hosts approval and build in the artifact card", () => {
+  it("hosts approval and build in the artifact group", async () => {
     renderPanel({
       source: "artifact",
       isCurrentRevision: true,
@@ -217,6 +228,8 @@ describe("ReviewPanel", () => {
       canBuild: false,
       buildHint: "Approve this revision before building.",
     });
+
+    await showArtifactGroup();
 
     expect(
       screen.getByRole("button", { name: "Approve revision" }),
@@ -267,7 +280,7 @@ describe("ReviewPanel", () => {
     expect(screen.getByText("create-key, search-keys")).toBeInTheDocument();
   });
 
-  it("renders revision history and diff under the Revisions tab", async () => {
+  it("renders revision history and diff in the artifact group", async () => {
     renderPanel({
       revisions: [
         {
@@ -288,9 +301,7 @@ describe("ReviewPanel", () => {
       diffText: "Initial revision — nothing to compare.",
     });
 
-    expect(screen.queryByTestId("revision-diff")).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("tab", { name: "Revisions" }));
+    await showArtifactGroup();
     expect(screen.getAllByText("rev-001").length).toBeGreaterThan(0);
     expect(screen.getByTestId("revision-diff")).toHaveTextContent(
       "Initial revision",
@@ -300,9 +311,10 @@ describe("ReviewPanel", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("labels the mode toggle with the active mode", () => {
+  it("labels the mode toggle with the active mode", async () => {
     renderPanel({ mode: "review" });
 
+    await showArtifactGroup();
     expect(
       screen.getByRole("button", { name: "Review mode" }),
     ).toBeInTheDocument();

@@ -25,9 +25,6 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
 
   await expect(page.locator(".excalidraw")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Artifact dropdown" }),
-  ).toContainText("packaged-api-keys");
-  await expect(
     page.getByText(/Rendered and attached the board for rev-001/),
   ).toBeVisible({ timeout: 15_000 });
 
@@ -53,7 +50,13 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
     )
     .toBe("resolved");
 
-  // The reviewer identity is stored with the approval from the artifact card.
+  // The artifact group carries the selector and approval actions.
+  await page
+    .getByRole("button", { name: "Artifact and revisions" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Artifact dropdown" }),
+  ).toContainText("packaged-api-keys");
   await page.getByLabel("Reviewer name").fill("Ada");
   await page.getByRole("button", { name: "Approve revision" }).click();
   await expect(

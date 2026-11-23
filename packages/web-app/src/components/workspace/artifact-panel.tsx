@@ -1,9 +1,8 @@
-import { useState } from "react";
 import { Boxes, GitBranch } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { RevisionSummary } from "@wireframer/core";
 import { ArtifactCard, type ArtifactCardProps } from "./artifact-card";
 import { RevisionHistory } from "./revision-history";
+import { SectionHeading } from "./section-heading";
 
 export interface ArtifactPanelProps extends ArtifactCardProps {
   revisions: RevisionSummary[];
@@ -29,38 +28,29 @@ export function ArtifactPanel({
   onDiscardRevision,
   ...card
 }: ArtifactPanelProps) {
-  const [tab, setTab] = useState("artifact");
-
   return (
-    <Tabs value={tab} onValueChange={setTab} className="shrink-0 gap-1.5">
-      <TabsList className="grid w-full grid-cols-2">
-        <TabsTrigger value="artifact">
-          <Boxes aria-hidden />
-          Artifact
-        </TabsTrigger>
-        <TabsTrigger value="revisions">
-          <GitBranch aria-hidden />
-          Revisions
-        </TabsTrigger>
-      </TabsList>
-
-      <TabsContent value="artifact">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <section className="shrink-0 space-y-1.5">
+        <SectionHeading icon={Boxes}>Artifact</SectionHeading>
         <ArtifactCard {...card} />
-      </TabsContent>
+      </section>
 
-      <TabsContent value="revisions">
-        <RevisionHistory
-          revisions={revisions}
-          viewedRevisionId={viewedRevisionId}
-          canDiscard={canDiscard}
-          discarding={discarding}
-          discardHint={discardHint}
-          diffText={diffText}
-          diffLabel={diffLabel}
-          onSelect={onSelectRevision}
-          onDiscard={onDiscardRevision}
-        />
-      </TabsContent>
-    </Tabs>
+      <section className="flex min-h-0 flex-1 flex-col gap-1.5">
+        <SectionHeading icon={GitBranch}>Revisions</SectionHeading>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <RevisionHistory
+            revisions={revisions}
+            viewedRevisionId={viewedRevisionId}
+            canDiscard={canDiscard}
+            discarding={discarding}
+            discardHint={discardHint}
+            diffText={diffText}
+            diffLabel={diffLabel}
+            onSelect={onSelectRevision}
+            onDiscard={onDiscardRevision}
+          />
+        </div>
+      </section>
+    </div>
   );
 }

@@ -66,22 +66,24 @@ function renderPanel(overrides: Partial<ArtifactPanelProps> = {}) {
 }
 
 describe("ArtifactPanel", () => {
-  it("shows the artifact card by default and revisions under their tab", async () => {
+  it("pins the artifact section above the revisions section", () => {
     renderPanel();
 
     expect(
       screen.getByRole("button", { name: "Artifact dropdown" }),
     ).toBeInTheDocument();
-    expect(screen.queryByTestId("revision-diff")).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("tab", { name: "Revisions" }));
-
+    expect(
+      screen.getByRole("button", { name: "Approve revision" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Artifact" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Revisions" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^rev-001/ })).toBeInTheDocument();
     expect(screen.getByTestId("revision-diff")).toHaveTextContent(
       "Initial revision",
     );
-    expect(
-      screen.queryByRole("button", { name: "Approve revision" }),
-    ).not.toBeInTheDocument();
   });
 });

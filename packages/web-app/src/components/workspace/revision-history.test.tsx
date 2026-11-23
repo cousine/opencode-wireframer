@@ -62,7 +62,7 @@ describe("RevisionHistory", () => {
       "approved",
     );
     expect(screen.getByRole("button", { name: /^rev-002/ })).toHaveTextContent(
-      "current",
+      "latest",
     );
     expect(screen.getByRole("button", { name: /^rev-002/ })).toHaveTextContent(
       "pending",

@@ -88,7 +88,7 @@ export function RevisionHistory({
                   <span className="flex flex-wrap items-center gap-1.5">
                     <code className="font-mono">{revision.id}</code>
                     {revision.current ? (
-                      <Badge variant="secondary">current</Badge>
+                      <Badge variant="secondary">latest</Badge>
                     ) : null}
                     {revision.kind === "baseline" ? (
                       <Badge variant="outline">
