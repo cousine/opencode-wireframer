@@ -81,6 +81,21 @@ describe("RevisionHistory", () => {
     );
   });
 
+  it("shows a single current-ui chip for a built baseline", () => {
+    renderHistory({
+      revisions: [
+        {
+          ...revisions[0]!,
+          kind: "baseline",
+          currentUi: true,
+        },
+      ],
+    });
+
+    expect(screen.getAllByText("current-ui")).toHaveLength(1);
+    expect(screen.queryByText("current UI")).not.toBeInTheDocument();
+  });
+
   it("fills the available height", () => {
     renderHistory();
 

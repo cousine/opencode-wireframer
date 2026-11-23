@@ -5,7 +5,6 @@ import {
   ClipboardCopy,
   Clock,
   GitCompare,
-  Hammer,
   Loader2,
   Monitor,
   Radio,
@@ -99,21 +98,12 @@ export function RevisionHistory({
                         latest
                       </Badge>
                     ) : null}
-                    {revision.kind === "baseline" ? (
-                      <Badge
-                        variant="outline"
-                        className="border-blue-200 text-blue-700"
-                      >
-                        <Monitor aria-hidden />
-                        current UI
-                      </Badge>
-                    ) : null}
                     {revision.currentUi ? (
                       <Badge
                         variant="outline"
                         className="border-emerald-200 bg-emerald-50 text-emerald-700"
                       >
-                        <Hammer aria-hidden />
+                        <Monitor aria-hidden />
                         current-ui
                       </Badge>
                     ) : null}
