@@ -222,6 +222,56 @@ function column(id: string, children: LayoutChild[], gap = 6): LayoutChild {
   return { id, type: "column", gap, children };
 }
 
+/** Vertical icon rail for the two sidebar groups. */
+function sidebarRail(
+  prefix: string,
+  active: "artifact" | "review",
+  badge?: number,
+): LayoutChild {
+  const id = (name: string) => (prefix ? `${prefix}-${name}` : name);
+  return {
+    id: id("sidebar-rail"),
+    type: "container",
+    width: 64,
+    padding: 6,
+    gap: 8,
+    align: "end",
+    children: [
+      row(
+        id("rail-artifact-row"),
+        [
+          button(id("sidebar-tab-artifact-revisions"), "▣", {
+            width: 30,
+            height: 30,
+            variant: active === "artifact" ? "secondary" : "ghost",
+          }),
+        ],
+        { gap: 2 },
+      ),
+      row(
+        id("rail-review-row"),
+        [
+          button(id("sidebar-tab-review-mapping"), "☰", {
+            width: 30,
+            height: 30,
+            variant: active === "review" ? "secondary" : "ghost",
+          }),
+          ...(badge
+            ? [
+                button(id("review-badge"), String(badge), {
+                  width: 18,
+                  height: 18,
+                  variant: "primary",
+                }),
+              ]
+            : []),
+        ],
+        { gap: 2 },
+      ),
+    ],
+  };
+}
+
 /**
  * A dogfood wireframe of the plugin's own review workspace: the artifact
  * header, agent card, tab bar and the Review tab contents. It exists so the
@@ -502,7 +552,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Review workspace",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Default Review tab. One top bar holds identity and actions; hovering each action shows a tooltip describing it. All dropdowns are searchable comboboxes. The artifact card has a searchable artifact selector and marks the viewed revision as current or historical; the board-status chip is removed. Build is enabled only when the revision is approved AND the agent is not working; while the agent is working the button is disabled and the hint explains why. The artifact area has Artifact/Revisions tabs; the Revisions tab holds history, discard and diff in a fixed-height scrolling card. A revision marked current-ui is the one actually built into the app. Agent feedback notes are blue markers/cards authored by the agent with wireframe_feedback; they are not reviewer notes and do not block approval or implementation. Annotations are threads: reviewer and agent replies appear under the root note with author/time, and either side can reply to notes created by either side. The thread composer sends a reply as the current reviewer or through wireframe_feedback action=reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. Reconnect appears only when the stored session is disconnected. See the Revisions screen for the fixed-height history card.",
+          "Tabbed sidebar: vertical icon tabs sit on the right edge and switch between the Artifact & revisions group and the Review/Mapping group. This screen shows the Review/Mapping group with its Review inner tab. The Artifact & revisions group has its own Artifact/Revisions inner tabs. When Review/Mapping is inactive and new agent annotations arrive, its tab icon shows a count badge. Annotations are threads; reviewer and agent replies appear under the root note with author/time and either side can reply. Root status drives counts and gates; replies do not add open notes. Board markers show the reply count. See the Artifact and Revisions screens for the other group and the fixed-height history card.",
         layout: {
           type: "column",
           gap: 0,
@@ -580,14 +630,100 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   type: "container",
                   width: 344,
                   height: 916,
-                  padding: 12,
-                  gap: 6,
+                  padding: 0,
+                  gap: 0,
                   children: [
-                    artifactPanel,
-                    agentCard,
-                    tabs,
-                    selectedTarget,
-                    annotations,
+                    {
+                      id: "workspace-sidebar-shell",
+                      type: "row",
+                      gap: 0,
+                      align: "stretch",
+                      children: [
+                        {
+                          id: "sidebar-content",
+                          type: "container",
+                          width: 280,
+                          padding: 12,
+                          gap: 6,
+                          children: [agentCard, tabs, selectedTarget, annotations],
+                        },
+                        sidebarRail("", "review"),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        id: "artifact-tab",
+        title: "Artifact & revisions — Artifact",
+        viewport: { width: 1440, height: 1000, device: "desktop" },
+        notes:
+          "Artifact & revisions group active on the Artifact inner tab. The vertical icon rail switches groups; the Review/Mapping tab is inactive and shows a badge with the number of new agent annotations. The artifact card keeps the selector, approve/build actions and current/current-ui state. See the Revisions screen for the history inner tab.",
+        layout: {
+          type: "column",
+          gap: 0,
+          padding: 0,
+          children: [
+            {
+              id: "art-topbar",
+              type: "container",
+              height: 52,
+              padding: 12,
+              gap: 0,
+              children: [
+                row("art-topbar-row", [
+                  { id: "art-logo", type: "avatar", initials: "W", width: 24, height: 24 },
+                  text("art-app-name", "Wireframer", { width: 100, typography: { fontWeight: 600 } }),
+                ], { gap: 12 }),
+              ],
+            },
+            {
+              id: "art-workspace-main",
+              type: "row",
+              gap: 0,
+              align: "stretch",
+              children: [
+                {
+                  id: "art-board-canvas",
+                  type: "card",
+                  title: "Board canvas",
+                  width: 1096,
+                  height: 948,
+                  padding: 16,
+                  gap: 12,
+                  children: [
+                    text("art-canvas-note", "Excalidraw scene stays in place while the sidebar group changes.", { height: 18, muted: true }),
+                  ],
+                },
+                {
+                  id: "art-sidebar",
+                  type: "container",
+                  width: 344,
+                  height: 948,
+                  padding: 0,
+                  gap: 0,
+                  children: [
+                    {
+                      id: "art-sidebar-shell",
+                      type: "row",
+                      gap: 0,
+                      align: "stretch",
+                      children: [
+                        {
+                          id: "art-sidebar-content",
+                          type: "container",
+                          width: 280,
+                          padding: 12,
+                          gap: 6,
+                          children: [artifactPanel],
+                        },
+                        sidebarRail("art", "artifact", 3),
+                      ],
+                    },
                   ],
                 },
               ],
@@ -600,7 +736,7 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
         title: "Revisions tab",
         viewport: { width: 1440, height: 1000, device: "desktop" },
         notes:
-          "Revisions tab. The history card has a fixed height and scrolls internally, so the agent card and lower tabs do not move as revisions accumulate. The built revision carries a current-ui badge; approved and historical states remain separate. Discard and the semantic diff live in this card.",
+          "Artifact & revisions group active on the Revisions inner tab. The history card has a fixed height and scrolls internally. The Review/Mapping vertical tab is inactive and shows a count badge for new agent annotations. Approved and historical states remain separate; discard and the semantic diff live in this card.",
         layout: {
           type: "column",
           gap: 0,
@@ -642,101 +778,74 @@ export function createPluginWorkspaceDocument(): WireframeDocument {
                   type: "container",
                   width: 344,
                   height: 948,
-                  padding: 12,
-                  gap: 6,
+                  padding: 0,
+                  gap: 0,
                   children: [
                     {
-                      id: "rev-artifact-panel",
-                      type: "container",
-                      padding: 0,
-                      gap: 6,
+                      id: "rev-sidebar-shell",
+                      type: "row",
+                      gap: 0,
+                      align: "stretch",
                       children: [
-                        row("rev-artifact-tabs", [
-                          button("rev-tab-artifact", "Artifact", { width: 96, height: 28, variant: "ghost" }),
-                          button("rev-tab-revisions", "Revisions", { width: 96, height: 28, variant: "secondary" }),
-                        ], { gap: 6 }),
                         {
-                          id: "revision-history-card",
-                          type: "card",
-                          padding: 10,
+                          id: "rev-sidebar-content",
+                          type: "container",
+                          width: 280,
+                          padding: 12,
                           gap: 6,
-                          height: 250,
                           children: [
-                            text("revision-history-title", "Revision history · fixed height", { height: 16, typography: { fontWeight: 600 } }),
-                            row("revision-row-rev-008", [
-                              text("revision-id-rev-008", "rev-008", { width: 58 }),
-                              text("revision-current-ui", "current-ui", { width: 70, height: 16, typography: { fontSize: 12 } }),
-                              text("revision-approved", "approved", { width: 64, height: 16, muted: true, typography: { fontSize: 12 } }),
+                        {
+                          id: "rev-artifact-panel",
+                          type: "container",
+                          padding: 0,
+                          gap: 6,
+                          children: [
+                            row("rev-artifact-tabs", [
+                              button("rev-tab-artifact", "Artifact", { width: 96, height: 28, variant: "ghost" }),
+                              button("rev-tab-revisions", "Revisions", { width: 96, height: 28, variant: "secondary" }),
                             ], { gap: 6 }),
-                            text("revision-meta-rev-008", "0 open · 0 resolved · built into the app", { height: 16, muted: true, typography: { fontSize: 12 } }),
-                            row("revision-row-rev-007", [
-                              text("revision-id-rev-007", "rev-007", { width: 58 }),
-                              text("revision-approved-rev-007", "approved", { width: 64, height: 16, muted: true, typography: { fontSize: 12 } }),
-                              text("revision-historical", "historical", { width: 64, height: 16, muted: true, typography: { fontSize: 12 } }),
-                            ], { gap: 6 }),
-                            text("revision-meta-rev-007", "1 open · 2 resolved · not built", { height: 16, muted: true, typography: { fontSize: 12 } }),
-                            row("revision-row-rev-006", [
-                              text("revision-id-rev-006", "rev-006", { width: 58 }),
-                              text("revision-pending", "pending", { width: 58, height: 16, muted: true, typography: { fontSize: 12 } }),
-                            ], { gap: 6 }),
-                            text("revision-meta-rev-006", "0 open · 0 resolved · not built", { height: 16, muted: true, typography: { fontSize: 12 } }),
-                            text("revision-scroll-hint", "↕ scrolls inside the fixed-height card", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                            {
+                              id: "revision-history-card",
+                              type: "card",
+                              padding: 10,
+                              gap: 6,
+                              height: 250,
+                              children: [
+                                text("revision-history-title", "Revision history · fixed height", { height: 16, typography: { fontWeight: 600 } }),
+                                row("revision-row-rev-008", [
+                                  text("revision-id-rev-008", "rev-008", { width: 58 }),
+                                  text("revision-current-ui", "current-ui", { width: 70, height: 16, typography: { fontSize: 12 } }),
+                                  text("revision-approved", "approved", { width: 64, height: 16, muted: true, typography: { fontSize: 12 } }),
+                                ], { gap: 6 }),
+                                text("revision-meta-rev-008", "0 open · 0 resolved · built into the app", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                                row("revision-row-rev-007", [
+                                  text("revision-id-rev-007", "rev-007", { width: 58 }),
+                                  text("revision-approved-rev-007", "approved", { width: 64, height: 16, muted: true, typography: { fontSize: 12 } }),
+                                  text("revision-historical", "historical", { width: 64, height: 16, muted: true, typography: { fontSize: 12 } }),
+                                ], { gap: 6 }),
+                                text("revision-meta-rev-007", "1 open · 2 resolved · not built", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                                row("revision-row-rev-006", [
+                                  text("revision-id-rev-006", "rev-006", { width: 58 }),
+                                  text("revision-pending", "pending", { width: 58, height: 16, muted: true, typography: { fontSize: 12 } }),
+                                ], { gap: 6 }),
+                                text("revision-meta-rev-006", "0 open · 0 resolved · not built", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                                text("revision-scroll-hint", "↕ scrolls inside the fixed-height card", { height: 16, muted: true, typography: { fontSize: 12 } }),
+                              ],
+                            },
+                            text("revision-card-note", "The card clips and scrolls; it never pushes the agent card down.", { height: 28, muted: true, typography: { fontSize: 12 } }),
+                            button("revision-discard", "Discard revision", { height: 28, variant: "secondary" }),
+                            text("revision-diff-label", "Changes in this revision · +3 / -1", { height: 16, muted: true, typography: { fontSize: 12 } }),
                           ],
                         },
-                        text("revision-card-note", "The card clips and scrolls; it never pushes the agent card down.", { height: 28, muted: true, typography: { fontSize: 12 } }),
-                        button("revision-discard", "Discard revision", { height: 28, variant: "secondary" }),
-                        text("revision-diff-label", "Changes in this revision · +3 / -1", { height: 16, muted: true, typography: { fontSize: 12 } }),
                       ],
                     },
-                    {
-                      id: "rev-agent-card",
-                      type: "card",
-                      title: "Agent",
-                      padding: 10,
-                      gap: 6,
-                      children: [
-                        row("rev-agent-status-row", [
-                          text("rev-agent-status", "Ready", { width: 60, muted: true }),
-                        ]),
-                        {
-                          id: "rev-agent-select",
-                          type: "select",
-                          label: "Agent",
-                          placeholder: "build",
-                          options: ["build", "plan"],
-                          searchable: true,
-                          height: 30,
-                        },
-                        {
-                          id: "rev-model-select",
-                          type: "select",
-                          label: "Model",
-                          placeholder: "provider/model",
-                          options: ["provider/model", "provider/faster-model"],
-                          searchable: true,
-                          height: 30,
-                        },
-                        button("rev-submit-review", "Submit review to agent", { height: 28, variant: "ghost" }),
-                      ],
-                    },
-                    row("rev-workspace-tabs", [
-                      button("rev-tab-review", "Review", { width: 96, height: 28, variant: "secondary" }),
-                      button("rev-tab-mapping", "Mapping", { width: 96, height: 28, variant: "ghost" }),
-                    ], { gap: 6 }),
-                    {
-                      id: "rev-selected-target",
-                      type: "card",
-                      title: "Selected target",
-                      padding: 8,
-                      gap: 4,
-                      children: [
-                        text("rev-selected-empty", "Select one or more objects on the canvas.", { height: 30, muted: true }),
-                      ],
-                    },
+                    sidebarRail("rev", "artifact", 3),
                   ],
                 },
               ],
             },
+          ],
+        },
           ],
         },
       },

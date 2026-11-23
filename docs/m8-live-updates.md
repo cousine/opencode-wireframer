@@ -480,6 +480,23 @@ reviewer, and resolves the agent thread. Approved suggestions are included in
 `wireframe_review` and `wireframe_implement`; the revision still needs its own
 approval before implementation.
 
+## Revision 14 (pending review)
+
+The sidebar is now proposed as two vertical, right-aligned icon tabs:
+
+- **Artifact & revisions** group: artifact selector/card, approve/build and the
+  Artifact/Revisions inner tabs.
+- **Review/Mapping** group: agent card and the Review/Mapping inner tabs.
+- The Review/Mapping rail tab shows a count badge when new agent annotations
+  arrive while that group is inactive.
+- The rail is 64 px wide with 30 px icon buttons and a compact badge; the
+  content column is 280 px, so the badge is fully inside the frame.
+- A third wireframe screen shows the Artifact group active and the inactive
+  Review/Mapping badge; the Revisions screen shows the same group with history.
+
+`rev-013` introduced the rail and `rev-014` widened it so the badge no longer
+clips. No production UI changes until the revision is approved.
+
 ## Verification results
 
 | Check | Result |
