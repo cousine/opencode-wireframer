@@ -4,6 +4,77 @@ import type { ArtifactService } from "./artifact-service";
 
 const DEFAULT_MAX_BODY_BYTES = 5 * 1024 * 1024;
 
+/** Host names a loopback-only, unauthenticated server may answer for. */
+const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function headerValue(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) {
+    return value[0] ?? null;
+  }
+  return value ?? null;
+}
+
+function isJsonContentType(value: string | null): boolean {
+  return value?.split(";")[0]?.trim().toLowerCase() === "application/json";
+}
+
+/**
+ * Rejects requests addressed to a name that is not loopback.
+ *
+ * The workspace server has no authentication, so a page that rebinds its own
+ * DNS name to 127.0.0.1 would otherwise read and write the whole API. The
+ * browser keeps the attacker's host name in the `Host` header, which is the
+ * signal checked here.
+ */
+export function isLoopbackHostHeader(
+  host: string | string[] | undefined,
+): boolean {
+  const raw = headerValue(host);
+  if (!raw) {
+    return false;
+  }
+  const name = raw.startsWith("[")
+    ? raw.slice(0, raw.indexOf("]") + 1)
+    : (raw.split(":")[0] ?? "");
+  return LOOPBACK_HOSTNAMES.has(name.toLowerCase());
+}
+
+/**
+ * Refuses state-changing requests that a browser tagged as cross-origin.
+ *
+ * Non-browser clients (curl, scripts, tests) send neither `Sec-Fetch-Site` nor
+ * `Origin`, so they keep working. Loopback origins are accepted because the
+ * development bridge is reached through the Vite proxy on another port.
+ */
+export function isSameOriginRequest(req: IncomingMessage): boolean {
+  const site = headerValue(req.headers["sec-fetch-site"]);
+  if (site) {
+    return site === "same-origin" || site === "none";
+  }
+  const origin = headerValue(req.headers.origin);
+  if (origin) {
+    try {
+      const parsed = new URL(origin);
+      return (
+        parsed.protocol === "http:" &&
+        LOOPBACK_HOSTNAMES.has(parsed.hostname.toLowerCase())
+      );
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
 export interface ReviewSubmissionRequest {
   artifactId: string;
   revisionId: string;
@@ -84,6 +155,22 @@ export function createArtifactHttpHandler(
       return false;
     }
 
+    if (!isLoopbackHostHeader(req.headers.host)) {
+      sendJson(res, 403, { error: "Requests must use a loopback host name" });
+      return true;
+    }
+
+    const method = req.method ?? "GET";
+    if (
+      method !== "GET" &&
+      method !== "HEAD" &&
+      method !== "OPTIONS" &&
+      !isSameOriginRequest(req)
+    ) {
+      sendJson(res, 403, { error: "Cross-origin requests are not allowed" });
+      return true;
+    }
+
     try {
       await route(
         req,
@@ -102,7 +189,7 @@ export function createArtifactHttpHandler(
         onSessionReconnect,
       );
     } catch (error) {
-      sendJson(res, 500, {
+      sendJson(res, error instanceof HttpError ? error.status : 500, {
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -434,29 +521,48 @@ function readJsonBody(
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
+    let settled = false;
+
+    const fail = (error: Error) => {
+      if (!settled) {
+        settled = true;
+        reject(error);
+      }
+    };
 
     req.on("data", (chunk: Buffer) => {
+      if (settled) {
+        return;
+      }
       size += chunk.length;
       if (size > maxBodyBytes) {
-        reject(new Error("Request body is too large"));
-        req.destroy();
+        fail(new HttpError(413, "Request body is too large"));
+        req.resume();
         return;
       }
       chunks.push(chunk);
     });
     req.on("end", () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
       const raw = Buffer.concat(chunks).toString("utf8");
       if (!raw) {
         resolve(undefined);
         return;
       }
+      if (!isJsonContentType(headerValue(req.headers["content-type"]))) {
+        reject(new HttpError(415, "Request body must be application/json"));
+        return;
+      }
       try {
         resolve(JSON.parse(raw));
       } catch {
-        reject(new Error("Request body is not valid JSON"));
+        reject(new HttpError(400, "Request body is not valid JSON"));
       }
     });
-    req.on("error", reject);
+    req.on("error", (error) => fail(error));
   });
 }
 

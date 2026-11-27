@@ -5,6 +5,8 @@ import {
   ArtifactService,
   ArtifactStore,
   createArtifactHttpHandler,
+  isLoopbackHostHeader,
+  isSameOriginRequest,
   type AgentCatalog,
   type AgentState,
   type ReviewSubmissionRequest,
@@ -156,6 +158,25 @@ export async function startWorkspaceServer(
     res: ServerResponse,
   ): Promise<void> {
     const url = new URL(req.url ?? "/", "http://localhost");
+
+    // The server is loopback-only and unauthenticated, so never answer a
+    // request addressed to another host name (a DNS-rebinding page).
+    if (!isLoopbackHostHeader(req.headers.host)) {
+      sendJson(res, 403, { error: "Requests must use a loopback host name" });
+      return;
+    }
+
+    const method = req.method ?? "GET";
+    if (
+      method !== "GET" &&
+      method !== "HEAD" &&
+      method !== "OPTIONS" &&
+      !isSameOriginRequest(req)
+    ) {
+      sendJson(res, 403, { error: "Cross-origin requests are not allowed" });
+      return;
+    }
+
     if (url.pathname.startsWith("/api/wireframes")) {
       lastWorkspaceActivity = Date.now();
     }
@@ -268,4 +289,10 @@ function sendText(res: ServerResponse, status: number, text: string): void {
   res.statusCode = status;
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   res.end(text);
+}
+
+function sendJson(res: ServerResponse, status: number, value: unknown): void {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.end(JSON.stringify(value));
 }

@@ -1,4 +1,5 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -485,4 +486,73 @@ describe("workspace server", () => {
     );
     expect(response.status).toBe(403);
   });
+
+  it("refuses requests addressed to another host name", async () => {
+    expect(
+      await requestStatus(server.port, "/api/wireframes", "evil.example:4319"),
+    ).toBe(403);
+    expect(await requestStatus(server.port, "/", "evil.example:4319")).toBe(
+      403,
+    );
+    expect(
+      await requestStatus(
+        server.port,
+        "/api/wireframes",
+        `127.0.0.1:${server.port}`,
+      ),
+    ).toBe(200);
+  });
+
+  it("refuses cross-origin mutations but allows same-origin ones", async () => {
+    const interrupt = `${server.url}/api/wireframes/settings-api-keys/revisions/rev-001/agent/interrupt`;
+
+    const foreignOrigin = await fetch(interrupt, {
+      method: "POST",
+      headers: { origin: "https://evil.example" },
+    });
+    expect(foreignOrigin.status).toBe(403);
+
+    const crossSite = await fetch(interrupt, {
+      method: "POST",
+      headers: { "sec-fetch-site": "cross-site" },
+    });
+    expect(crossSite.status).toBe(403);
+
+    const sameOrigin = await fetch(interrupt, {
+      method: "POST",
+      headers: { origin: server.url, "sec-fetch-site": "same-origin" },
+    });
+    expect(sameOrigin.status).toBe(200);
+  });
+
+  it("requires JSON bodies for API writes", async () => {
+    const response = await fetch(
+      `${server.url}/api/wireframes/settings-api-keys/revisions/rev-001/approve`,
+      {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ approvedBy: "reviewer" }),
+      },
+    );
+    expect(response.status).toBe(415);
+  });
 });
+
+/** Sends a raw request so the Host header can be spoofed. */
+function requestStatus(
+  port: number,
+  path: string,
+  host: string,
+): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = httpRequest(
+      { host: "127.0.0.1", port, path, headers: { host } },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode ?? 0);
+      },
+    );
+    probe.on("error", reject);
+    probe.end();
+  });
+}
