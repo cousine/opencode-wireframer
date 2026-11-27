@@ -656,6 +656,7 @@ export default Plugin.define({
 });
 
 export { createWireframeTools } from "./tools";
+export { ArtifactStore, defaultWireframesRoot } from "@wireframer/core";
 export {
   startWorkspaceServer,
   startWorkspaceServerWithFallback,

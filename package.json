@@ -1,23 +1,37 @@
 {
   "name": "opencode-wireframer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
+  "description": "Visual wireframing for coding agents: an OpenCode plugin for reviewing agent-drawn wireframes before implementation.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cousine/opencode-wireframer.git"
+  },
+  "homepage": "https://github.com/cousine/opencode-wireframer#readme",
+  "bugs": {
+    "url": "https://github.com/cousine/opencode-wireframer/issues"
+  },
+  "engines": {
+    "bun": ">=1.4.0"
+  },
   "type": "module",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
     "dev": "bun run --cwd packages/web-app dev",
-    "build": "bun run build:plugin && bun run --cwd packages/web-app build",
+    "build": "bun run --cwd packages/web-app build && bun run build:plugin",
+    "build:plugin": "bun run --cwd packages/plugin build",
     "typecheck": "bun run typecheck:all",
     "typecheck:all": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
-    "demo:seed": "bun scripts/seed-demo.ts",
     "verify": "bun run typecheck:all && bun run test && bun run build",
+    "verify:package": "bun scripts/verify-package.ts",
+    "demo:seed": "bun scripts/seed-demo.ts",
     "workspace:serve": "bun scripts/serve-workspace.ts",
-    "build:plugin": "bun run --cwd packages/plugin build",
     "postinstall": "bun run build:plugin",
     "self:revise": "bun scripts/revise-self.ts"
   },

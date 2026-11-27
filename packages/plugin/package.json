@@ -1,30 +1,50 @@
 {
-  "name": "@wireframer/plugin",
-  "version": "0.0.0",
-  "private": true,
+  "name": "opencode-wireframer",
+  "version": "0.1.0",
+  "description": "Visual wireframing for OpenCode: agents propose a wireframe, you annotate it on a canvas and approve it before implementation.",
+  "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cousine/opencode-wireframer.git",
+    "directory": "packages/plugin"
+  },
+  "homepage": "https://github.com/cousine/opencode-wireframer#readme",
+  "bugs": {
+    "url": "https://github.com/cousine/opencode-wireframer/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "wireframe",
+    "wireframing",
+    "ui-review",
+    "excalidraw"
+  ],
   "exports": {
     ".": "./dist/index.js",
     "./workspace-server": "./dist/workspace-server.js"
   },
-  "scripts": {
-    "typecheck": "tsc --noEmit",
-    "build": "rm -rf dist && bun build src/index.ts src/workspace-server.ts --target=node --format=esm --outdir=dist --external @opencode/plugin --external @opencode/plugin/* && cp -R src/skills dist/skills"
-  },
-  "dependencies": {
-    "@opencode/plugin": "^2.3.2",
-    "@wireframer/annotation-engine": "workspace:*",
-    "@wireframer/core": "workspace:*",
-    "@wireframer/shared": "workspace:*"
-  },
-  "devDependencies": {
-    "@types/node": "^24",
-    "typescript": "^5.9.0",
-    "vitest": "^3.2.0"
-  },
   "main": "./dist/index.js",
   "files": [
     "dist",
-    "package.json"
-  ]
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "rm -rf dist && bun build src/index.ts src/workspace-server.ts --target=node --format=esm --outdir=dist --external @opencode/plugin --external @opencode/plugin/* && cp -R src/skills dist/skills && if [ -f ../web-app/dist/index.html ]; then rm -rf dist/workspace && mkdir -p dist/workspace && cp ../web-app/dist/index.html dist/workspace/ && cp -R ../web-app/dist/assets dist/workspace/assets; fi"
+  },
+  "dependencies": {
+    "@opencode/plugin": "^2.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@wireframer/annotation-engine": "workspace:*",
+    "@wireframer/core": "workspace:*",
+    "@wireframer/shared": "workspace:*",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
 }
