@@ -1,5 +1,7 @@
 # opencode-wireframer
 
+[![npm version](https://img.shields.io/npm/v/opencode-wireframer.svg)](https://www.npmjs.com/package/opencode-wireframer)
+
 **Review the interface before the code exists.**
 
 An [OpenCode](https://opencode.ai) plugin that gives your coding agent a
