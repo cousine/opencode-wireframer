@@ -8,7 +8,7 @@ import {
 test("shows agent annotations that arrive while the board is open", async ({
   page,
 }) => {
-  const artifactId = "plugin-workspace";
+  const artifactId = "agent-annotations";
   const store = new ArtifactStore({
     rootDir: defaultWireframesRoot(process.cwd()),
   });
@@ -25,8 +25,8 @@ test("shows agent annotations that arrive while the board is open", async ({
   annotations = addAnnotation(annotations, {
     kind: "pin",
     target: {
-      screenId: "workspace",
-      wireframeElementId: "build-revision",
+      screenId: "api-keys",
+      wireframeElementId: "create-key",
     },
     rect: { x: 1, y: 1, width: 24, height: 24 },
     body: "Agent feedback added while the page is open.",

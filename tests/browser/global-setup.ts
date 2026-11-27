@@ -84,4 +84,12 @@ export default async function globalSetup(): Promise<void> {
       author: "reviewer",
     },
   ]);
+
+  // Kept empty so a test can add the first agent note while the board is open.
+  const agentAnnotations: WireframeDocument = {
+    ...createSettingsApiKeysDocument(),
+    id: "agent-annotations",
+    title: "Agent annotations",
+  };
+  await seed(store, agentAnnotations, []);
 }

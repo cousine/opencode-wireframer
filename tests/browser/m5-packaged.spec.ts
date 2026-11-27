@@ -24,9 +24,13 @@ test("serves the workspace and artifact API from the plugin-hosted server", asyn
   await page.goto(`${ORIGIN}/?artifact=packaged-api-keys`);
 
   await expect(page.locator(".excalidraw")).toBeVisible();
-  await expect(
-    page.getByText(/Board attached for rev-001/),
-  ).toBeVisible({ timeout: 25_000 });
+  // The seeded revision is pending; opening it must attach and persist the board
+  // through the packaged server. Poll the API rather than the transient toast.
+  await expect
+    .poll(async () => (await readArtifact(page)).revision.boardStatus, {
+      timeout: 25_000,
+    })
+    .toBe("attached");
 
   await expect(page.getByTestId("annotation-stats")).toHaveText(
     "2 open · 0 resolved",
